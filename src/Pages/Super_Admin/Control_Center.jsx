@@ -1,0 +1,749 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  Activity, Building2, Calculator, Check, Copy, Crown, History, KeyRound, LayoutDashboard, LogOut, Menu,
+  MonitorSmartphone, Pencil, Plus, Power, RefreshCw, ScanBarcode, ScanFace, Search, ShieldCheck, Store,
+  UserRound, Users, Wand2, X,
+} from 'lucide-react'
+import {
+  Alert, Badge, BrandMark, Button, Card, EmptyState, Field, Input, Modal, PasswordInput, Select, cx,
+  formatDateTime, timeAgo,
+} from '../../components/ui'
+import { useAuth } from '../../lib/auth'
+import { controlApi, generatePassword, passwordProblem } from '../../lib/controlApi'
+import { ROLE_LABEL } from '../../lib/session'
+
+const ROLE_META = {
+  super_admin: { icon: Crown, tone: 'violet' },
+  tafi_admin: { icon: Building2, tone: 'blue' },
+  branch_admin: { icon: Store, tone: 'green' },
+  accountant: { icon: Calculator, tone: 'amber' },
+  owner: { icon: UserRound, tone: 'slate' },
+  attendance_device: { icon: ScanFace, tone: 'blue' },
+  scanner_device: { icon: ScanBarcode, tone: 'amber' },
+}
+const PEOPLE_ROLES = ['tafi_admin', 'branch_admin', 'accountant', 'owner', 'super_admin']
+const DEVICE_ROLES = ['attendance_device', 'scanner_device']
+const BRANCH_ROLES = ['branch_admin', ...DEVICE_ROLES]
+
+const NAV = [
+  { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+  { id: 'accounts', label: 'People & access', icon: Users },
+  { id: 'branches', label: 'Branches', icon: Store },
+  { id: 'devices', label: 'Devices', icon: MonitorSmartphone },
+  { id: 'sessions', label: 'Active sessions', icon: Activity },
+  { id: 'audit', label: 'Audit log', icon: History },
+]
+
+const AUDIT_LABEL = {
+  sign_in: 'Signed in', sign_out: 'Signed out', account_created: 'Account created', account_updated: 'Account updated',
+  account_disabled: 'Account disabled', account_enabled: 'Account enabled', password_reset: 'Password reset',
+  password_changed: 'Password changed', sessions_revoked: 'Signed out everywhere', branch_created: 'Branch created',
+  branch_updated: 'Branch updated',
+}
+
+function RoleBadge({ role }) {
+  const meta = ROLE_META[role] ?? ROLE_META.owner
+  const Icon = meta.icon
+  return <Badge tone={meta.tone}><Icon className="size-3" aria-hidden="true" />{ROLE_LABEL[role] ?? role}</Badge>
+}
+
+function StatusDot({ active }) {
+  return (
+    <span className={cx('inline-flex items-center gap-1.5 text-xs font-medium', active ? 'text-emerald-700' : 'text-rose-600')}>
+      <span className={cx('size-1.5 rounded-full', active ? 'bg-emerald-500' : 'bg-rose-500')} />
+      {active ? 'Active' : 'Disabled'}
+    </span>
+  )
+}
+
+function describeDevice(userAgent) {
+  if (!userAgent) return 'Unknown device'
+  const os = /Android/i.test(userAgent) ? 'Android' : /iPhone|iPad/i.test(userAgent) ? 'iOS' : /Windows/i.test(userAgent) ? 'Windows' : /Mac OS/i.test(userAgent) ? 'macOS' : 'Other'
+  const browser = /Edg\//.test(userAgent) ? 'Edge' : /Chrome\//.test(userAgent) ? 'Chrome' : /Firefox\//.test(userAgent) ? 'Firefox' : /Safari\//.test(userAgent) ? 'Safari' : 'Browser'
+  return `${browser} on ${os}`
+}
+
+// ---------------------------------------------------------------------------------------------
+// Modals
+// ---------------------------------------------------------------------------------------------
+
+function AccountModal({ open, mode, account, presetRole, presetBranchId, branches, onClose, onSaved }) {
+  const editing = mode === 'edit'
+  const [form, setForm] = useState({})
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [created, setCreated] = useState(null)
+
+  useEffect(() => {
+    if (!open) return
+    setError('')
+    setCreated(null)
+    setForm(editing
+      ? { role: account.role, fullName: account.full_name, email: account.email, branchId: account.branch_id ?? '', password: '' }
+      : { role: presetRole ?? 'tafi_admin', fullName: '', email: '', branchId: presetBranchId ?? branches[0]?.branch_id ?? '', password: generatePassword() })
+  }, [open, editing, account, presetRole, presetBranchId, branches])
+
+  const set = (key) => (event) => setForm((f) => ({ ...f, [key]: event.target.value }))
+  const needsBranch = BRANCH_ROLES.includes(form.role)
+  const isDevice = DEVICE_ROLES.includes(form.role)
+
+  const submit = async (event) => {
+    event.preventDefault()
+    setError('')
+    if (!editing) {
+      const problem = passwordProblem(form.password)
+      if (problem) return setError(`Password: ${problem}`)
+    }
+    if (needsBranch && !form.branchId) return setError('Choose a branch.')
+    setBusy(true)
+    try {
+      if (editing) {
+        await controlApi.updateAccount({ userId: account.auth_user_id, ...form })
+        onSaved('Account updated.')
+        onClose()
+      } else {
+        await controlApi.createAccount(form)
+        setCreated({ email: form.email.trim().toLowerCase(), password: form.password, role: form.role })
+        onSaved(null)
+      }
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (created) {
+    const link = created.role === 'attendance_device' ? '/attendance' : created.role === 'scanner_device' ? '/scanner' : '/login'
+    return (
+      <Modal open={open} onClose={onClose} title="Account ready" description="Share these sign-in details privately. The password is not shown again."
+        footer={<Button onClick={onClose}>Done</Button>}>
+        <CredentialCard rows={[['Sign-in link', `${window.location.origin}${link}`], ['Email', created.email], ['Password', created.password]]} />
+      </Modal>
+    )
+  }
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={editing ? 'Edit account' : isDevice ? 'Add device' : 'Add person'}
+      description={editing ? `${ROLE_LABEL[form.role] ?? ''} account` : 'They sign in with this email and password.'}
+      footer={<>
+        <Button tone="ghost" onClick={onClose}>Cancel</Button>
+        <Button type="submit" form="account-form" loading={busy}>{editing ? 'Save changes' : 'Create account'}</Button>
+      </>}
+    >
+      <form id="account-form" onSubmit={submit} className="space-y-4">
+        <Alert>{error}</Alert>
+        {!editing && (
+          <Field label="Role" htmlFor="acc-role">
+            <Select id="acc-role" value={form.role ?? ''} onChange={set('role')}>
+              <optgroup label="People">
+                {PEOPLE_ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+              </optgroup>
+              <optgroup label="Devices">
+                {DEVICE_ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+              </optgroup>
+            </Select>
+          </Field>
+        )}
+        <Field label={isDevice ? 'Device name' : 'Full name'} htmlFor="acc-name" hint={isDevice ? 'For example: Gingoog front-desk tablet' : undefined}>
+          <Input id="acc-name" required value={form.fullName ?? ''} onChange={set('fullName')} />
+        </Field>
+        <Field label="Email (used to sign in)" htmlFor="acc-email" hint={isDevice ? 'Any unique address, e.g. gingoog.tablet@tritonacce.com' : undefined}>
+          <Input id="acc-email" type="email" required value={form.email ?? ''} onChange={set('email')} />
+        </Field>
+        {needsBranch && (
+          <Field label="Branch" htmlFor="acc-branch">
+            <Select id="acc-branch" value={form.branchId ?? ''} onChange={set('branchId')} required>
+              {branches.length === 0 && <option value="">Create a branch first</option>}
+              {branches.map((b) => <option key={b.branch_id} value={b.branch_id}>{b.branch_name}</option>)}
+            </Select>
+          </Field>
+        )}
+        {!editing && (
+          <Field label="Password" htmlFor="acc-password" hint="A strong password was generated. You can change it.">
+            <div className="flex gap-2">
+              <div className="flex-1"><PasswordInput id="acc-password" value={form.password ?? ''} onChange={set('password')} /></div>
+              <Button tone="subtle" icon={Wand2} onClick={() => setForm((f) => ({ ...f, password: generatePassword() }))} aria-label="Generate password" />
+            </div>
+          </Field>
+        )}
+        {isDevice && (
+          <Alert tone="amber">
+            {form.role === 'attendance_device'
+              ? 'This login can only run face attendance for its branch. It cannot open payroll, sales or inventory.'
+              : 'This login can only scan stock in and out for its branch. It cannot see employees, payroll or sales.'}
+          </Alert>
+        )}
+      </form>
+    </Modal>
+  )
+}
+
+function CredentialCard({ rows }) {
+  const [copied, setCopied] = useState('')
+  const copy = async (label, value) => {
+    await navigator.clipboard.writeText(value)
+    setCopied(label)
+    window.setTimeout(() => setCopied(''), 1500)
+  }
+  return (
+    <dl className="divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">
+      {rows.map(([label, value]) => (
+        <div key={label} className="flex items-center justify-between gap-3 px-4 py-3">
+          <div className="min-w-0">
+            <dt className="text-xs text-slate-500">{label}</dt>
+            <dd className="truncate font-mono text-sm text-slate-900">{value}</dd>
+          </div>
+          <Button tone="ghost" className="px-2" icon={copied === label ? Check : Copy} onClick={() => copy(label, value)} aria-label={`Copy ${label}`} />
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+function ResetPasswordModal({ account, onClose, onSaved }) {
+  const [password, setPassword] = useState(() => generatePassword())
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [done, setDone] = useState(false)
+
+  const submit = async (event) => {
+    event.preventDefault()
+    const problem = passwordProblem(password)
+    if (problem) return setError(problem)
+    setBusy(true)
+    setError('')
+    try {
+      await controlApi.resetPassword(account.auth_user_id, password)
+      setDone(true)
+      onSaved(null)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal
+      open={Boolean(account)}
+      onClose={onClose}
+      title={done ? 'Password changed' : 'Reset password'}
+      description={done ? 'They were signed out everywhere and must use the new password.' : `${account?.full_name} · ${account?.email}`}
+      footer={done
+        ? <Button onClick={onClose}>Done</Button>
+        : <><Button tone="ghost" onClick={onClose}>Cancel</Button><Button type="submit" form="reset-form" loading={busy}>Set new password</Button></>}
+    >
+      {done ? (
+        <CredentialCard rows={[['Email', account.email], ['New password', password]]} />
+      ) : (
+        <form id="reset-form" onSubmit={submit} className="space-y-4">
+          <Alert>{error}</Alert>
+          <Field label="New password" htmlFor="reset-password" hint="At least 10 characters with letters and numbers.">
+            <div className="flex gap-2">
+              <div className="flex-1"><PasswordInput id="reset-password" value={password} onChange={(e) => setPassword(e.target.value)} /></div>
+              <Button tone="subtle" icon={Wand2} onClick={() => setPassword(generatePassword())} aria-label="Generate password" />
+            </div>
+          </Field>
+        </form>
+      )}
+    </Modal>
+  )
+}
+
+function BranchModal({ open, branch, onClose, onSaved }) {
+  const [name, setName] = useState('')
+  const [location, setLocation] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (!open) return
+    setName(branch?.branch_name ?? '')
+    setLocation(branch?.branch_location ?? '')
+    setError('')
+  }, [open, branch])
+
+  const submit = async (event) => {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      await controlApi.saveBranch({ branchId: branch?.branch_id, name, location })
+      onSaved(branch ? 'Branch updated.' : 'Branch created. Add its Branch Admin next.')
+      onClose()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal open={open} onClose={onClose} title={branch ? 'Edit branch' : 'Add branch'}
+      footer={<><Button tone="ghost" onClick={onClose}>Cancel</Button><Button type="submit" form="branch-form" loading={busy}>Save branch</Button></>}>
+      <form id="branch-form" onSubmit={submit} className="space-y-4">
+        <Alert>{error}</Alert>
+        <Field label="Branch name" htmlFor="branch-name"><Input id="branch-name" required value={name} onChange={(e) => setName(e.target.value)} /></Field>
+        <Field label="Location" htmlFor="branch-location"><Input id="branch-location" value={location} onChange={(e) => setLocation(e.target.value)} /></Field>
+      </form>
+    </Modal>
+  )
+}
+
+function ConfirmModal({ request, onClose }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  useEffect(() => setError(''), [request])
+  if (!request) return null
+  const run = async () => {
+    setBusy(true)
+    setError('')
+    try {
+      await request.action()
+      onClose()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Modal open title={request.title} description={request.description} onClose={onClose}
+      footer={<><Button tone="ghost" onClick={onClose}>Cancel</Button><Button tone={request.tone ?? 'danger'} loading={busy} onClick={run}>{request.confirmLabel}</Button></>}>
+      <Alert>{error}</Alert>
+      {!error && <p className="text-sm text-slate-600">{request.body}</p>}
+    </Modal>
+  )
+}
+
+// ---------------------------------------------------------------------------------------------
+// Sections
+// ---------------------------------------------------------------------------------------------
+
+function StatCard({ icon: Icon, label, value, sub }) {
+  return (
+    <Card className="p-5">
+      <div className="flex items-center justify-between">
+        <p className="text-sm font-medium text-slate-500">{label}</p>
+        <span className="grid size-9 place-items-center rounded-xl bg-slate-900 text-amber-400"><Icon className="size-4" aria-hidden="true" /></span>
+      </div>
+      <p className="mt-3 text-3xl font-semibold tracking-tight text-slate-900 tabular-nums">{value ?? '—'}</p>
+      {sub && <p className="mt-1 text-xs text-slate-500">{sub}</p>}
+    </Card>
+  )
+}
+
+function Overview({ overview, accounts, audit, onNavigate }) {
+  const byRole = overview?.accounts ?? {}
+  const people = PEOPLE_ROLES.reduce((sum, r) => sum + (byRole[r]?.total ?? 0), 0)
+  const devices = DEVICE_ROLES.reduce((sum, r) => sum + (byRole[r]?.total ?? 0), 0)
+  const disabled = accounts.filter((a) => !a.is_active).length
+
+  return (
+    <div className="space-y-6">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard icon={Users} label="People" value={people} sub={`${disabled} disabled account${disabled === 1 ? '' : 's'}`} />
+        <StatCard icon={Store} label="Branches" value={overview?.branches} />
+        <StatCard icon={MonitorSmartphone} label="Devices" value={devices} sub="Tablets and scanner phones" />
+        <StatCard icon={Activity} label="Signed in now" value={overview?.active_sessions} sub={`${overview?.sign_ins_today ?? 0} sign-ins today`} />
+      </div>
+
+      <div className="grid gap-6 xl:grid-cols-[1.2fr_1fr]">
+        <Card>
+          <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+            <h3 className="font-semibold text-slate-900">Access by role</h3>
+            <Button tone="ghost" onClick={() => onNavigate('accounts')}>Manage</Button>
+          </div>
+          <ul className="divide-y divide-slate-100">
+            {[...PEOPLE_ROLES, ...DEVICE_ROLES].map((role) => {
+              const stats = byRole[role] ?? { total: 0, active: 0 }
+              const pct = stats.total ? Math.round((stats.active / stats.total) * 100) : 0
+              return (
+                <li key={role} className="flex items-center gap-4 px-5 py-3">
+                  <div className="w-44"><RoleBadge role={role} /></div>
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+                    <div className="h-full rounded-full bg-emerald-500" style={{ width: `${pct}%` }} />
+                  </div>
+                  <p className="w-24 text-right text-sm tabular-nums text-slate-600">{stats.active}/{stats.total} active</p>
+                </li>
+              )
+            })}
+          </ul>
+        </Card>
+
+        <Card>
+          <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+            <h3 className="font-semibold text-slate-900">Recent activity</h3>
+            <Button tone="ghost" onClick={() => onNavigate('audit')}>View all</Button>
+          </div>
+          {audit.length === 0 ? <EmptyState icon={History} title="No activity yet" /> : (
+            <ul className="divide-y divide-slate-100">
+              {audit.slice(0, 8).map((entry) => (
+                <li key={entry.id} className="px-5 py-3">
+                  <p className="text-sm text-slate-900"><span className="font-medium">{AUDIT_LABEL[entry.action] ?? entry.action}</span>{entry.target_label && <span className="text-slate-500"> · {entry.target_label}</span>}</p>
+                  <p className="text-xs text-slate-500">{entry.actor_email ?? 'System'} · {timeAgo(entry.created_at)}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
+    </div>
+  )
+}
+
+function AccountsTable({ accounts, currentUserId, onEdit, onReset, onToggle, onRevoke, showBranch = true }) {
+  if (accounts.length === 0) return <EmptyState icon={Users} title="No accounts here yet" />
+  return (
+    <div className="overflow-x-auto">
+      <table className="min-w-full text-sm">
+        <thead>
+          <tr className="border-b border-slate-100 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
+            <th className="px-5 py-3">Name</th>
+            <th className="px-5 py-3">Role</th>
+            {showBranch && <th className="px-5 py-3">Branch</th>}
+            <th className="px-5 py-3">Status</th>
+            <th className="px-5 py-3">Last seen</th>
+            <th className="px-5 py-3 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {accounts.map((a) => {
+            const self = a.auth_user_id === currentUserId
+            return (
+              <tr key={a.auth_user_id} className={cx('hover:bg-slate-50/70', !a.is_active && 'opacity-60')}>
+                <td className="px-5 py-3">
+                  <p className="font-medium text-slate-900">{a.full_name}{self && <span className="ml-2 text-xs text-slate-400">(you)</span>}</p>
+                  <p className="text-xs text-slate-500">{a.email}</p>
+                </td>
+                <td className="px-5 py-3"><RoleBadge role={a.role} /></td>
+                {showBranch && <td className="px-5 py-3 text-slate-600">{a.branch_name ?? <span className="text-slate-400">All branches</span>}</td>}
+                <td className="px-5 py-3"><StatusDot active={a.is_active} />{Number(a.active_sessions) > 0 && <span className="ml-2 text-xs text-slate-400">· online</span>}</td>
+                <td className="px-5 py-3 text-slate-600" title={formatDateTime(a.last_seen_at)}>{timeAgo(a.last_seen_at)}</td>
+                <td className="px-5 py-3">
+                  <div className="flex justify-end gap-1">
+                    <Button tone="ghost" className="px-2" icon={Pencil} title="Edit" aria-label={`Edit ${a.full_name}`} onClick={() => onEdit(a)} />
+                    <Button tone="ghost" className="px-2" icon={KeyRound} title="Reset password" aria-label={`Reset password for ${a.full_name}`} onClick={() => onReset(a)} />
+                    <Button tone="ghost" className="px-2" icon={LogOut} title="Sign out everywhere" aria-label={`Sign out ${a.full_name} everywhere`} onClick={() => onRevoke(a)} />
+                    {!self && (
+                      <Button tone="ghost" className={cx('px-2', a.is_active ? 'text-rose-600 hover:bg-rose-50 hover:text-rose-700' : 'text-emerald-600 hover:bg-emerald-50')}
+                        icon={Power} title={a.is_active ? 'Disable' : 'Enable'} aria-label={`${a.is_active ? 'Disable' : 'Enable'} ${a.full_name}`} onClick={() => onToggle(a)} />
+                    )}
+                  </div>
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------------------------
+// Page
+// ---------------------------------------------------------------------------------------------
+
+export default function ControlCenter() {
+  const { workspace, signOut } = useAuth()
+  const [section, setSection] = useState(() => window.sessionStorage.getItem('triton-control-section') || 'overview')
+  const [navOpen, setNavOpen] = useState(false)
+  const [data, setData] = useState({ overview: null, accounts: [], branches: [], sessions: [], audit: [] })
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [query, setQuery] = useState('')
+  const [roleFilter, setRoleFilter] = useState('all')
+  const [accountModal, setAccountModal] = useState(null)
+  const [resetFor, setResetFor] = useState(null)
+  const [branchModal, setBranchModal] = useState(null)
+  const [confirm, setConfirm] = useState(null)
+
+  const currentUserId = workspace?.user_id
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    setLoadError('')
+    try {
+      const [overview, accounts, branches, sessions, audit] = await Promise.all([
+        controlApi.overview(), controlApi.listAccounts(), controlApi.listBranches(), controlApi.listSessions(), controlApi.auditLog(),
+      ])
+      setData({ overview, accounts: accounts ?? [], branches: branches ?? [], sessions: sessions ?? [], audit: audit ?? [] })
+    } catch (err) {
+      setLoadError(err.message)
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => { load() }, [load])
+  useEffect(() => { window.sessionStorage.setItem('triton-control-section', section) }, [section])
+  useEffect(() => {
+    if (!notice) return undefined
+    const timer = window.setTimeout(() => setNotice(''), 4000)
+    return () => window.clearTimeout(timer)
+  }, [notice])
+
+  const onSaved = (message) => {
+    if (message) setNotice(message)
+    load()
+  }
+
+  const people = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    return data.accounts
+      .filter((a) => PEOPLE_ROLES.includes(a.role))
+      .filter((a) => roleFilter === 'all' || a.role === roleFilter)
+      .filter((a) => !q || `${a.full_name} ${a.email} ${a.branch_name ?? ''}`.toLowerCase().includes(q))
+  }, [data.accounts, query, roleFilter])
+
+  const devices = data.accounts.filter((a) => DEVICE_ROLES.includes(a.role))
+
+  const actions = {
+    onEdit: (account) => setAccountModal({ mode: 'edit', account }),
+    onReset: (account) => setResetFor(account),
+    onToggle: (account) => setConfirm({
+      title: account.is_active ? `Disable ${account.full_name}?` : `Enable ${account.full_name}?`,
+      body: account.is_active
+        ? 'They are signed out immediately on every device and cannot sign in until you enable the account again.'
+        : 'They will be able to sign in again with their current password.',
+      confirmLabel: account.is_active ? 'Disable account' : 'Enable account',
+      tone: account.is_active ? 'danger' : 'primary',
+      action: async () => {
+        await controlApi.setActive(account.auth_user_id, !account.is_active)
+        onSaved(account.is_active ? 'Account disabled and signed out.' : 'Account enabled.')
+      },
+    }),
+    onRevoke: (account) => setConfirm({
+      title: `Sign out ${account.full_name} everywhere?`,
+      body: 'Every open session on every device ends now. They can sign in again with their password.',
+      confirmLabel: 'Sign out everywhere',
+      action: async () => {
+        await controlApi.revokeSessions(account.auth_user_id)
+        onSaved('Signed out everywhere.')
+      },
+    }),
+  }
+
+  const title = NAV.find((n) => n.id === section)?.label
+
+  return (
+    <div className="min-h-screen bg-slate-100/70">
+      {/* Sidebar */}
+      <aside className={cx(
+        'fixed inset-y-0 left-0 z-40 flex w-72 flex-col bg-slate-950 px-4 py-6 transition-transform lg:translate-x-0',
+        navOpen ? 'translate-x-0' : '-translate-x-full',
+      )}>
+        <div className="flex items-center justify-between px-2">
+          <BrandMark size="sm" />
+          <button type="button" className="rounded-lg p-1 text-slate-400 lg:hidden" onClick={() => setNavOpen(false)} aria-label="Close menu"><X className="size-5" /></button>
+        </div>
+        <div className="mt-6 rounded-xl bg-gradient-to-br from-amber-400/15 to-transparent px-3 py-3 ring-1 ring-amber-400/20">
+          <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-amber-300"><ShieldCheck className="size-3.5" /> Control center</p>
+          <p className="mt-1 text-xs text-slate-400">Full control of accounts, branches and devices.</p>
+        </div>
+        <nav className="mt-6 flex-1 space-y-1" aria-label="Control center">
+          {NAV.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => { setSection(id); setNavOpen(false) }}
+              className={cx(
+                'flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition',
+                section === id ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white',
+              )}
+              aria-current={section === id ? 'page' : undefined}
+            >
+              <Icon className={cx('size-4', section === id && 'text-amber-400')} aria-hidden="true" />
+              {label}
+              {id === 'sessions' && data.sessions.length > 0 && (
+                <span className="ml-auto rounded-full bg-emerald-500/15 px-2 text-xs text-emerald-300">{data.sessions.length}</span>
+              )}
+            </button>
+          ))}
+        </nav>
+        <div className="border-t border-white/10 pt-4">
+          <div className="flex items-center gap-3 px-2">
+            <span className="grid size-9 place-items-center rounded-full bg-amber-400 text-sm font-bold text-slate-950">
+              {(workspace?.full_name ?? '?').slice(0, 1).toUpperCase()}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium text-white">{workspace?.full_name}</p>
+              <p className="truncate text-xs text-slate-400">{workspace?.email}</p>
+            </div>
+            <button type="button" onClick={signOut} className="rounded-lg p-2 text-slate-400 hover:bg-white/5 hover:text-white" aria-label="Sign out" title="Sign out">
+              <LogOut className="size-4" />
+            </button>
+          </div>
+        </div>
+      </aside>
+      {navOpen && <div className="fixed inset-0 z-30 bg-slate-950/40 lg:hidden" onClick={() => setNavOpen(false)} />}
+
+      {/* Main */}
+      <div className="lg:pl-72">
+        <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-slate-200/80 bg-white/80 px-5 py-4 backdrop-blur lg:px-8">
+          <button type="button" className="rounded-lg p-1.5 text-slate-600 lg:hidden" onClick={() => setNavOpen(true)} aria-label="Open menu"><Menu className="size-5" /></button>
+          <div className="flex-1">
+            <h1 className="text-lg font-semibold tracking-tight text-slate-900">{title}</h1>
+            <p className="text-xs text-slate-500">Super Admin · Triton ACCE Food Inc.</p>
+          </div>
+          <Button tone="subtle" icon={RefreshCw} onClick={load} loading={loading} className="hidden sm:inline-flex">Refresh</Button>
+          {section === 'accounts' && <Button icon={Plus} onClick={() => setAccountModal({ mode: 'create' })}>Add person</Button>}
+          {section === 'branches' && <Button icon={Plus} onClick={() => setBranchModal({ branch: null })}>Add branch</Button>}
+        </header>
+
+        <main className="space-y-5 px-5 py-6 lg:px-8">
+          <Alert>{loadError}</Alert>
+          <Alert tone="green">{notice}</Alert>
+
+          {section === 'overview' && (
+            <Overview overview={data.overview} accounts={data.accounts} audit={data.audit} onNavigate={setSection} />
+          )}
+
+          {section === 'accounts' && (
+            <Card>
+              <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center">
+                <div className="relative flex-1">
+                  <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+                  <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, email or branch" className="pl-10" />
+                </div>
+                <div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1">
+                  {['all', ...PEOPLE_ROLES].map((r) => (
+                    <button key={r} type="button" onClick={() => setRoleFilter(r)}
+                      className={cx('rounded-lg px-3 py-1.5 text-xs font-medium transition', roleFilter === r ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700')}>
+                      {r === 'all' ? 'All' : ROLE_LABEL[r]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <AccountsTable accounts={people} currentUserId={currentUserId} {...actions} />
+            </Card>
+          )}
+
+          {section === 'branches' && (
+            data.branches.length === 0 ? (
+              <Card><EmptyState icon={Store} title="No branches yet">Add your first branch, then create its Branch Admin and devices.</EmptyState></Card>
+            ) : (
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {data.branches.map((b) => (
+                  <Card key={b.branch_id} className="p-5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="font-semibold text-slate-900">{b.branch_name}</p>
+                        <p className="text-sm text-slate-500">{b.branch_location || 'No location set'}</p>
+                      </div>
+                      <Button tone="ghost" className="px-2" icon={Pencil} aria-label={`Edit ${b.branch_name}`} onClick={() => setBranchModal({ branch: b })} />
+                    </div>
+                    <div className="mt-4 flex gap-2">
+                      <Badge tone={Number(b.admins) ? 'green' : 'red'}>{b.admins} admin{Number(b.admins) === 1 ? '' : 's'}</Badge>
+                      <Badge tone="blue">{b.devices} device{Number(b.devices) === 1 ? '' : 's'}</Badge>
+                    </div>
+                    <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+                      <Button tone="subtle" icon={Store} className="text-xs" onClick={() => setAccountModal({ mode: 'create', presetRole: 'branch_admin', presetBranchId: b.branch_id })}>Add admin</Button>
+                      <Button tone="subtle" icon={ScanFace} className="text-xs" onClick={() => setAccountModal({ mode: 'create', presetRole: 'attendance_device', presetBranchId: b.branch_id })}>Add tablet</Button>
+                      <Button tone="subtle" icon={ScanBarcode} className="text-xs" onClick={() => setAccountModal({ mode: 'create', presetRole: 'scanner_device', presetBranchId: b.branch_id })}>Add phone</Button>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            )
+          )}
+
+          {section === 'devices' && (
+            <>
+              <div className="grid gap-4 md:grid-cols-2">
+                {[
+                  { role: 'attendance_device', icon: ScanFace, title: 'Face attendance tablets', link: '/attendance', text: 'Open this link on the branch tablet and sign in with the tablet account.' },
+                  { role: 'scanner_device', icon: ScanBarcode, title: 'Stock scanner phones', link: '/scanner', text: 'Open this link on the phone and sign in with the scanner account.' },
+                ].map(({ role, icon: Icon, title: cardTitle, link, text }) => (
+                  <Card key={role} className="flex items-start gap-4 p-5">
+                    <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-slate-900 text-amber-400"><Icon className="size-5" /></span>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold text-slate-900">{cardTitle}</p>
+                      <p className="mt-0.5 text-sm text-slate-500">{text}</p>
+                      <p className="mt-2 truncate font-mono text-xs text-slate-700">{window.location.origin}{link}</p>
+                    </div>
+                    <Button icon={Plus} onClick={() => setAccountModal({ mode: 'create', presetRole: role })}>Add</Button>
+                  </Card>
+                ))}
+              </div>
+              <Card>
+                <AccountsTable accounts={devices} currentUserId={currentUserId} {...actions} />
+              </Card>
+            </>
+          )}
+
+          {section === 'sessions' && (
+            <Card>
+              {data.sessions.length === 0 ? <EmptyState icon={Activity} title="Nobody is signed in to a workspace right now" /> : (
+                <div className="overflow-x-auto">
+                  <table className="min-w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-slate-100 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
+                        <th className="px-5 py-3">Who</th><th className="px-5 py-3">Role</th><th className="px-5 py-3">Device</th>
+                        <th className="px-5 py-3">Started</th><th className="px-5 py-3">Ends</th><th className="px-5 py-3 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {data.sessions.map((s) => (
+                        <tr key={s.session_token} className="hover:bg-slate-50/70">
+                          <td className="px-5 py-3"><p className="font-medium text-slate-900">{s.full_name}</p><p className="text-xs text-slate-500">{s.email}</p></td>
+                          <td className="px-5 py-3"><RoleBadge role={s.role} />{s.scope !== 'full' && <Badge tone="amber" className="ml-1">{s.scope} only</Badge>}</td>
+                          <td className="px-5 py-3 text-slate-600">{describeDevice(s.user_agent)}</td>
+                          <td className="px-5 py-3 text-slate-600">{timeAgo(s.created_at)}</td>
+                          <td className="px-5 py-3 text-slate-600">{formatDateTime(s.expires_at)}</td>
+                          <td className="px-5 py-3 text-right">
+                            <Button tone="ghost" className="text-rose-600 hover:bg-rose-50" icon={LogOut}
+                              onClick={() => actions.onRevoke({ auth_user_id: s.auth_user_id, full_name: s.full_name })}>Sign out</Button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Card>
+          )}
+
+          {section === 'audit' && (
+            <Card>
+              {data.audit.length === 0 ? <EmptyState icon={History} title="No activity recorded yet" /> : (
+                <ul className="divide-y divide-slate-100">
+                  {data.audit.map((entry) => (
+                    <li key={entry.id} className="flex flex-col gap-1 px-5 py-3 sm:flex-row sm:items-center sm:gap-4">
+                      <span className="w-44 shrink-0 text-xs text-slate-500 tabular-nums">{formatDateTime(entry.created_at)}</span>
+                      <span className="flex-1 text-sm text-slate-900">
+                        <span className="font-medium">{AUDIT_LABEL[entry.action] ?? entry.action}</span>
+                        {entry.target_label && <span className="text-slate-500"> · {entry.target_label}</span>}
+                        {entry.details?.role && <span className="ml-2"><RoleBadge role={entry.details.role} /></span>}
+                      </span>
+                      <span className="text-xs text-slate-500">by {entry.actor_email ?? 'System'}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          )}
+        </main>
+      </div>
+
+      <AccountModal
+        open={Boolean(accountModal)}
+        mode={accountModal?.mode}
+        account={accountModal?.account}
+        presetRole={accountModal?.presetRole}
+        presetBranchId={accountModal?.presetBranchId}
+        branches={data.branches}
+        onClose={() => setAccountModal(null)}
+        onSaved={onSaved}
+      />
+      {resetFor && <ResetPasswordModal key={resetFor.auth_user_id} account={resetFor} onClose={() => setResetFor(null)} onSaved={onSaved} />}
+      <BranchModal open={Boolean(branchModal)} branch={branchModal?.branch} onClose={() => setBranchModal(null)} onSaved={onSaved} />
+      <ConfirmModal request={confirm} onClose={() => setConfirm(null)} />
+    </div>
+  )
+}

@@ -1,0 +1,136 @@
+/* eslint-disable react-refresh/only-export-components */
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { Navigate, useLocation } from 'react-router-dom'
+import { supabase } from './client'
+import {
+  ROLE_HOME,
+  isSignInTooOld,
+  readWorkspace,
+  signOutWorkspace,
+  startWorkspace,
+  writeWorkspace,
+} from './session'
+
+const AuthContext = createContext(null)
+
+export function friendlyAuthError(error) {
+  const message = error?.message ?? String(error ?? '')
+  if (/invalid login credentials/i.test(message)) return 'Incorrect email or password.'
+  if (/banned/i.test(message)) return 'This account is disabled. Contact the Super Admin.'
+  if (/rate limit|too many/i.test(message)) return 'Too many sign-in attempts. Wait a few minutes and try again.'
+  if (/failed to fetch|network/i.test(message)) return 'Cannot reach the server. Check the internet connection.'
+  return message || 'Something went wrong. Try again.'
+}
+
+export function AuthProvider({ children }) {
+  const [state, setState] = useState({ status: 'loading', workspace: null, error: '' })
+
+  const finishSignedOut = useCallback((error = '') => {
+    writeWorkspace(null)
+    setState({ status: 'signed-out', workspace: null, error })
+  }, [])
+
+  // Restore the session when the app opens or the tab is reloaded.
+  useEffect(() => {
+    let active = true
+    ;(async () => {
+      const { data } = await supabase.auth.getSession()
+      const user = data.session?.user
+      if (!user) return active && finishSignedOut()
+      if (isSignInTooOld(user)) {
+        await signOutWorkspace()
+        return active && finishSignedOut('Your session ended after 12 hours. Please sign in again.')
+      }
+      const cached = readWorkspace()
+      if (cached && cached.user_id === user.id) {
+        return active && setState({ status: 'ready', workspace: cached, error: '' })
+      }
+      const { workspace, error } = await startWorkspace(user.id)
+      if (!active) return
+      if (error) {
+        await signOutWorkspace()
+        return finishSignedOut(friendlyAuthError(error))
+      }
+      setState({ status: 'ready', workspace, error: '' })
+    })()
+
+    const { data: listener } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') finishSignedOut()
+    })
+    return () => {
+      active = false
+      listener.subscription.unsubscribe()
+    }
+  }, [finishSignedOut])
+
+  // Enforce the 12-hour limit while the app stays open.
+  useEffect(() => {
+    if (state.status !== 'ready') return undefined
+    const check = async () => {
+      const { data } = await supabase.auth.getSession()
+      if (!data.session || isSignInTooOld(data.session.user) || !readWorkspace()) {
+        await signOutWorkspace()
+        finishSignedOut('Your session ended. Please sign in again.')
+      }
+    }
+    const timer = window.setInterval(check, 60_000)
+    window.addEventListener('focus', check)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', check)
+    }
+  }, [state.status, finishSignedOut])
+
+  const signIn = useCallback(async (email, password, allowedRoles) => {
+    const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password })
+    if (error) return { error: friendlyAuthError(error) }
+    const { workspace, error: startError } = await startWorkspace(data.user.id)
+    if (startError) {
+      await signOutWorkspace()
+      return { error: friendlyAuthError(startError) }
+    }
+    if (allowedRoles && !allowedRoles.includes(workspace.role)) {
+      await signOutWorkspace()
+      return { error: 'This account cannot be used on this screen.' }
+    }
+    setState({ status: 'ready', workspace, error: '' })
+    return { workspace }
+  }, [])
+
+  const signOut = useCallback(async () => {
+    await signOutWorkspace()
+    finishSignedOut()
+  }, [finishSignedOut])
+
+  const value = useMemo(() => ({ ...state, signIn, signOut }), [state, signIn, signOut])
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}
+
+export function useAuth() {
+  const value = useContext(AuthContext)
+  if (!value) throw new Error('useAuth must be used inside AuthProvider')
+  return value
+}
+
+export function FullScreenLoader({ label = 'Securing your session…' }) {
+  return (
+    <div className="grid min-h-screen place-items-center bg-slate-950 text-slate-300">
+      <div className="flex flex-col items-center gap-4">
+        <span className="size-10 animate-spin rounded-full border-2 border-slate-700 border-t-amber-400" />
+        <p className="text-sm tracking-wide">{label}</p>
+      </div>
+    </div>
+  )
+}
+
+// Renders children only for signed-in users whose role is in `roles`.
+export function RequireRole({ roles, loginPath = '/login', children }) {
+  const { status, workspace } = useAuth()
+  const location = useLocation()
+  if (status === 'loading') return <FullScreenLoader />
+  if (status !== 'ready' || !workspace) {
+    return <Navigate to={loginPath} replace state={{ from: location.pathname }} />
+  }
+  if (!roles.includes(workspace.role)) return <Navigate to={ROLE_HOME[workspace.role] ?? '/'} replace />
+  return children
+}

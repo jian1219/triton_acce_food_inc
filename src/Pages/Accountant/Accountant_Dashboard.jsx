@@ -1,0 +1,140 @@
+import { getWorkspaceProfile } from '../../lib/session'
+import { lazy, Suspense, useState } from 'react'
+import { Navigate } from 'react-router-dom'
+import { Barcode, Boxes, ClipboardList, LayoutDashboard, Package, Receipt, ReceiptText, ShoppingCart, Wallet } from 'lucide-react'
+import {
+	listAccountantBranchCDJEntries,
+	listAccountantInventoryBranches
+} from '../../lib/supabase'
+import WorkspaceShell from '../../components/WorkspaceShell'
+import { useAuth } from '../../lib/auth'
+import useSessionStorageState from '../../lib/useSessionStorageState'
+import useRoleSessionExpiry from '../../lib/useRoleSessionExpiry'
+import AccountantBarcode from './Accountant_Barcode'
+import AccountantBranchStockRecords from './Accountant_Branch_Stock_records'
+import AccountantBranchStockCard from './Accountant_Branch_Stock_Card'
+import AccountantTafiCDJ from './Accountant_TAFI_cdj'
+import AccountantInventoryInformation from './Accountant_Inventory_Information'
+import AccountantInventoryLog from './Accountant_Inventory_log'
+import AccountantInventoryTransferForm from './Accountant_Inventory_Transfer_Form'
+import AccountantBranchCDJ from './Accountant_Branch_cdj'
+import AccountantRefundReplacement from './Accountant_Refund_Replacement'
+import AccountantAPSubsidiaryLedger from './Accountant_AP_Subsidiary_ledger'
+import TafiOverviewAnalytics from '../TAFI_Admin/TAFI_Overview_Analytics'
+const AccountantSales = lazy(() => import('./Accountant_Sales'))
+
+// WorkspaceShell identifies pages by `name`
+const page = (id, label, icon) => ({ id, name: id, label, icon })
+const group = (id, label, icon, sections) => ({
+	id, label, icon, sections, items: sections.flatMap((section) => section.items)
+})
+
+const overviewPage = page('overview', 'Overview', LayoutDashboard)
+const navigationGroups = [
+	group('inventory', 'Inventory', Boxes, [
+		{ id: 'tafi-inventory', label: 'TAFI Inventory', items: [
+			page('inventory', 'Inventory Information', Package),
+			page('barcode', 'TAFI Inventory', Barcode)
+		] },
+		{ id: 'branch-operations', label: 'Branch Operations', items: [
+			page('inventory-log', 'Branch Usage Log', ClipboardList),
+			page('inventory-transform', 'Inventory Transfer Form Records', ClipboardList)
+		] },
+		{ id: 'stock-records', label: 'Stock Records', items: [
+			page('branch-stock-records', 'Branch Stock Records', Package),
+			page('branch-stock-card', 'Branch Stock Card', ClipboardList)
+		] }
+	]),
+	group('sales', 'Sales', ShoppingCart, [
+		{ id: 'journals-deposits', label: 'Journals & Deposits', items: [
+			page('sales-crj', 'Cash Receipts Journal', Receipt),
+			page('sales-deposit', 'Deposit', Wallet)
+		] },
+		{ id: 'sales-review', label: 'Sales Review', items: [
+			page('sales-transactions', 'Transactions', ClipboardList),
+			page('sales-discounts', 'Discounts', Receipt),
+			page('sales-summary', 'Summary', ClipboardList)
+		] }
+	]),
+	group('expense', 'Accounting & Expenses', ReceiptText, [
+		{ id: 'cash-disbursements', label: 'Cash Disbursements', items: [
+			page('tafi-cdj', 'TAFI CDJ', Receipt),
+			page('branch-cdj', 'Branch CDJ', Receipt)
+		] },
+		{ id: 'branch-reports', label: 'Branch Reports & Payables', items: [
+			page('refund-replacement', 'Branch Refund / Replacement Summary', ClipboardList),
+			page('ap-subsidiary-ledger', 'AP Subsidiary Ledger', Receipt)
+		] }
+	])
+]
+const pageIds = [overviewPage.id, ...navigationGroups.flatMap((g) => g.items.map((item) => item.id))]
+const salesPageIds = navigationGroups.find((g) => g.id === 'sales').items.map((item) => item.id)
+
+export default function AccountantDashboard() {
+	const { signOut } = useAuth()
+	const [accountant] = useState(() => getWorkspaceProfile())
+	const sessionToken = accountant?.session_token
+	const isSessionActive = useRoleSessionExpiry(accountant, '/login')
+	const [activePage, setActivePage] = useSessionStorageState(
+		'tafi-accountant-dashboard-page',
+		'overview',
+		pageIds
+	)
+	const [selectedSalesBranchId, setSelectedSalesBranchId] = useState('')
+
+	if (!isSessionActive) return <Navigate to="/login" replace />
+
+	const renderPage = () => {
+		switch (activePage) {
+			case 'overview':
+				return (
+					<TafiOverviewAnalytics
+						sessionToken={sessionToken}
+						roleLabel="Accountant"
+						hideTafiHeadOffice
+						listBranches={listAccountantInventoryBranches}
+						listExpenseEntries={listAccountantBranchCDJEntries}
+					/>
+				)
+			case 'inventory': return <AccountantInventoryInformation sessionToken={sessionToken} />
+			case 'inventory-log': return <AccountantInventoryLog sessionToken={sessionToken} />
+			case 'inventory-transform': return <AccountantInventoryTransferForm sessionToken={sessionToken} />
+			case 'barcode': return <AccountantBarcode sessionToken={sessionToken} />
+			case 'branch-stock-records': return <AccountantBranchStockRecords />
+			case 'branch-stock-card': return <AccountantBranchStockCard sessionToken={sessionToken} />
+			case 'branch-cdj': return <AccountantBranchCDJ sessionToken={sessionToken} />
+			case 'refund-replacement': return <AccountantRefundReplacement sessionToken={sessionToken} />
+			case 'tafi-cdj': return <AccountantTafiCDJ sessionToken={sessionToken} canEditEntries canDeleteEntries />
+			case 'ap-subsidiary-ledger': return <AccountantAPSubsidiaryLedger sessionToken={sessionToken} />
+			default:
+				if (!salesPageIds.includes(activePage)) return null
+				return (
+					<AccountantSales
+						sessionToken={sessionToken}
+						section={activePage}
+						selectedBranchId={selectedSalesBranchId}
+						onSelectedBranchChange={setSelectedSalesBranchId}
+					/>
+				)
+		}
+	}
+
+	return (
+		<WorkspaceShell
+			workspaceLabel="Accountant"
+			contextTitle="Triton Ace Food Inc."
+			contextSubtitle="Finance · all branches"
+			person={{ name: accountant?.accountant_name || 'Accountant', detail: accountant?.accountant_email }}
+			overview={overviewPage}
+			groups={navigationGroups}
+			activeName={activePage}
+			onSelect={setActivePage}
+			helpNote={<>Have a concern or a problem with the system? Please tell <strong className="text-slate-200">Ian G.</strong></>}
+			onSignOut={signOut}
+		>
+			<Suspense fallback={<p className="cash-advance-message" role="status">Loading…</p>}>
+				<div key={activePage}>{renderPage()}</div>
+			</Suspense>
+		</WorkspaceShell>
+	)
+}

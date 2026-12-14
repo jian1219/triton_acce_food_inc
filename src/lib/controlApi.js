@@ -1,0 +1,50 @@
+import { supabase } from './client'
+
+// Super Admin control center. Every call is authorized in the database from the signed-in
+// Supabase Auth user; no password or token is sent from the browser.
+async function call(fn, args) {
+  const { data, error } = await supabase.rpc(fn, args)
+  if (error) throw new Error(error.message)
+  return data
+}
+
+export const controlApi = {
+  overview: () => call('sa_overview'),
+  listAccounts: () => call('sa_list_accounts'),
+  createAccount: ({ role, fullName, email, password, branchId }) =>
+    call('sa_create_account', {
+      p_role: role, p_full_name: fullName, p_email: email, p_password: password, p_branch_id: branchId || null,
+    }),
+  updateAccount: ({ userId, fullName, email, branchId }) =>
+    call('sa_update_account', { p_user: userId, p_full_name: fullName, p_email: email, p_branch_id: branchId || null }),
+  setActive: (userId, active) => call('sa_set_account_active', { p_user: userId, p_active: active }),
+  resetPassword: (userId, password) => call('sa_reset_password', { p_user: userId, p_new_password: password }),
+  revokeSessions: (userId) => call('sa_revoke_sessions', { p_user: userId }),
+  listSessions: () => call('sa_list_sessions'),
+  listBranches: () => call('sa_list_branches'),
+  saveBranch: ({ branchId, name, location }) =>
+    call('sa_save_branch', { p_branch_id: branchId || null, p_name: name, p_location: location }),
+  auditLog: (limit = 300) => call('sa_audit_log', { p_limit: limit }),
+}
+
+// Strong random password that meets the server rule (10+ chars, letters and numbers).
+export function generatePassword(length = 14) {
+  const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz'
+  const digits = '23456789'
+  const symbols = '!@#$%*?'
+  const all = letters + digits + symbols
+  const pick = (set) => set[crypto.getRandomValues(new Uint32Array(1))[0] % set.length]
+  const chars = [pick(letters), pick(letters.toLowerCase()), pick(digits), pick(symbols)]
+  while (chars.length < length) chars.push(pick(all))
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1)
+    ;[chars[i], chars[j]] = [chars[j], chars[i]]
+  }
+  return chars.join('')
+}
+
+export function passwordProblem(password) {
+  if (!password || password.length < 10) return 'At least 10 characters.'
+  if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) return 'Include both letters and numbers.'
+  return ''
+}

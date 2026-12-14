@@ -1,0 +1,15 @@
+/*
+  Layer order: the copied tafi_system stylesheet (legacy) and the workspace theme sit below
+  Tailwind's components and utilities, so new Tailwind screens are never overridden by old
+  global rules (e.g. `button { font: inherit }`), while old pages keep their own styling.
+*/
+@layer theme, base, legacy, ws-theme, components, utilities;
+
+@import "@fontsource-variable/inter";
+@import "tailwindcss";
+@import "./App.css" layer(legacy);
+@import "./styles/workspace-theme.css" layer(ws-theme);
+
+@theme {
+  --font-sans: "Inter Variable", "Segoe UI", system-ui, sans-serif;
+}
