@@ -1,5 +1,19 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
+	ArrowLeft,
+	Briefcase,
+	Cake,
+	ChevronRight,
+	IdCard,
+	Mail,
+	MapPin,
+	Phone,
+	Search,
+	ShieldCheck,
+	User,
+	Users
+} from 'lucide-react'
+import {
 	getBranchAdminEmployeePhoto,
 	listBranchAttendanceHistory
 } from '../../lib/supabase'
@@ -124,22 +138,79 @@ const calculateEarnedCredit = (employeeId, attendanceHistory) => {
 	return qualifyingMonths * 1.25
 }
 
+
+const statusTone = (label) => {
+	const value = String(label ?? '').toLowerCase()
+	if (value === 'present') return 'present'
+	if (value.includes('late')) return 'late'
+	if (value.includes('half')) return 'half'
+	if (value === 'absent') return 'absent'
+	if (value === 'day off') return 'off'
+	if (value.includes('leave') || value.includes('vl ')) return 'leave'
+	return 'none'
+}
+
+const statusFilters = [
+	{ value: 'all', label: 'All' },
+	{ value: 'present', label: 'Present' },
+	{ value: 'late', label: 'Late' },
+	{ value: 'absent', label: 'Absent' },
+	{ value: 'leave', label: 'On leave' },
+	{ value: 'none', label: 'Not marked' }
+]
+
+const avatarPalettes = ['is-amber', 'is-teal', 'is-rose', 'is-indigo', 'is-emerald', 'is-slate']
+
+const getInitials = (name) => String(name ?? '')
+	.split(/\s+/)
+	.filter(Boolean)
+	.slice(0, 2)
+	.map((part) => part.charAt(0).toUpperCase())
+	.join('') || '?'
+
+const getAvatarPalette = (id) => {
+	const hash = [...String(id ?? '')].reduce((total, character) => total + character.charCodeAt(0), 0)
+	return avatarPalettes[hash % avatarPalettes.length]
+}
+
+function StatusPill({ label }) {
+	return <span className={`bei-status is-${statusTone(label)}`}>{label}</span>
+}
+
+function InfoCard({ icon: Icon, title, children, className = '' }) {
+	return (
+		<section className={`bei-card ${className}`}>
+			<header className="bei-card-head">
+				<span className="bei-card-icon"><Icon size={16} aria-hidden="true" /></span>
+				<h4>{title}</h4>
+			</header>
+			{children}
+		</section>
+	)
+}
+
+function InfoField({ label, value, icon: Icon, wide = false }) {
+	const isEmpty = !value || value === 'Not provided' || value === 'Not specified' || value === '—'
+	return (
+		<div className={`bei-field${wide ? ' is-wide' : ''}`}>
+			<dt>{Icon && <Icon size={13} aria-hidden="true" />}{label}</dt>
+			<dd className={isEmpty ? 'is-empty' : ''}>{isEmpty ? 'Not provided' : value}</dd>
+		</div>
+	)
+}
+
 export default function BranchAdminEmployee({ branchName = 'Bansasi Branch', branchAdmin }) {
 	const [employees, setEmployees] = useState([])
 	const [isLoading, setIsLoading] = useState(Boolean(branchAdmin?.session_token))
 	const [attendanceHistoryState, setAttendanceHistoryState] = useState(null)
 	const [searchTerm, setSearchTerm] = useState('')
 	const [positionFilter, setPositionFilter] = useState('All positions')
+	const [statusFilter, setStatusFilter] = useState('all')
 	const [formError, setFormError] = useState('')
 	const [selectedEmployeeId, setSelectedEmployeeId] = useState(null)
 	const [attendanceMonth, setAttendanceMonth] = useState(currentMonthKey)
 	const [employeePhotoState, setEmployeePhotoState] = useState(null)
 	const [isEmployeePhotoExpanded, setIsEmployeePhotoExpanded] = useState(false)
-	const [profileForm, setProfileForm] = useState(null)
-	const [isEditingProfile, setIsEditingProfile] = useState(false)
-	const [isSavingProfile] = useState(false)
-	const [profileError, setProfileError] = useState('')
-	const [profileMessage, setProfileMessage] = useState('')
 	const sessionToken = branchAdmin?.session_token
 
 	useEffect(() => {
@@ -242,13 +313,24 @@ export default function BranchAdminEmployee({ branchName = 'Bansasi Branch', bra
 				.toLowerCase()
 				.includes(normalizedSearch)
 			const matchesPosition = positionFilter === 'All positions' || employee.position === positionFilter
-			return matchesSearch && matchesPosition
+			const tone = statusTone(employee.todayStatus)
+			const matchesStatus = statusFilter === 'all'
+				|| tone === statusFilter
+				|| (statusFilter === 'present' && tone === 'half')
+				|| (statusFilter === 'leave' && tone === 'off')
+			return matchesSearch && matchesPosition && matchesStatus
 		})
-	}, [employees, searchTerm, positionFilter])
+	}, [employees, searchTerm, positionFilter, statusFilter])
 
-	const updateProfileField = (field, value) => {
-		setProfileForm((current) => ({ ...current, [field]: value }))
-	}
+	const todayCounts = employees.reduce((counts, employee) => {
+		const tone = statusTone(employee.todayStatus)
+		if (tone === 'present' || tone === 'half') counts.present += 1
+		else if (tone === 'late') counts.late += 1
+		else if (tone === 'absent') counts.absent += 1
+		else if (tone === 'leave' || tone === 'off') counts.leave += 1
+		else counts.none += 1
+		return counts
+	}, { present: 0, late: 0, absent: 0, leave: 0, none: 0 })
 
 	if (selectedEmployee) {
 		const hasDailyRate = Number.isFinite(selectedEmployee.dailyRate)
@@ -284,39 +366,51 @@ export default function BranchAdminEmployee({ branchName = 'Bansasi Branch', bra
 		const attendanceRate = Math.round((monthlyAttendance.present / attendanceDaysInMonth) * 100)
 		const attendanceRemark = getAttendanceRemark(attendanceRate)
 
+		const attendanceStat = (value) => (isLoadingAttendanceHistory ? '…' : attendanceHistoryError ? '—' : value)
+		const timeline = [
+			{ label: 'Trainee / hired', date: currentProfile.hireDate },
+			{ label: 'Probationary', date: currentProfile.probationaryDate },
+			{ label: 'Regular', date: currentProfile.regularDate }
+		]
+
 		return (
-			<section className="employee-info-shell">
-				<header className="employee-profile-header">
-					<button type="button" className="employee-back-button" onClick={() => setSelectedEmployeeId(null)}>
-						Back to employees
+			<section className="bei">
+				<header className="bei-profile-hero">
+					<button type="button" className="bei-back" onClick={() => setSelectedEmployeeId(null)}>
+						<ArrowLeft size={15} aria-hidden="true" /> All employees
 					</button>
-					<div className="employee-profile-identity">
+					<div className="bei-profile-main">
 						{currentEmployeePhoto?.imageUrl ? (
 							<button
 								type="button"
-								className="employee-profile-avatar employee-profile-avatar-clickable"
+								className="bei-profile-avatar is-photo"
 								aria-label={`View larger profile photo of ${selectedEmployee.name}`}
 								onClick={() => setIsEmployeePhotoExpanded(true)}
 							>
 								<img src={currentEmployeePhoto.imageUrl} alt="" />
 							</button>
 						) : (
-							<span className="employee-profile-avatar">{selectedEmployee.name.charAt(0)}</span>
+							<span className={`bei-profile-avatar ${getAvatarPalette(selectedEmployee.id)}`}>{getInitials(selectedEmployee.name)}</span>
 						)}
-						<div>
-							<p className="employee-info-eyebrow">Employee profile</p>
+						<div className="bei-profile-identity">
+							<p className="bei-eyebrow">Employee profile · {branchName}</p>
 							<h3>{selectedEmployee.name}</h3>
-							<p>{selectedEmployee.id} <span aria-hidden="true">·</span> {selectedEmployee.position}</p>
+							<div className="bei-chips">
+								<span className="bei-chip"><IdCard size={13} aria-hidden="true" /> {selectedEmployee.id}</span>
+								<span className="bei-chip"><Briefcase size={13} aria-hidden="true" /> {selectedEmployee.position || 'No position'}</span>
+								{currentProfile.employmentClassification && (
+									<span className="bei-chip is-gold"><ShieldCheck size={13} aria-hidden="true" /> {currentProfile.employmentClassification}</span>
+								)}
+							</div>
 							{currentEmployeePhoto?.error && (
-								<span className="employee-profile-photo-feedback error" role="alert">
-									{currentEmployeePhoto.error}
-								</span>
+								<span className="bei-photo-error" role="alert">{currentEmployeePhoto.error}</span>
 							)}
 						</div>
+						<div className="bei-today">
+							<span>Today</span>
+							<StatusPill label={selectedEmployee.todayStatus} />
+						</div>
 					</div>
-					<span className={`employee-status-badge ${selectedEmployee.todayStatus.toLowerCase().replaceAll(' ', '-')}`}>
-						Today: {selectedEmployee.todayStatus}
-					</span>
 				</header>
 				{isEmployeePhotoExpanded && currentEmployeePhoto?.imageUrl && (
 					<div
@@ -339,556 +433,310 @@ export default function BranchAdminEmployee({ branchName = 'Bansasi Branch', bra
 					</div>
 				)}
 
-				<div className="employee-detail-summary">
-					<div className="employee-detail-stat">
+				<div className="bei-stats" aria-label={`${formatMonth(attendanceMonth)} summary`}>
+					<div className="bei-stat is-present">
 						<span>Present days</span>
-						<strong>—</strong>
+						<strong>{attendanceStat(monthlyAttendance.present)}</strong>
+						<small>{formatMonth(attendanceMonth)}</small>
 					</div>
-					<div className="employee-detail-stat">
-						<span>Late days</span>
-						<strong>—</strong>
+					<div className="bei-stat is-late">
+						<span>Late</span>
+						<strong>{attendanceStat(monthlyAttendance.late)}</strong>
+						<small>days this month</small>
 					</div>
-					<div className="employee-detail-stat">
-						<span>Absent days</span>
-						<strong>—</strong>
+					<div className="bei-stat is-absent">
+						<span>Absent</span>
+						<strong>{attendanceStat(monthlyAttendance.absent)}</strong>
+						<small>days this month</small>
 					</div>
-					<div className="employee-detail-stat">
+					<div className="bei-stat is-rate">
+						<span>Attendance rate</span>
+						<strong>{attendanceStat(`${attendanceRate}%`)}</strong>
+						<small>{attendanceStat(attendanceRemark)}</small>
+					</div>
+					<div className="bei-stat is-pay">
 						<span>Daily rate</span>
 						<strong>{hasDailyRate ? formatCurrency(selectedEmployee.dailyRate) : 'Not set'}</strong>
+						<small>basic pay per day</small>
 					</div>
 				</div>
 
-				<section className="employee-detail-panel employee-personal-details">
-					<div className="employee-detail-panel-heading employee-personal-heading">
-						<div>
-							<h4>Personal and employment information</h4>
-							<p>Personal details, identity, and government contribution information.</p>
-						</div>
+				<div className="bei-columns">
+					<div className="bei-column">
+						<InfoCard icon={User} title="Personal information">
+							<dl className="bei-fields">
+								<InfoField label="Address" icon={MapPin} value={currentProfile.address} wide />
+								<InfoField label="Birthday" icon={Cake} value={currentProfile.birthday ? formatBirthday(currentProfile.birthday) : ''} />
+								<InfoField label="Age" value={currentProfile.birthday ? `${getAge(currentProfile.birthday)} years old` : ''} />
+								<InfoField label="Place of birth" value={currentProfile.placeOfBirth} />
+								<InfoField label="Gender" value={currentProfile.gender} />
+								<InfoField label="Civil status" value={currentProfile.civilStatus} />
+								<InfoField label="Phone" icon={Phone} value={currentProfile.phone} />
+								<InfoField label="Email" icon={Mail} value={currentProfile.email} wide />
+							</dl>
+						</InfoCard>
+						<InfoCard icon={IdCard} title="Government IDs">
+							<dl className="bei-fields is-ids">
+								<InfoField label="TIN" value={currentProfile.tinNumber} />
+								<InfoField label="SSS" value={currentProfile.sssNumber} />
+								<InfoField label="Pag-IBIG" value={currentProfile.pagibigNumber} />
+								<InfoField label="PhilHealth" value={currentProfile.philhealthNumber} />
+							</dl>
+						</InfoCard>
 					</div>
-					{!isEditingProfile ? (
-						<>
-					<dl className="employee-profile-fields">
-						<div className="employee-profile-field employee-profile-address">
-							<dt>Address</dt>
-							<dd>{currentProfile.address || 'Not provided'}</dd>
-						</div>
-						<div className="employee-profile-field">
-							<dt>Place of birth</dt>
-							<dd>{currentProfile.placeOfBirth || 'Not provided'}</dd>
-						</div>
-						<div className="employee-profile-field">
-							<dt>Gender</dt>
-							<dd>{currentProfile.gender || 'Not specified'}</dd>
-						</div>
-						<div className="employee-profile-field">
-							<dt>Civil status</dt>
-							<dd>{currentProfile.civilStatus || 'Not specified'}</dd>
-						</div>
-						<div className="employee-profile-field">
-							<dt>Birthday</dt>
-							<dd>{formatBirthday(currentProfile.birthday)}</dd>
-						</div>
-						<div className="employee-profile-field">
-							<dt>Email</dt>
-							<dd>{currentProfile.email || 'Not provided'}</dd>
-						</div>
-						<div className="employee-profile-field">
-							<dt>Phone</dt>
-							<dd>{currentProfile.phone || 'Not provided'}</dd>
-						</div>
-						<div className="employee-profile-field">
-							<dt>Trainee / date hired</dt>
-							<dd>{formatBirthday(currentProfile.hireDate)}</dd>
-						</div>
-						<div className="employee-profile-field">
-							<dt>Age</dt>
-							<dd>{getAge(currentProfile.birthday)}</dd>
-						</div>
-						<div className="employee-profile-field">
-							<dt>TIN</dt>
-							<dd>{currentProfile.tinNumber || 'Not provided'}</dd>
-						</div>
-						<div className="employee-profile-field">
-							<dt>SSS number</dt>
-							<dd>{currentProfile.sssNumber || 'Not provided'}</dd>
-						</div>
-						<div className="employee-profile-field">
-							<dt>Pag-IBIG number</dt>
-							<dd>{currentProfile.pagibigNumber || 'Not provided'}</dd>
-						</div>
-						<div className="employee-profile-field">
-							<dt>PhilHealth number</dt>
-							<dd>{currentProfile.philhealthNumber || 'Not provided'}</dd>
-						</div>
-						<div className="employee-profile-field">
-							<dt>Employment status</dt>
-							<dd>{currentProfile.employmentClassification || 'Not specified'}</dd>
-						</div>
-						{selectedEmployee.employmentClassification === 'Regular' && (
-							<div className="employee-profile-field employee-earned-credit">
-								<dt>Earned credit</dt>
-								<dd>
-									{isLoadingAttendanceHistory
-										? 'Loading…'
-										: attendanceHistoryError
-											? 'Unavailable'
-											: `${earnedCredit.toFixed(2)} days`}
-								</dd>
-								{attendanceHistoryError && (
-									<p className="employee-earned-credit-error" role="alert">
-										Could not load earned credit: {attendanceHistoryError}
+					<div className="bei-column">
+						<InfoCard icon={Briefcase} title="Employment">
+							<dl className="bei-fields">
+								<InfoField label="Position" value={selectedEmployee.position} />
+								<InfoField label="Employment status" value={currentProfile.employmentClassification} />
+							</dl>
+							<ol className="bei-timeline" aria-label="Employment record">
+								{timeline.map((step) => (
+									<li key={step.label} className={step.date ? 'is-done' : ''}>
+										<span className="bei-timeline-dot" aria-hidden="true" />
+										<div>
+											<strong>{step.label}</strong>
+											<small>{step.date ? formatBirthday(step.date) : 'Not yet'}</small>
+										</div>
+									</li>
+								))}
+							</ol>
+							{selectedEmployee.employmentClassification === 'Regular' && (
+								<div className="bei-credit">
+									<div>
+										<span>Earned leave credit</span>
+										<strong>
+											{isLoadingAttendanceHistory
+												? 'Loading…'
+												: attendanceHistoryError
+													? 'Unavailable'
+													: `${earnedCredit.toFixed(2)} days`}
+										</strong>
+									</div>
+									<p>
+										{attendanceHistoryError
+											? `Could not load earned credit: ${attendanceHistoryError}`
+											: 'Earn 1.25 days with 26 present days in a month, or 24 in February.'}
 									</p>
-								)}
-								{!isLoadingAttendanceHistory && !attendanceHistoryError && (
-									<p>Earn 1.25 days with 26 present days in a month, or 24 in February.</p>
-								)}
-							</div>
-						)}
-					</dl>
-					<section className="employee-emergency-contact-box employee-emergency-contact-summary">
-						<h5>Emergency contact</h5>
-						<dl className="employee-profile-fields">
-							<div className="employee-profile-field">
-								<dt>Contact name</dt>
-								<dd>{currentProfile.emergencyContactName || 'Not provided'}</dd>
-							</div>
-							<div className="employee-profile-field">
-								<dt>Contact number</dt>
-								<dd>{currentProfile.emergencyContactNumber || 'Not provided'}</dd>
-							</div>
-							<div className="employee-profile-field">
-								<dt>Relationship</dt>
-								<dd>{currentProfile.emergencyContactRelationship || 'Not provided'}</dd>
-							</div>
-						</dl>
-					</section>
-					<div className="employee-employment-history">
-						<h5>Employment record</h5>
-						<div>
-							<div>
-								<span>Trainee / date hired</span>
-								<strong>{formatBirthday(currentProfile.hireDate)}</strong>
-							</div>
-							<div>
-								<span>Probationary</span>
-								<strong>{formatBirthday(currentProfile.probationaryDate)}</strong>
-							</div>
-							<div>
-								<span>Regular</span>
-								<strong>{formatBirthday(currentProfile.regularDate)}</strong>
-							</div>
-						</div>
+								</div>
+							)}
+						</InfoCard>
+						<InfoCard icon={Phone} title="Emergency contact" className="is-emergency">
+							<dl className="bei-fields">
+								<InfoField label="Contact name" value={currentProfile.emergencyContactName} wide />
+								<InfoField label="Contact number" icon={Phone} value={currentProfile.emergencyContactNumber} />
+								<InfoField label="Relationship" value={currentProfile.emergencyContactRelationship} />
+							</dl>
+						</InfoCard>
 					</div>
-						{profileMessage && <p className="employee-personal-saved" role="status">{profileMessage}</p>}
-						</>
-					) : (
-						<form className="employee-personal-form" onSubmit={(event) => event.preventDefault()}>
-							<label className="employee-personal-address">
-								<span>Address</span>
-								<textarea
-									rows="2"
-									value={profileForm.address}
-									onChange={(event) => updateProfileField('address', event.target.value)}
-								/>
-							</label>
-							<label>
-								<span>Place of birth</span>
-								<input
-									value={profileForm.placeOfBirth}
-									onChange={(event) => updateProfileField('placeOfBirth', event.target.value)}
-								/>
-							</label>
-							<label>
-								<span>Gender</span>
-								<select
-									value={profileForm.gender}
-									onChange={(event) => updateProfileField('gender', event.target.value)}
-								>
-									<option value="">Not specified</option>
-									<option value="Female">Female</option>
-									<option value="Male">Male</option>
-									<option value="Other">Other</option>
-									<option value="Prefer not to say">Prefer not to say</option>
-								</select>
-							</label>
-							<label>
-								<span>Civil status</span>
-								<select
-									value={profileForm.civilStatus}
-									onChange={(event) => updateProfileField('civilStatus', event.target.value)}
-								>
-									<option value="">Not specified</option>
-									<option value="Single">Single</option>
-									<option value="Married">Married</option>
-									<option value="Widowed">Widowed</option>
-									<option value="Separated">Separated</option>
-								</select>
-							</label>
-							<label>
-								<span>Birthday</span>
-								<input
-									type="date"
-									max={todayDateKey}
-									value={profileForm.birthday}
-									onChange={(event) => updateProfileField('birthday', event.target.value)}
-								/>
-							</label>
-							<div className="employee-personal-value">
-								<span>Age</span>
-								<strong>{getAge(profileForm.birthday)}</strong>
-							</div>
-							<label>
-								<span>Email</span>
-								<input
-									type="email"
-									value={profileForm.email}
-									onChange={(event) => updateProfileField('email', event.target.value)}
-								/>
-							</label>
-							<label>
-								<span>Phone</span>
-								<input
-									type="tel"
-									value={profileForm.phone}
-									onChange={(event) => updateProfileField('phone', event.target.value)}
-								/>
-							</label>
-							<label>
-								<span>TIN</span>
-								<input
-									value={profileForm.tinNumber}
-									onChange={(event) => updateProfileField('tinNumber', event.target.value)}
-									autoComplete="off"
-								/>
-							</label>
-							<label>
-								<span>SSS number</span>
-								<input
-									value={profileForm.sssNumber}
-									onChange={(event) => updateProfileField('sssNumber', event.target.value)}
-									autoComplete="off"
-								/>
-							</label>
-							<label>
-								<span>Pag-IBIG number</span>
-								<input
-									value={profileForm.pagibigNumber}
-									onChange={(event) => updateProfileField('pagibigNumber', event.target.value)}
-									autoComplete="off"
-								/>
-							</label>
-							<label>
-								<span>PhilHealth number</span>
-								<input
-									value={profileForm.philhealthNumber}
-									onChange={(event) => updateProfileField('philhealthNumber', event.target.value)}
-									autoComplete="off"
-								/>
-							</label>
-							<label>
-								<span>Employment classification</span>
-								<select
-									required
-									value={profileForm.employmentClassification}
-									onChange={(event) => updateProfileField('employmentClassification', event.target.value)}
-								>
-									<option value="">Select employment classification</option>
-									{employmentClassifications.map((classification) => (
-										<option key={classification} value={classification}>{classification}</option>
-									))}
-								</select>
-							</label>
-							<fieldset className="employee-emergency-contact-box">
-								<legend>Emergency contact</legend>
-								<label>
-									<span>Contact name</span>
-									<input
-										value={profileForm.emergencyContactName}
-										onChange={(event) => updateProfileField('emergencyContactName', event.target.value)}
-										autoComplete="off"
-									/>
-								</label>
-								<label>
-									<span>Contact number</span>
-									<input
-										type="tel"
-										value={profileForm.emergencyContactNumber}
-										onChange={(event) => updateProfileField('emergencyContactNumber', event.target.value)}
-										autoComplete="off"
-									/>
-								</label>
-								<label>
-									<span>Relationship</span>
-									<select
-										value={profileForm.emergencyContactRelationship}
-										onChange={(event) => updateProfileField('emergencyContactRelationship', event.target.value)}
-									>
-										<option value="">Select relationship</option>
-										{emergencyContactRelationships.map((relationship) => (
-											<option key={relationship} value={relationship}>{relationship}</option>
-										))}
-									</select>
-								</label>
-							</fieldset>
-							<div className="employee-employment-history-form">
+				</div>
+
+				<div className="bei-section">
+					<TafiEmployeeDocuments
+						sessionToken={sessionToken}
+						branchEmployeeCode={selectedEmployee.id}
+					/>
+				</div>
+
+				<div className="bei-section">
+					<div className="employee-detail-columns">
+						<section className="employee-detail-panel branch-employee-attendance-record">
+							<div className="employee-detail-panel-heading">
 								<div>
-									<h5>Employment record</h5>
-									<p>Enter the effective date for each employment stage.</p>
+									<h4>Attendance record</h4>
+									<p>{formatMonth(attendanceMonth)} · Monthly day-by-day record</p>
 								</div>
-								<label>
-									<span>Trainee / date hired</span>
+								<label className="employee-attendance-month-filter">
+									<span>Month</span>
 									<input
-										type="date"
-										max={todayDateKey}
-										value={profileForm.hireDate}
-										onChange={(event) => updateProfileField('hireDate', event.target.value)}
-									/>
-								</label>
-								<label>
-									<span>Probationary start date</span>
-									<input
-										type="date"
-										max={todayDateKey}
-										min={profileForm.hireDate || undefined}
-										value={profileForm.probationaryDate}
-										onChange={(event) => updateProfileField('probationaryDate', event.target.value)}
-									/>
-								</label>
-								<label>
-									<span>Regular start date</span>
-									<input
-										type="date"
-										max={todayDateKey}
-										min={profileForm.probationaryDate || profileForm.hireDate || undefined}
-										value={profileForm.regularDate}
-										onChange={(event) => updateProfileField('regularDate', event.target.value)}
+										type="month"
+										value={attendanceMonth}
+										onChange={(event) => setAttendanceMonth(event.target.value || currentMonthKey)}
 									/>
 								</label>
 							</div>
-							<div className="employee-personal-actions">
-								{profileError && <p className="add-employee-error" role="alert">{profileError}</p>}
-								<button
-									type="button"
-									className="employee-profile-cancel"
-									disabled={isSavingProfile}
-									onClick={() => {
-										setProfileForm(null)
-										setProfileError('')
-										setProfileMessage('')
-										setIsEditingProfile(false)
-									}}
-								>
-									Cancel
-								</button>
-								<button type="submit" className="add-employee-submit" disabled={isSavingProfile}>
-									{isSavingProfile ? 'Saving…' : 'Save employee profile'}
-								</button>
+							<div className="employee-attendance-legend">
+								{recordLegend.map(({ className, label }) => (
+									<span key={className}><i className={className} /> {label}</span>
+								))}
 							</div>
-						</form>
-					)}
-				</section>
-
-				<TafiEmployeeDocuments
-					sessionToken={sessionToken}
-					branchEmployeeCode={selectedEmployee.id}
-				/>
-
-				<div className="employee-detail-columns">
-					<section className="employee-detail-panel branch-employee-attendance-record">
-						<div className="employee-detail-panel-heading">
-							<div>
-								<h4>Attendance record</h4>
-								<p>{formatMonth(attendanceMonth)} · Monthly day-by-day record</p>
-							</div>
-							<label className="employee-attendance-month-filter">
-								<span>Month</span>
-								<input
-									type="month"
-									value={attendanceMonth}
-									onChange={(event) => setAttendanceMonth(event.target.value || currentMonthKey)}
-								/>
-							</label>
-						</div>
-						<div className="employee-attendance-legend">
-							{recordLegend.map(({ className, label }) => (
-								<span key={className}><i className={className} /> {label}</span>
-							))}
-						</div>
-						{isLoadingAttendanceHistory ? (
-							<p className="employee-detail-empty" role="status">Loading attendance records…</p>
-						) : attendanceHistoryError ? (
-							<p className="employee-detail-empty error" role="alert">
-								Could not load attendance records: {attendanceHistoryError}
-							</p>
-						) : (
-							<>
-								<div className="employee-shift-month-record">
-									<div className="employee-shift-month-heading">
-										<h5>Shift month record</h5>
-										<span>{formatMonth(attendanceMonth)}</span>
-									</div>
-									<div className="employee-shift-month-grid">
-										{monthlyShiftCounts.map((shift) => (
-											<div className="employee-shift-month-card" key={shift.value}>
-												<span>{shift.label}</span>
-												<strong>{shift.total}</strong>
-												<small>{shift.total === 1 ? 'shift' : 'shifts'}</small>
-											</div>
-										))}
-									</div>
-								</div>
-								<div className="employee-attendance-summary">
-									<span>Total present <strong>{monthlyAttendance.present}</strong></span>
-									<span>Late <strong>{monthlyAttendance.late}</strong></span>
-									<span>Absent <strong>{monthlyAttendance.absent}</strong></span>
-									<span>Leave <strong>{monthlyAttendance.leave}</strong></span>
-									<span>Attendance rate <strong>{attendanceRate}%</strong></span>
-									<span>Remarks <strong>{attendanceRemark}</strong></span>
-								</div>
-								{recordsByDate.size === 0 ? (
-									<p className="employee-detail-empty">No attendance records for {formatMonth(attendanceMonth)}.</p>
-								) : (
-									<div className="employee-attendance-calendar" aria-label={`${formatMonth(attendanceMonth)} attendance calendar`}>
-										{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => (
-											<span className="employee-attendance-weekday" key={day}>{day}</span>
-										))}
-										{Array.from({ length: firstWeekday }, (_, index) => (
-											<span className="employee-attendance-calendar-spacer" key={`spacer-${index}`} />
-										))}
-										{Array.from({ length: attendanceDaysInMonth }, (_, index) => {
-											const day = index + 1
-											const dateKey = `${attendanceMonth}-${String(day).padStart(2, '0')}`
-											const record = recordsByDate.get(dateKey)
-											const status = record?.status
-											const statusDetail = attendanceStatusDetails[status] ?? null
-											const className = statusDetail?.className
-												? ` ${statusDetail.className}`
-												: status ? '' : ' no-record'
-											const lateMinutes = status === 'present_late'
-												? Number(record.late_minutes) || 0
-												: null
-											const shiftLabel = attendanceShiftDetails.find(
-												(shift) => shift.value === record?.shift
-											)?.label
-											const displayedShiftLabel = ['present', 'present_late', 'half_day'].includes(status)
-												? shiftLabel
-												: ''
-
-											return (
-												<div
-													className={`employee-attendance-day${className}`}
-													key={dateKey}
-													title={`${dateKey}: ${statusDetail?.description ?? (status ? 'Not marked' : 'No record')}${lateMinutes === null ? '' : `, ${lateMinutes} minutes late`}${displayedShiftLabel ? `, ${displayedShiftLabel}` : ''}`}
-												>
-													<strong>{day}</strong>
-													<span>{lateMinutes === null
-														? statusDetail?.label ?? (status ? 'Not marked' : '—')
-														: `${lateMinutes} min late`}</span>
-													{displayedShiftLabel && (
-														<span className="employee-attendance-day-shift">{displayedShiftLabel}</span>
-													)}
+							{isLoadingAttendanceHistory ? (
+								<p className="employee-detail-empty" role="status">Loading attendance records…</p>
+							) : attendanceHistoryError ? (
+								<p className="employee-detail-empty error" role="alert">
+									Could not load attendance records: {attendanceHistoryError}
+								</p>
+							) : (
+								<>
+									<div className="employee-shift-month-record">
+										<div className="employee-shift-month-heading">
+											<h5>Shift month record</h5>
+											<span>{formatMonth(attendanceMonth)}</span>
+										</div>
+										<div className="employee-shift-month-grid">
+											{monthlyShiftCounts.map((shift) => (
+												<div className="employee-shift-month-card" key={shift.value}>
+													<span>{shift.label}</span>
+													<strong>{shift.total}</strong>
+													<small>{shift.total === 1 ? 'shift' : 'shifts'}</small>
 												</div>
-											)
-										})}
+											))}
+										</div>
 									</div>
-								)}
-							</>
-						)}
-					</section>
+									<div className="employee-attendance-summary">
+										<span>Total present <strong>{monthlyAttendance.present}</strong></span>
+										<span>Late <strong>{monthlyAttendance.late}</strong></span>
+										<span>Absent <strong>{monthlyAttendance.absent}</strong></span>
+										<span>Leave <strong>{monthlyAttendance.leave}</strong></span>
+										<span>Attendance rate <strong>{attendanceRate}%</strong></span>
+										<span>Remarks <strong>{attendanceRemark}</strong></span>
+									</div>
+									{recordsByDate.size === 0 ? (
+										<p className="employee-detail-empty">No attendance records for {formatMonth(attendanceMonth)}.</p>
+									) : (
+										<div className="employee-attendance-calendar" aria-label={`${formatMonth(attendanceMonth)} attendance calendar`}>
+											{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => (
+												<span className="employee-attendance-weekday" key={day}>{day}</span>
+											))}
+											{Array.from({ length: firstWeekday }, (_, index) => (
+												<span className="employee-attendance-calendar-spacer" key={`spacer-${index}`} />
+											))}
+											{Array.from({ length: attendanceDaysInMonth }, (_, index) => {
+												const day = index + 1
+												const dateKey = `${attendanceMonth}-${String(day).padStart(2, '0')}`
+												const record = recordsByDate.get(dateKey)
+												const status = record?.status
+												const statusDetail = attendanceStatusDetails[status] ?? null
+												const className = statusDetail?.className
+													? ` ${statusDetail.className}`
+													: status ? '' : ' no-record'
+												const lateMinutes = status === 'present_late'
+													? Number(record.late_minutes) || 0
+													: null
+												const shiftLabel = attendanceShiftDetails.find(
+													(shift) => shift.value === record?.shift
+												)?.label
+												const displayedShiftLabel = ['present', 'present_late', 'half_day'].includes(status)
+													? shiftLabel
+													: ''
 
+												return (
+													<div
+														className={`employee-attendance-day${className}`}
+														key={dateKey}
+														title={`${dateKey}: ${statusDetail?.description ?? (status ? 'Not marked' : 'No record')}${lateMinutes === null ? '' : `, ${lateMinutes} minutes late`}${displayedShiftLabel ? `, ${displayedShiftLabel}` : ''}`}
+													>
+														<strong>{day}</strong>
+														<span>{lateMinutes === null
+															? statusDetail?.label ?? (status ? 'Not marked' : '—')
+															: `${lateMinutes} min late`}</span>
+														{displayedShiftLabel && (
+															<span className="employee-attendance-day-shift">{displayedShiftLabel}</span>
+														)}
+													</div>
+												)
+											})}
+										</div>
+									)}
+								</>
+							)}
+						</section>
+
+					</div>
 				</div>
 			</section>
 		)
 	}
 
 	return (
-		<section className="employee-info-shell">
-			<header className="employee-info-header">
-				<div>
-					<p className="employee-info-eyebrow">{branchName}</p>
+		<section className="bei">
+			<header className="bei-hero">
+				<div className="bei-hero-text">
+					<p className="bei-eyebrow">{branchName}</p>
 					<h3>Employee Information</h3>
-					<p className="employee-info-description">Branch roster and today’s attendance status.</p>
+					<p>Branch roster and today’s attendance. Click an employee to see the full profile.</p>
 				</div>
-				<div className="employee-info-header-actions">
-					<div className="employee-total">
+				<div className="bei-hero-stats">
+					<div className="bei-hero-stat is-total">
+						<Users size={16} aria-hidden="true" />
 						<strong>{employees.length}</strong>
 						<span>Employees</span>
 					</div>
+					<div className="bei-hero-stat is-present"><strong>{todayCounts.present}</strong><span>Present</span></div>
+					<div className="bei-hero-stat is-late"><strong>{todayCounts.late}</strong><span>Late</span></div>
+					<div className="bei-hero-stat is-absent"><strong>{todayCounts.absent}</strong><span>Absent</span></div>
+					<div className="bei-hero-stat is-leave"><strong>{todayCounts.leave}</strong><span>Leave / off</span></div>
+					<div className="bei-hero-stat is-none"><strong>{todayCounts.none}</strong><span>Not marked</span></div>
 				</div>
 			</header>
+
 			{isLoading && <p className="contribution-message" role="status">Loading employees from the database…</p>}
 			{!sessionToken && <p className="contribution-message error" role="alert">Your login session is missing. Sign out and sign in again after applying the Supabase SQL.</p>}
 			{!isLoading && formError && <p className="contribution-message error" role="alert">{formError}</p>}
 
-			<div className="employee-directory-tools">
-				<label className="employee-search-label">
-					<span>Search employees</span>
+			<div className="bei-toolbar">
+				<label className="bei-search">
+					<Search size={16} aria-hidden="true" />
 					<input
 						type="search"
-						placeholder="Name, employee ID, or position"
+						placeholder="Search name, employee ID, or position"
+						aria-label="Search employees"
 						value={searchTerm}
 						onChange={(event) => setSearchTerm(event.target.value)}
 					/>
 				</label>
-				<label className="employee-filter-label">
+				<label className="bei-select">
 					<span>Position</span>
 					<select value={positionFilter} onChange={(event) => setPositionFilter(event.target.value)}>
 						<option>All positions</option>
 						{positions.map((position) => <option key={position}>{position}</option>)}
 					</select>
 				</label>
+				<div className="bei-filter-chips" role="group" aria-label="Filter by today’s attendance">
+					{statusFilters.map((filter) => (
+						<button
+							key={filter.value}
+							type="button"
+							className={statusFilter === filter.value ? 'is-active' : ''}
+							aria-pressed={statusFilter === filter.value}
+							onClick={() => setStatusFilter(filter.value)}
+						>
+							{filter.label}
+						</button>
+					))}
+				</div>
 			</div>
-			<div className="employee-table-wrap">
-				<table className="employee-info-table">
-					<thead>
-						<tr>
-							<th>Employee</th>
-							<th>Employee ID</th>
-							<th>Position</th>
-							<th>Today’s attendance</th>
-						</tr>
-					</thead>
-					<tbody>
-						{filteredEmployees.map((employee) => (
-							<tr key={employee.id}>
-								<td>
-									<div className="employee-directory-name">
-										<span className="employee-avatar">{employee.name.charAt(0)}</span>
-										<button
-											type="button"
-											className="employee-name-button"
-											onClick={() => {
-												setSelectedEmployeeId(employee.id)
-												setIsEditingProfile(false)
-												setProfileError('')
-												setProfileMessage('')
-											}}
-											aria-label={`View details for ${employee.name}`}
-										>
-											{employee.name}
-										</button>
-									</div>
-								</td>
-								<td>{employee.id}</td>
-								<td>{employee.position}</td>
-								<td>
-									<span className={`employee-status-badge ${employee.todayStatus.toLowerCase().replaceAll(' ', '-')}`}>
-										{employee.todayStatus}
-									</span>
-								</td>
-							</tr>
-						))}
-						{!isLoading && filteredEmployees.length === 0 && (
-							<tr>
-								<td className="employee-empty-state" colSpan="4">
-									{employees.length === 0 ? 'No employees yet. Add an employee to get started.' : 'No employees match your search.'}
-								</td>
-							</tr>
-						)}
-					</tbody>
-				</table>
-			</div>
-			<p className="employee-results-count">Showing {filteredEmployees.length} of {employees.length} employees</p>
+
+			{!isLoading && filteredEmployees.length === 0 ? (
+				<p className="bei-empty">
+					{employees.length === 0 ? 'No employees yet. Add an employee to get started.' : 'No employees match your search.'}
+				</p>
+			) : (
+				<ul className="bei-grid">
+					{filteredEmployees.map((employee) => (
+						<li key={employee.id}>
+							<button
+								type="button"
+								className="bei-employee-card"
+								onClick={() => setSelectedEmployeeId(employee.id)}
+								aria-label={`View details for ${employee.name}`}
+							>
+								<span className={`bei-avatar ${getAvatarPalette(employee.id)}`}>{getInitials(employee.name)}</span>
+								<span className="bei-employee-text">
+									<strong>{employee.name}</strong>
+									<span>{employee.position || 'No position'}</span>
+									<small>{employee.id}{employee.employmentClassification ? ` · ${employee.employmentClassification}` : ''}</small>
+								</span>
+								<span className="bei-employee-side">
+									<StatusPill label={employee.todayStatus} />
+									<ChevronRight size={16} aria-hidden="true" className="bei-employee-arrow" />
+								</span>
+							</button>
+						</li>
+					))}
+				</ul>
+			)}
+			<p className="bei-count">Showing {filteredEmployees.length} of {employees.length} employees</p>
 		</section>
 	)
 }
