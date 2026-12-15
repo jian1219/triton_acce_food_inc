@@ -346,6 +346,67 @@ export async function createTafiAdminBranchDeposit(sessionToken, branchId, depos
   )
 }
 
+// TAFI Admin and Accountant correct branch transaction and discount rows (only the branch adds them).
+const trimmedOrNull = (value) => String(value ?? '').trim() || null
+
+export async function updateSalesStaffBranchGcashTransaction(sessionToken, branchId, transactionId, transaction) {
+  return callTafiAdminBranchSalesRpc(
+    'tafi_admin_update_branch_gcash_transaction',
+    sessionToken,
+    branchId,
+    {
+      p_transaction_id: transactionId,
+      p_date: transaction.date,
+      p_gcash_time: trimmedOrNull(transaction.gcashTime),
+      p_reference_no: trimmedOrNull(transaction.referenceNo),
+      p_sales_invoice: trimmedOrNull(transaction.salesInvoice),
+      p_amount: transaction.amount,
+      p_reference: trimmedOrNull(transaction.reference)
+    },
+    'Unable to update the GCash transaction.'
+  )
+}
+
+export async function updateSalesStaffBranchFoodPandaTransaction(sessionToken, branchId, transactionId, transaction) {
+  return callTafiAdminBranchSalesRpc(
+    'tafi_admin_update_branch_food_panda_transaction',
+    sessionToken,
+    branchId,
+    {
+      p_transaction_id: transactionId,
+      p_date: transaction.date,
+      p_food_panda: trimmedOrNull(transaction.foodPanda),
+      p_reference_no: trimmedOrNull(transaction.referenceNo),
+      p_sales_invoice_order_slip_no: trimmedOrNull(transaction.salesInvoiceOrderSlipNo),
+      p_invoice: trimmedOrNull(transaction.invoice),
+      p_amount: transaction.amount,
+      p_reference: trimmedOrNull(transaction.reference)
+    },
+    'Unable to update the Food Panda transaction.'
+  )
+}
+
+export async function updateSalesStaffBranchSalesDiscount(sessionToken, branchId, discountId, discount) {
+  return callTafiAdminBranchSalesRpc(
+    'tafi_admin_update_branch_sales_discount',
+    sessionToken,
+    branchId,
+    {
+      p_discount_id: discountId,
+      p_date: discount.date,
+      p_type: discount.type,
+      p_name: trimmedOrNull(discount.name),
+      p_sales_invoice: trimmedOrNull(discount.salesInvoice),
+      p_billing: trimmedOrNull(discount.billing),
+      p_consigment: trimmedOrNull(discount.consigment),
+      p_gross: discount.gross,
+      p_customer_count_per_order: discount.customerCountPerOrder,
+      p_no_person_granted_discount: discount.noPersonGrantedDiscount
+    },
+    'Unable to update the sales discount.'
+  )
+}
+
 export async function updateTafiAdminBranchDeposit(sessionToken, branchId, depositId, deposit) {
   return callTafiAdminBranchSalesRpc(
     'tafi_admin_update_branch_deposit',
@@ -4727,6 +4788,54 @@ export async function receiveBranchStockRequestBatch(sessionToken, requestIds) {
   }
 }
 
+async function callStockFlowRpc(name, params, fallbackMessage) {
+  try {
+    const supabaseClient = await getSupabaseClient()
+    return await supabaseClient.rpc(name, params)
+  } catch (error) {
+    return { data: null, error: error instanceof Error ? error : new Error(fallbackMessage) }
+  }
+}
+
+// decisions: [{ request_id, action: 'approve' | 'reject', quantity, note }]
+export function reviewTafiAdminStockRequests(sessionToken, decisions) {
+  return callStockFlowRpc('tafi_admin_review_stock_requests', {
+    p_session_token: sessionToken,
+    p_decisions: decisions
+  }, 'Unable to save the stock request review.')
+}
+
+// action: 'redeliver' | 'write_off'
+export function resolveTafiAdminStockDeliveryDiscrepancy(sessionToken, requestId, action, note) {
+  return callStockFlowRpc('tafi_admin_resolve_stock_delivery_discrepancy', {
+    p_session_token: sessionToken,
+    p_request_id: requestId,
+    p_action: action,
+    p_note: note || null
+  }, 'Unable to save the decision on the missing items.')
+}
+
+// items: [{ request_id, quantity_received, note }] for every delivered line of the HOITF
+export function confirmBranchStockDelivery(sessionToken, preparationId, items) {
+  return callStockFlowRpc('branch_admin_confirm_stock_delivery', {
+    p_session_token: sessionToken,
+    p_preparation_id: preparationId,
+    p_items: items
+  }, 'Unable to confirm the delivery.')
+}
+
+export function listBranchStockDeliveries(sessionToken) {
+  return callStockFlowRpc('branch_admin_list_stock_deliveries', {
+    p_session_token: sessionToken
+  }, 'Unable to load the HOITF records.')
+}
+
+export function listAccountantStockDeliveries(sessionToken) {
+  return callStockFlowRpc('accountant_list_stock_deliveries', {
+    p_session_token: sessionToken
+  }, 'Unable to load the branch delivery records.')
+}
+
 export async function listBranchEmployeeContributions(sessionToken) {
   try {
     const supabaseClient = await getSupabaseClient()
@@ -6771,4 +6880,88 @@ export async function listBranchFacialAttendanceProgress(sessionToken, attendanc
       error: error instanceof Error ? error : new Error('Unable to load facial attendance progress.')
     }
   }
+}
+// ---------------------------------------------------------------------------------------------
+// Tuna consumption (weekly, entered by the Branch Admin) and monthly royalty fee billing
+// ---------------------------------------------------------------------------------------------
+
+async function callRpc(rpcName, parameters, fallbackMessage) {
+  try {
+    const supabaseClient = await getSupabaseClient()
+    return await supabaseClient.rpc(rpcName, parameters)
+  } catch (error) {
+    return { data: null, error: error instanceof Error ? error : new Error(fallbackMessage) }
+  }
+}
+
+export function listBranchAdminTunaProducts(sessionToken) {
+  return callRpc('branch_admin_list_tuna_products', { p_session_token: sessionToken }, 'Unable to load tuna products.')
+}
+
+export function listBranchAdminTunaConsumption(sessionToken, year) {
+  return callRpc('branch_admin_list_tuna_consumption', { p_session_token: sessionToken, p_year: year }, 'Unable to load tuna consumption.')
+}
+
+// items: [{ product_id, quantity_kg }] — replaces the whole day
+export function saveBranchAdminTunaConsumptionDay(sessionToken, date, items) {
+  return callRpc('branch_admin_save_tuna_consumption_day', {
+    p_session_token: sessionToken,
+    p_date: date,
+    p_items: items
+  }, 'Unable to save tuna consumption.')
+}
+
+export function listFinanceTunaProducts(sessionToken) {
+  return callRpc('tafi_admin_list_tuna_products', { p_session_token: sessionToken }, 'Unable to load the tuna price list.')
+}
+
+export function saveFinanceTunaProduct(sessionToken, product) {
+  return callRpc('tafi_admin_save_tuna_product', {
+    p_session_token: sessionToken,
+    p_product_id: product.id ?? null,
+    p_name: product.name,
+    p_price_per_kg: product.price_per_kg,
+    p_sort_order: product.sort_order ?? null,
+    p_is_active: product.is_active ?? true
+  }, 'Unable to save the tuna product.')
+}
+
+export function listFinanceTunaConsumption(sessionToken, year) {
+  return callRpc('tafi_admin_list_tuna_consumption', { p_session_token: sessionToken, p_year: year }, 'Unable to load tuna consumption.')
+}
+
+export function listFinanceRoyaltyFeeBillings(sessionToken, year) {
+  return callRpc('tafi_admin_list_royalty_fee_billings', { p_session_token: sessionToken, p_year: year }, 'Unable to load royalty fee billings.')
+}
+
+export function saveFinanceRoyaltyFeeBilling(sessionToken, billing) {
+  return callRpc('tafi_admin_save_royalty_fee_billing', {
+    p_session_token: sessionToken,
+    p_branch_id: billing.branch_id,
+    p_billing_month: `${billing.month_key}-01`,
+    p_subtotal: billing.subtotal,
+    p_royalty_rate: billing.royalty_rate,
+    p_check_no: trimmedOrNull(billing.check_no),
+    p_check_ref_no: trimmedOrNull(billing.check_ref_no),
+    p_check_status: billing.check_status || 'pending',
+    p_check_remarks: trimmedOrNull(billing.check_remarks),
+    p_cash_check_no: trimmedOrNull(billing.cash_check_no),
+    p_cash_ref_no: trimmedOrNull(billing.cash_ref_no),
+    p_cash_status: billing.cash_status || 'pending',
+    p_cash_remarks: trimmedOrNull(billing.cash_remarks),
+    p_notes: trimmedOrNull(billing.notes)
+  }, 'Unable to save the royalty fee billing.')
+}
+
+export function deleteFinanceRoyaltyFeeBilling(sessionToken, billingId) {
+  return callRpc('tafi_admin_delete_royalty_fee_billing', { p_session_token: sessionToken, p_billing_id: billingId }, 'Unable to delete the royalty fee billing.')
+}
+
+// Branch stock in (received from TAFI) and stock out (daily consumption), with prices
+export function listBranchAdminStockMovements(sessionToken, from, to) {
+  return callRpc('branch_admin_list_stock_movements', { p_session_token: sessionToken, p_from: from, p_to: to }, 'Unable to load branch stock records.')
+}
+
+export function listFinanceBranchStockMovements(sessionToken, branchId, from, to) {
+  return callRpc('tafi_admin_list_branch_stock_movements', { p_session_token: sessionToken, p_branch_id: branchId || null, p_from: from, p_to: to }, 'Unable to load branch stock records.')
 }

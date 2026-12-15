@@ -5,7 +5,7 @@ import BranchOverviewAnalytics from '../Branch_admin/Branch_Overview_Analytics'
 export default function TafiOverviewAnalytics({
   sessionToken,
   roleLabel = 'TAFI Admin',
-  hideTafiHeadOffice = false,
+  hideTafiHeadOffice = true,
   listBranches = listTafiAdminBranches,
   listExpenseEntries
 }) {

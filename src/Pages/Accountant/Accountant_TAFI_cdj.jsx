@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Pencil, Plus, Trash2, X } from 'lucide-react'
+import { Pencil, Plus, ReceiptText, Trash2, X } from 'lucide-react'
+import { ExpenseSnapshot, FinanceBranchHero } from '../../components/financeWorkspace'
 import { useConfirm } from '../../lib/ConfirmationContext'
 import {
   createAccountantTafiCDJEntry,
@@ -323,18 +324,14 @@ export default function AccountantTafiCDJ({
   }
 
   return (
-    <section className="branch-cdj-page">
-      <header className="branch-cash-advance-header">
-        <div>
-          <p className="employee-info-eyebrow">TAFI</p>
-          <h3>Cash Disbursement Journal</h3>
-          <p className="employee-info-description">
-            {readOnly
-              ? 'Review TAFI disbursements and saved entries.'
-              : 'Record TAFI disbursements and review saved entries.'}
-          </p>
-        </div>
-        {!readOnly && <button
+    <section className="branch-cdj-page finance-skin">
+      <FinanceBranchHero
+        eyebrow="TAFI head office · Expense"
+        title="TAFI Cash Disbursement Journal"
+        description={readOnly ? 'Review TAFI disbursements and saved entries.' : 'Record TAFI disbursements and review saved entries.'}
+        icon={ReceiptText}
+        tone="expense"
+        actions={!readOnly && <button
           type="button"
           className="branch-cdj-add-entry"
           disabled={isSaving || Boolean(deletingEntryId) || Boolean(editingEntryId)}
@@ -352,7 +349,9 @@ export default function AccountantTafiCDJ({
             : <Plus size={17} aria-hidden="true" />}
           {isFormOpen ? 'Close form' : 'Add CDJ Entry'}
         </button>}
-      </header>
+      >
+        <ExpenseSnapshot entries={entries} isLoading={status === 'loading'} />
+      </FinanceBranchHero>
 
       {!readOnly && <div
         className={editingEntryId ? 'accountant-cdj-edit-backdrop' : ''}

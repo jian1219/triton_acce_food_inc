@@ -16,13 +16,17 @@ import {
 	listTafiAdminStockInventory,
 	lookupTafiAdminStockRequestBarcode,
 	removeTafiAdminStockRequestPreparationItem,
+	resolveTafiAdminStockDeliveryDiscrepancy,
+	reviewTafiAdminStockRequests,
 	saveTafiAdminStockRequestPreparationItem,
 	setTafiAdminNextHoitfNumber,
 	startTafiAdminStockRequestPreparation,
 	updateTafiAdminStockRequestPreparationQuantity
 } from '../../lib/supabase'
+import { StatusBadge, formatQuantity, missingQuantity } from '../../lib/stockFlow'
 import { downloadTafiStockRequestHoitf } from './tafiStockRequestHoitfExport'
 import { downloadTafiAdminStockRequestXlsx } from './tafiAdminStockRequestXlsxExport'
+import { withoutHeadOffice } from '../../lib/branches'
 
 const requestDateKeyFormatter = new Intl.DateTimeFormat('en-CA', {
 	timeZone: 'Asia/Manila',
@@ -59,6 +63,161 @@ const getPreparationItemsTotalPrice = (items) => {
 		totalPrice += lineTotal
 	}
 	return Number.isFinite(totalPrice) ? totalPrice : null
+}
+
+// One branch + request date waiting for review. Each line: approve (quantity editable) or reject (reason).
+function ReviewBatchCard({ batch, saving, disabled, onSave }) {
+	const [drafts, setDrafts] = useState(() => Object.fromEntries(batch.items.map((request) => [
+		request.request_id,
+		{ action: 'approve', quantity: String(Number(request.quantity_requested)), note: '' }
+	])))
+	const update = (requestId, patch) => setDrafts((current) => ({
+		...current,
+		[requestId]: { ...current[requestId], ...patch }
+	}))
+	const lines = batch.items.map((request) => {
+		const draft = drafts[request.request_id]
+		const quantity = Number(draft.quantity)
+		const quantityValid = draft.action === 'reject' || (Number.isInteger(quantity) && quantity > 0)
+		const noteValid = draft.action === 'approve' || draft.note.trim().length > 0
+		return { request, draft, quantity, valid: quantityValid && noteValid }
+	})
+	const allValid = lines.every((line) => line.valid)
+	const approvedCount = lines.filter((line) => line.draft.action === 'approve').length
+	const rejectedCount = lines.length - approvedCount
+	const changedCount = lines.filter((line) => (
+		line.draft.action === 'approve' && line.quantity !== Number(line.request.quantity_requested)
+	)).length
+
+	const setAll = (action) => setDrafts((current) => Object.fromEntries(
+		Object.entries(current).map(([id, draft]) => [id, { ...draft, action }])
+	))
+
+	return (
+		<section className="accountant-inventory-panel tafi-stock-delivery-branch">
+			<div className="accountant-inventory-list-heading">
+				<div>
+					<h3>Branch: {batch.branchName}</h3>
+					<p>{batch.items.length} item line{batch.items.length === 1 ? '' : 's'} · sent {new Date(batch.createdAt).toLocaleString()}</p>
+				</div>
+				<div className="stock-flow-review-actions">
+					<button type="button" className="stock-flow-review-toggle" onClick={() => setAll('approve')} disabled={disabled}>
+						Approve all
+					</button>
+					<button type="button" className="stock-flow-review-toggle" onClick={() => setAll('reject')} disabled={disabled}>
+						Reject all
+					</button>
+				</div>
+			</div>
+			<div className="accountant-inventory-table-wrap">
+				<table className="accountant-inventory-table">
+					<thead>
+						<tr>
+							<th scope="col">Stock no.</th>
+							<th scope="col">Description</th>
+							<th scope="col">Unit</th>
+							<th scope="col">Branch asked for</th>
+							<th scope="col">Branch current stock</th>
+							<th scope="col">TAFI available</th>
+							<th scope="col">Decision</th>
+							<th scope="col">Approve qty</th>
+							<th scope="col">Note to branch</th>
+						</tr>
+					</thead>
+					<tbody>
+						{lines.map(({ request, draft, quantity, valid }) => {
+							const short = draft.action === 'approve'
+								&& Number.isFinite(Number(request.current_available))
+								&& quantity > Number(request.current_available)
+							return (
+								<tr key={request.request_id} className={draft.action === 'reject' ? 'stock-flow-row-short' : undefined}>
+									<td>{request.stock_no}</td>
+									<td>{request.item_description}</td>
+									<td>{request.unit_of_measure}</td>
+									<td>
+										{formatQuantity(request.quantity_requested)}
+										{Number(request.quantity_buffer) > 0 && (
+											<small className="stock-flow-sub">incl. {formatQuantity(request.quantity_buffer)} buffer</small>
+										)}
+									</td>
+									<td>{formatQuantity(request.branch_current_stock)}</td>
+									<td className={short ? 'stock-flow-missing' : undefined}>{formatQuantity(request.current_available)}</td>
+									<td>
+										<div className="stock-flow-review-actions" role="group" aria-label={`Decision for ${request.item_description}`}>
+											<button
+												type="button"
+												className="stock-flow-review-toggle approve"
+												aria-pressed={draft.action === 'approve'}
+												disabled={disabled}
+												onClick={() => update(request.request_id, { action: 'approve' })}
+											>
+												Approve
+											</button>
+											<button
+												type="button"
+												className="stock-flow-review-toggle reject"
+												aria-pressed={draft.action === 'reject'}
+												disabled={disabled}
+												onClick={() => update(request.request_id, { action: 'reject' })}
+											>
+												Reject
+											</button>
+										</div>
+									</td>
+									<td>
+										<input
+											type="number"
+											min="1"
+											step="1"
+											className="stock-flow-review-qty"
+											aria-label={`Approved quantity for ${request.item_description}`}
+											aria-invalid={(draft.action === 'approve' && !valid) || undefined}
+											value={draft.quantity}
+											disabled={disabled || draft.action === 'reject'}
+											onChange={(event) => update(request.request_id, { quantity: event.target.value })}
+										/>
+										{short && <small className="stock-flow-sub stock-flow-missing">More than TAFI has</small>}
+									</td>
+									<td>
+										<input
+											type="text"
+											className="stock-flow-note-input"
+											aria-label={`Note to branch for ${request.item_description}`}
+											aria-invalid={(draft.action === 'reject' && !valid) || undefined}
+											placeholder={draft.action === 'reject' ? 'Reason (required)' : 'Optional'}
+											value={draft.note}
+											disabled={disabled}
+											onChange={(event) => update(request.request_id, { note: event.target.value })}
+										/>
+									</td>
+								</tr>
+							)
+						})}
+					</tbody>
+				</table>
+			</div>
+			<div className="stock-flow-actions">
+				<span>
+					{approvedCount} to approve{changedCount ? ` (${changedCount} with a changed quantity)` : ''}
+					{rejectedCount ? ` · ${rejectedCount} to reject` : ''}
+					{!allValid && <span className="stock-flow-missing"> · Fix the highlighted lines (rejections need a reason).</span>}
+				</span>
+				<button
+					type="button"
+					className={`accountant-inventory-submit${approvedCount === 0 ? ' stock-flow-reject-button' : ''}`}
+					disabled={disabled || !allValid}
+					onClick={() => onSave(batch, lines.map(({ request, draft, quantity }) => ({
+						request_id: request.request_id,
+						action: draft.action,
+						quantity: draft.action === 'approve' ? quantity : null,
+						note: draft.note.trim()
+					})), { approvedCount, rejectedCount })}
+				>
+					{saving ? 'Saving…' : approvedCount === 0 ? 'Reject request' : 'Save review'}
+				</button>
+			</div>
+		</section>
+	)
 }
 
 export default function TafiRequestStockOrder({ sessionToken }) {
@@ -114,6 +273,9 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 	const barcodeInputRef = useRef(null)
 	const [errorMessage, setErrorMessage] = useState('')
 	const [notice, setNotice] = useState('')
+	const [savingReviewKey, setSavingReviewKey] = useState('')
+	const [resolvingRequestId, setResolvingRequestId] = useState('')
+	const [writeOffDraft, setWriteOffDraft] = useState({ requestId: '', note: '' })
 
 	const loadRequests = async () => {
 		setIsLoading(true)
@@ -123,7 +285,7 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 			setErrorMessage(error.message)
 			return error
 		}
-		setRequests(data ?? [])
+		setRequests(withoutHeadOffice(data))
 		setErrorMessage('')
 		return null
 	}
@@ -142,13 +304,13 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 			if (requestResult.error) {
 				setErrorMessage(requestResult.error.message)
 			} else {
-				setRequests(requestResult.data ?? [])
+				setRequests(withoutHeadOffice(requestResult.data))
 				setErrorMessage('')
 			}
 			if (historyResult.error) {
 				setErrorMessage((current) => current || historyResult.error.message)
 			} else {
-				setPreparationHistory(historyResult.data ?? [])
+				setPreparationHistory(withoutHeadOffice(historyResult.data))
 			}
 		}
 
@@ -227,10 +389,34 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 		return [...groups.entries()].map(([groupId, items]) => ({ groupId, items }))
 		}, [filteredRequests])
 
-		const pendingRequests = requests.filter((request) => request.status === 'pending')
-	const pendingDeliveryBatches = useMemo(() => {
+	const approvedRequests = requests.filter((request) => request.status === 'approved')
+	const reviewBatches = useMemo(() => {
 		const groups = new Map()
 		requests.filter((request) => request.status === 'pending').forEach((request) => {
+			const dateKey = getRequestDateKey(request.created_at)
+			const batchKey = JSON.stringify([dateKey, request.branch_id ?? request.branch_name])
+			if (!groups.has(batchKey)) {
+				groups.set(batchKey, { key: batchKey, dateKey, branchName: request.branch_name, createdAt: request.created_at, items: [] })
+			}
+			groups.get(batchKey).items.push(request)
+		})
+		return [...groups.values()].sort((first, second) =>
+			first.dateKey.localeCompare(second.dateKey) || first.branchName.localeCompare(second.branchName))
+	}, [requests])
+	const reviewLineCount = reviewBatches.reduce((total, batch) => total + batch.items.length, 0)
+	const openDiscrepancies = useMemo(
+		() => requests.filter((request) => request.discrepancy_status === 'reported'),
+		[requests]
+	)
+	const resolvedDiscrepancies = useMemo(
+		() => requests
+			.filter((request) => request.discrepancy_status === 'redelivered' || request.discrepancy_status === 'written_off')
+			.sort((first, second) => String(second.discrepancy_resolved_at).localeCompare(String(first.discrepancy_resolved_at))),
+		[requests]
+	)
+	const pendingDeliveryBatches = useMemo(() => {
+		const groups = new Map()
+		requests.filter((request) => request.status === 'approved').forEach((request) => {
 			const dateKey = getRequestDateKey(request.created_at)
 			const branchKey = request.branch_id ?? request.branch_name
 			const batchKey = JSON.stringify([dateKey, branchKey])
@@ -451,7 +637,7 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 			setErrorMessage(error.message)
 			return error
 		}
-		setPreparationHistory(data ?? [])
+		setPreparationHistory(withoutHeadOffice(data))
 		return null
 	}, [sessionToken])
 
@@ -534,6 +720,56 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 		setActiveTab('transform')
 		loadPreparationItems(nextPreparationId)
 		void ensurePreparationHoitfNumber(nextPreparationId)
+	}
+
+	const handleSaveReview = async (batch, decisions, { approvedCount, rejectedCount }) => {
+		if (!await confirm({
+			title: approvedCount ? 'Save this review?' : 'Reject this request?',
+			message: `${batch.branchName}: ${approvedCount} item${approvedCount === 1 ? '' : 's'} approved${rejectedCount ? `, ${rejectedCount} rejected` : ''}. The branch sees the decision and any notes.`,
+			confirmLabel: approvedCount ? 'Save review' : 'Reject request'
+		})) return
+		setSavingReviewKey(batch.key)
+		setErrorMessage('')
+		setNotice('')
+		const { error } = await reviewTafiAdminStockRequests(sessionToken, decisions)
+		if (error) {
+			setSavingReviewKey('')
+			setErrorMessage(error.message)
+			return
+		}
+		const refreshError = await loadRequests()
+		setSavingReviewKey('')
+		setNotice(refreshError
+			? 'Review saved, but the list could not be refreshed.'
+			: approvedCount
+				? `Review saved for ${batch.branchName}. The approved items are ready in the Purchase Order Request Form tab.`
+				: `Request from ${batch.branchName} rejected. The branch can see the reason.`)
+	}
+
+	const handleResolveDiscrepancy = async (request, action, note = '') => {
+		const missing = formatQuantity(missingQuantity(request))
+		if (action === 'redeliver' && !await confirm({
+			title: 'Re-deliver the missing items?',
+			message: `${missing} ${request.unit_of_measure} of ${request.item_description} will be added to ${request.branch_name}'s approved orders. Prepare and deliver it like any other order.`,
+			confirmLabel: 'Re-deliver'
+		})) return
+		setResolvingRequestId(request.request_id)
+		setErrorMessage('')
+		setNotice('')
+		const { error } = await resolveTafiAdminStockDeliveryDiscrepancy(sessionToken, request.request_id, action, note)
+		if (error) {
+			setResolvingRequestId('')
+			setErrorMessage(error.message)
+			return
+		}
+		setWriteOffDraft({ requestId: '', note: '' })
+		const refreshError = await loadRequests()
+		setResolvingRequestId('')
+		setNotice(refreshError
+			? 'Decision saved, but the list could not be refreshed.'
+			: action === 'redeliver'
+				? `${missing} ${request.item_description} added to ${request.branch_name}'s approved orders for re-delivery.`
+				: `${missing} ${request.item_description} written off. The branch can see the reason.`)
 	}
 
 	const handleStartPreparation = async (batch) => {
@@ -1157,6 +1393,17 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 				</button>
 				<button
 					type="button"
+					id="tafi-stock-review-tab"
+					className={`accountant-inventory-tab${activeTab === 'review' ? ' active' : ''}`}
+					role="tab"
+					aria-selected={activeTab === 'review'}
+					aria-controls="tafi-stock-review-panel"
+					onClick={() => setActiveTab('review')}
+				>
+					Review Requests ({reviewLineCount})
+				</button>
+				<button
+					type="button"
 					id="tafi-stock-deliver-tab"
 					className={`accountant-inventory-tab${activeTab === 'deliver' ? ' active' : ''}`}
 					role="tab"
@@ -1164,7 +1411,7 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 					aria-controls="tafi-stock-deliver-panel"
 					onClick={() => setActiveTab('deliver')}
 				>
-					Purchase Order Request Form ({pendingRequests.length})
+					Purchase Order Request Form ({approvedRequests.length})
 				</button>
 				<button
 					type="button"
@@ -1176,6 +1423,17 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 					onClick={() => setActiveTab('transform')}
 				>
 					Inventory Transfer Form
+				</button>
+				<button
+					type="button"
+					id="tafi-stock-missing-tab"
+					className={`accountant-inventory-tab${activeTab === 'missing' ? ' active' : ''}`}
+					role="tab"
+					aria-selected={activeTab === 'missing'}
+					aria-controls="tafi-stock-missing-panel"
+					onClick={() => setActiveTab('missing')}
+				>
+					Missing Items ({openDiscrepancies.length})
 				</button>
 			</div>
 
@@ -1242,30 +1500,43 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 												<th scope="col">Stock no.</th>
 												<th scope="col">Description</th>
 												<th scope="col">Unit</th>
-												<th scope="col">Requested</th>
-												<th scope="col">Buffer</th>
-												<th scope="col">Total</th>
+												<th scope="col">Branch asked for</th>
+												<th scope="col">Approved</th>
 												<th scope="col">Branch current stock</th>
 												<th scope="col">Quantity delivered</th>
 												<th scope="col">Quantity received</th>
 												<th scope="col">Status</th>
+												<th scope="col">Notes</th>
 											</tr>
 										</thead>
 										<tbody>
-											{dateGroup.items.map((request) => (
-												<tr key={request.request_id}>
-													<td>{request.stock_no}</td>
-													<td>{request.item_description}</td>
-													<td>{request.unit_of_measure}</td>
-													<td>{request.quantity_requested_base ?? request.quantity_requested}</td>
-													<td>{request.quantity_buffer ?? 0}</td>
-													<td>{request.quantity_requested}</td>
-													<td>{request.branch_current_stock ?? '—'}</td>
-													<td>{request.quantity_delivered ?? '—'}</td>
-													<td>{request.quantity_received ?? '—'}</td>
-													<td>{request.status}</td>
-												</tr>
-											))}
+											{dateGroup.items.map((request) => {
+												const approved = ['pending', 'rejected'].includes(request.status) ? null : request.quantity_requested
+												return (
+													<tr key={request.request_id}>
+														<td>{request.stock_no}</td>
+														<td>{request.item_description}</td>
+														<td>{request.unit_of_measure}</td>
+														<td>{formatQuantity(request.quantity_branch_requested ?? request.quantity_requested)}</td>
+														<td className={approved !== null && Number(approved) !== Number(request.quantity_branch_requested) ? 'stock-flow-changed' : undefined}>
+															{formatQuantity(approved)}
+														</td>
+														<td>{request.branch_current_stock ?? '—'}</td>
+														<td>{request.quantity_delivered ?? '—'}</td>
+														<td>{request.quantity_received ?? '—'}</td>
+														<td>
+															<StatusBadge row={request} />
+															{request.hoitf_number && <small className="stock-flow-sub">HOITF {request.hoitf_number}</small>}
+														</td>
+														<td className="stock-flow-notes">
+															{request.review_note && <span><b>Review:</b> {request.review_note}</span>}
+															{request.receipt_note && <span><b>Branch:</b> {request.receipt_note}</span>}
+															{request.discrepancy_resolution_note && <span><b>Decision:</b> {request.discrepancy_resolution_note}</span>}
+															{!request.review_note && !request.receipt_note && !request.discrepancy_resolution_note && '—'}
+														</td>
+													</tr>
+												)
+											})}
 										</tbody>
 									</table>
 								</div>
@@ -1284,6 +1555,193 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 			</div>
 
 			<div
+				id="tafi-stock-review-panel"
+				className="accountant-inventory-panel"
+				role="tabpanel"
+				aria-labelledby="tafi-stock-review-tab"
+				hidden={activeTab !== 'review'}
+			>
+				<div className="accountant-inventory-list-heading">
+					<div>
+						<h2>Review branch requests</h2>
+						<p>Approve each item (change the quantity if needed) or reject it with a reason. Approved items move to the Purchase Order Request Form for scanning out.</p>
+					</div>
+					<button type="button" className="accountant-inventory-add-toggle" onClick={loadRequests} disabled={isLoading}>
+						<RefreshCw size={16} aria-hidden="true" />
+						{isLoading ? 'Refreshing...' : 'Refresh'}
+					</button>
+				</div>
+				{errorMessage && <p className="accountant-inventory-error" role="alert">{errorMessage}</p>}
+				{notice && <p className="accountant-inventory-notice" role="status">{notice}</p>}
+				{isLoading ? (
+					<p className="accountant-inventory-empty" role="status">Loading requests...</p>
+				) : reviewBatches.length ? (
+					reviewBatches.map((batch) => (
+						<section className="tafi-stock-delivery-date-group" key={batch.key}>
+							<h3 className="tafi-stock-delivery-date-heading">
+								Request date: {requestDateLabelFormatter.format(new Date(`${batch.dateKey}T12:00:00+08:00`))}
+							</h3>
+							<ReviewBatchCard
+								batch={batch}
+								saving={savingReviewKey === batch.key}
+								disabled={Boolean(savingReviewKey)}
+								onSave={handleSaveReview}
+							/>
+						</section>
+					))
+				) : (
+					<p className="accountant-inventory-empty">No branch requests are waiting for review.</p>
+				)}
+			</div>
+
+			<div
+				id="tafi-stock-missing-panel"
+				className="accountant-inventory-panel"
+				role="tabpanel"
+				aria-labelledby="tafi-stock-missing-tab"
+				hidden={activeTab !== 'missing'}
+			>
+				<div className="accountant-inventory-list-heading">
+					<div>
+						<h2>Missing items reported by branches</h2>
+						<p>The branch counted fewer than the HOITF says. Re-deliver the missing quantity, or write it off with a reason.</p>
+					</div>
+					<button type="button" className="accountant-inventory-add-toggle" onClick={loadRequests} disabled={isLoading}>
+						<RefreshCw size={16} aria-hidden="true" />
+						{isLoading ? 'Refreshing...' : 'Refresh'}
+					</button>
+				</div>
+				{errorMessage && <p className="accountant-inventory-error" role="alert">{errorMessage}</p>}
+				{notice && <p className="accountant-inventory-notice" role="status">{notice}</p>}
+				{isLoading ? (
+					<p className="accountant-inventory-empty" role="status">Loading reports...</p>
+				) : openDiscrepancies.length ? (
+					<div className="accountant-inventory-table-wrap">
+						<table className="accountant-inventory-table">
+							<thead>
+								<tr>
+									<th scope="col">Branch</th>
+									<th scope="col">HOITF No.</th>
+									<th scope="col">Item</th>
+									<th scope="col">Delivered</th>
+									<th scope="col">Received</th>
+									<th scope="col">Missing</th>
+									<th scope="col">Branch note</th>
+									<th scope="col">Reported</th>
+									<th scope="col">Decision</th>
+								</tr>
+							</thead>
+							<tbody>
+								{openDiscrepancies.map((request) => {
+									const isWritingOff = writeOffDraft.requestId === request.request_id
+									const isBusy = resolvingRequestId === request.request_id
+									return (
+										<tr key={request.request_id} className="stock-flow-row-short">
+											<td>{request.branch_name}</td>
+											<td>{request.hoitf_number ?? '—'}</td>
+											<td>
+												{request.item_description}
+												<small className="stock-flow-sub">{request.stock_no} · {request.unit_of_measure}</small>
+											</td>
+											<td>{formatQuantity(request.quantity_delivered)}</td>
+											<td>{formatQuantity(request.quantity_received)}</td>
+											<td><strong className="stock-flow-missing">{formatQuantity(missingQuantity(request))}</strong></td>
+											<td>{request.receipt_note || '—'}</td>
+											<td>{request.received_at ? new Date(request.received_at).toLocaleString() : '—'}</td>
+											<td>
+												{isWritingOff ? (
+													<form
+														className="stock-flow-review-actions"
+														onSubmit={(event) => {
+															event.preventDefault()
+															handleResolveDiscrepancy(request, 'write_off', writeOffDraft.note)
+														}}
+													>
+														<input
+															type="text"
+															className="stock-flow-note-input"
+															placeholder="Reason (required)"
+															aria-label={`Reason for writing off ${request.item_description}`}
+															autoFocus
+															value={writeOffDraft.note}
+															disabled={isBusy}
+															onChange={(event) => setWriteOffDraft({ requestId: request.request_id, note: event.target.value })}
+														/>
+														<button type="submit" className="stock-flow-review-toggle reject" aria-pressed="true" disabled={isBusy || !writeOffDraft.note.trim()}>
+															{isBusy ? 'Saving…' : 'Write off'}
+														</button>
+														<button type="button" className="stock-flow-review-toggle" disabled={isBusy} onClick={() => setWriteOffDraft({ requestId: '', note: '' })}>
+															Cancel
+														</button>
+													</form>
+												) : (
+													<div className="stock-flow-review-actions">
+														<button
+															type="button"
+															className="stock-flow-review-toggle approve"
+															aria-pressed="true"
+															disabled={Boolean(resolvingRequestId)}
+															onClick={() => handleResolveDiscrepancy(request, 'redeliver')}
+														>
+															{isBusy ? 'Saving…' : 'Re-deliver'}
+														</button>
+														<button
+															type="button"
+															className="stock-flow-review-toggle"
+															disabled={Boolean(resolvingRequestId)}
+															onClick={() => setWriteOffDraft({ requestId: request.request_id, note: '' })}
+														>
+															Write off
+														</button>
+													</div>
+												)}
+											</td>
+										</tr>
+									)
+								})}
+							</tbody>
+						</table>
+					</div>
+				) : (
+					<p className="accountant-inventory-empty">No open missing-item reports.</p>
+				)}
+
+				{resolvedDiscrepancies.length > 0 && (
+					<>
+						<h3>Decided</h3>
+						<div className="accountant-inventory-table-wrap">
+							<table className="accountant-inventory-table">
+								<thead>
+									<tr>
+										<th scope="col">Branch</th>
+										<th scope="col">HOITF No.</th>
+										<th scope="col">Item</th>
+										<th scope="col">Missing</th>
+										<th scope="col">Decision</th>
+										<th scope="col">Note</th>
+										<th scope="col">Decided on</th>
+									</tr>
+								</thead>
+								<tbody>
+									{resolvedDiscrepancies.map((request) => (
+										<tr key={request.request_id}>
+											<td>{request.branch_name}</td>
+											<td>{request.hoitf_number ?? '—'}</td>
+											<td>{request.item_description}</td>
+											<td>{formatQuantity(missingQuantity(request))}</td>
+											<td><StatusBadge row={request} /></td>
+											<td>{request.discrepancy_resolution_note || '—'}</td>
+											<td>{new Date(request.discrepancy_resolved_at).toLocaleString()}</td>
+										</tr>
+									))}
+								</tbody>
+							</table>
+						</div>
+					</>
+				)}
+			</div>
+
+			<div
 				id="tafi-stock-deliver-panel"
 				className="accountant-inventory-panel"
 				role="tabpanel"
@@ -1292,8 +1750,8 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 			>
 				<div className="accountant-inventory-list-heading">
 					<div>
-						<h2>Orders ready for preparation</h2>
-						<p>Prepare each branch and date request by scanning the requested TAFI items before delivery.</p>
+						<h2>Approved orders ready for preparation</h2>
+						<p>Scan out the approved TAFI items for each branch and date, then mark them delivered. New requests must be reviewed first.</p>
 					</div>
 					<button
 						type="button"
@@ -1416,7 +1874,7 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 
 						{!pendingDeliveryDates.length && !preparingDeliveryBatches.length && (
 							<p className="accountant-inventory-empty">
-								No pending orders are waiting for preparation.
+								No approved orders are waiting for preparation.
 							</p>
 						)}
 					</>

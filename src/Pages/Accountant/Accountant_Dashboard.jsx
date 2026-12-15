@@ -1,7 +1,7 @@
 import { getWorkspaceProfile } from '../../lib/session'
 import { lazy, Suspense, useState } from 'react'
 import { Navigate } from 'react-router-dom'
-import { Barcode, Boxes, ClipboardList, LayoutDashboard, Package, Receipt, ReceiptText, ShoppingCart, Wallet } from 'lucide-react'
+import { Barcode, Boxes, CalendarRange, ClipboardList, Fish, Landmark, LayoutDashboard, Package, Receipt, ReceiptText, ShoppingCart, Wallet } from 'lucide-react'
 import {
 	listAccountantBranchCDJEntries,
 	listAccountantInventoryBranches
@@ -22,6 +22,8 @@ import AccountantRefundReplacement from './Accountant_Refund_Replacement'
 import AccountantAPSubsidiaryLedger from './Accountant_AP_Subsidiary_ledger'
 import TafiOverviewAnalytics from '../TAFI_Admin/TAFI_Overview_Analytics'
 const AccountantSales = lazy(() => import('./Accountant_Sales'))
+const TafiTunaConsumption = lazy(() => import('../TAFI_Admin/TAFI_Tuna_Consumption'))
+const TafiRoyaltyFeeBilling = lazy(() => import('../TAFI_Admin/TAFI_Royalty_Fee_Billing'))
 
 // WorkspaceShell identifies pages by `name`
 const page = (id, label, icon) => ({ id, name: id, label, icon })
@@ -53,7 +55,8 @@ const navigationGroups = [
 		{ id: 'sales-review', label: 'Sales Review', items: [
 			page('sales-transactions', 'Transactions', ClipboardList),
 			page('sales-discounts', 'Discounts', Receipt),
-			page('sales-summary', 'Summary', ClipboardList)
+			page('sales-summary', 'Summary', ClipboardList),
+			page('sales-monthly', 'Monthly Summary', CalendarRange)
 		] }
 	]),
 	group('expense', 'Accounting & Expenses', ReceiptText, [
@@ -64,6 +67,12 @@ const navigationGroups = [
 		{ id: 'branch-reports', label: 'Branch Reports & Payables', items: [
 			page('refund-replacement', 'Branch Refund / Replacement Summary', ClipboardList),
 			page('ap-subsidiary-ledger', 'AP Subsidiary Ledger', Receipt)
+		] }
+	]),
+	group('billing', 'Tuna & Royalty', Landmark, [
+		{ id: 'billing-all', label: 'Tuna Stocks & Royalty Fee', items: [
+			page('tuna-consumption', 'Tuna Consumption', Fish),
+			page('royalty-fee', 'Royalty Fee Billing', Landmark)
 		] }
 	])
 ]
@@ -100,12 +109,14 @@ export default function AccountantDashboard() {
 			case 'inventory-log': return <AccountantInventoryLog sessionToken={sessionToken} />
 			case 'inventory-transform': return <AccountantInventoryTransferForm sessionToken={sessionToken} />
 			case 'barcode': return <AccountantBarcode sessionToken={sessionToken} />
-			case 'branch-stock-records': return <AccountantBranchStockRecords />
+			case 'branch-stock-records': return <AccountantBranchStockRecords sessionToken={sessionToken} />
 			case 'branch-stock-card': return <AccountantBranchStockCard sessionToken={sessionToken} />
 			case 'branch-cdj': return <AccountantBranchCDJ sessionToken={sessionToken} />
 			case 'refund-replacement': return <AccountantRefundReplacement sessionToken={sessionToken} />
 			case 'tafi-cdj': return <AccountantTafiCDJ sessionToken={sessionToken} canEditEntries canDeleteEntries />
 			case 'ap-subsidiary-ledger': return <AccountantAPSubsidiaryLedger sessionToken={sessionToken} />
+			case 'tuna-consumption': return <TafiTunaConsumption sessionToken={sessionToken} listBranches={listAccountantInventoryBranches} roleLabel="Accountant" />
+			case 'royalty-fee': return <TafiRoyaltyFeeBilling sessionToken={sessionToken} roleLabel="Accountant" />
 			default:
 				if (!salesPageIds.includes(activePage)) return null
 				return (

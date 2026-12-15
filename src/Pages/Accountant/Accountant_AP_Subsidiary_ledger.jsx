@@ -460,7 +460,7 @@ export default function AccountantAPSubsidiaryLedger({
   }
 
   return (
-    <section className="ap-ledger-page">
+    <section className="ap-ledger-page finance-skin">
       <header className="ap-ledger-heading">
         <div>
           <p className="employee-info-eyebrow">EXPENSE</p>

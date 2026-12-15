@@ -1,29 +1,19 @@
 import { useState } from 'react'
-import { BarChart3, BookOpen, ChevronRight, Megaphone } from 'lucide-react'
-import DashboardOverview from '../Dashboard_Overview'
+import { BarChart3, BellRing, ChevronRight, FileSpreadsheet, Megaphone } from 'lucide-react'
 import TafiOverviewAnalytics from './TAFI_Overview_Analytics'
+import TafiOverviewAlerts from './TAFI_Overview_Alerts'
 import TafiOverviewAnnouncement from './TAFI_Overview_Announcement'
-import BranchMissingDailyInputs from '../Branch_admin/Branch_Missing_Daily_Inputs'
+import TafiOverviewReport from './TAFI_Overview_Report'
 
 const overviewSections = [
-  { id: 'workspace-info', label: 'Workspace Info', icon: BookOpen },
-  { id: 'announcements', label: 'Announcements', icon: Megaphone },
-  { id: 'branch-analytics', label: 'Branch Analytics', icon: BarChart3 }
+  { id: 'report', label: 'Sales & Expense Report', hint: 'All branches, month vs month', icon: FileSpreadsheet },
+  { id: 'branch-analytics', label: 'Branch Analytics', hint: 'One branch in detail', icon: BarChart3 },
+  { id: 'workspace-info', label: 'Alerts & Tasks', hint: 'Stock, prices, requests', icon: BellRing },
+  { id: 'announcements', label: 'Announcements', hint: 'News for every branch', icon: Megaphone }
 ]
 
-export default function TafiOverview({
-  sessionToken,
-  noAvailableStockCount,
-  isLoadingNoAvailableStockCount,
-  noAvailableStockCountError,
-  noPriceBarcodeCount,
-  isLoadingNoPriceBarcodeCount,
-  noPriceBarcodeCountError,
-  pendingStockRequestBranches,
-  isLoadingPendingStockRequests,
-  pendingStockRequestsError
-}) {
-  const [activeSection, setActiveSection] = useState('workspace-info')
+export default function TafiOverview({ sessionToken, onNavigate }) {
+  const [activeSection, setActiveSection] = useState('report')
 
   return (
     <div className="branch-overview-layout">
@@ -33,28 +23,10 @@ export default function TafiOverview({
         aria-label="TAFI Overview content"
         tabIndex={0}
       >
-        {activeSection === 'workspace-info' ? (
-          <DashboardOverview
-            roleName="TAFI Admin"
-            showBarcodeWithoutPrice
-            showPlaceholderCards={false}
-            stackWorkspaceCards
-            showWorkspaceNoDataCard
-            workspaceNoDataContent={
-              <BranchMissingDailyInputs sessionToken={sessionToken} isTafiAdmin />
-            }
-            showPendingStockRequests
-            showWelcomePanel={false}
-            noAvailableStockCount={noAvailableStockCount}
-            isLoadingNoAvailableStockCount={isLoadingNoAvailableStockCount}
-            noAvailableStockCountError={noAvailableStockCountError}
-            noPriceBarcodeCount={noPriceBarcodeCount}
-            isLoadingNoPriceBarcodeCount={isLoadingNoPriceBarcodeCount}
-            noPriceBarcodeCountError={noPriceBarcodeCountError}
-            pendingStockRequestBranches={pendingStockRequestBranches}
-            isLoadingPendingStockRequests={isLoadingPendingStockRequests}
-            pendingStockRequestsError={pendingStockRequestsError}
-          />
+        {activeSection === 'report' ? (
+          <TafiOverviewReport sessionToken={sessionToken} />
+        ) : activeSection === 'workspace-info' ? (
+          <TafiOverviewAlerts sessionToken={sessionToken} onNavigate={onNavigate} />
         ) : activeSection === 'announcements' ? (
           <TafiOverviewAnnouncement />
         ) : (
@@ -70,7 +42,7 @@ export default function TafiOverview({
           </div>
         </header>
         <nav className="branch-overview-section-nav" aria-label="Overview sections">
-          {overviewSections.map(({ id, label, icon: Icon }) => (
+          {overviewSections.map(({ id, label, hint, icon: Icon }) => (
             <button
               key={id}
               type="button"
@@ -81,7 +53,10 @@ export default function TafiOverview({
               <span className="branch-overview-section-icon">
                 <Icon size={18} aria-hidden="true" />
               </span>
-              <span className="branch-overview-section-label">{label}</span>
+              <span className="branch-overview-section-label">
+                {label}
+                <small className="tafi-overview-section-hint">{hint}</small>
+              </span>
               <ChevronRight className="branch-overview-section-arrow" size={15} aria-hidden="true" />
             </button>
           ))}

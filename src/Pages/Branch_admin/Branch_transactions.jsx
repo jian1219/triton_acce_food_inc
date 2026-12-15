@@ -110,7 +110,9 @@ export default function BranchTransactions({
   branchAdmin,
   api = branchTransactionsApi,
   canManageTransactions = true,
-  canDeleteTransactions = false
+  canDeleteTransactions = false,
+  // TAFI Admin / Accountant: correct existing rows, never add new ones.
+  canEditOnly = false
 }) {
   const confirm = useConfirm()
   const sessionToken = branchAdmin?.session_token
@@ -130,6 +132,9 @@ export default function BranchTransactions({
   const [deletingTransactionId, setDeletingTransactionId] = useState('')
   const canEditGcashTransactions = typeof api.updateBranchGcashTransaction === 'function'
   const canEditFoodPandaTransactions = typeof api.updateBranchFoodPandaTransaction === 'function'
+  const canAddTransactions = canManageTransactions && !canEditOnly
+  const showDeleteButton = !canEditOnly && canManageTransactions && canDeleteTransactions
+  const showActions = canEditOnly || (canManageTransactions && canDeleteTransactions)
 
   const visibleGcashTransactions = useMemo(
     () => transactions.gcash.filter((transaction) => transaction.date?.slice(0, 7) === selectedMonth),
@@ -408,9 +413,9 @@ export default function BranchTransactions({
         aria-labelledby="branch-transactions-gcash-tab"
         hidden={activeSection !== 'gcash'}
       >
-        {canManageTransactions && (
+        {(canAddTransactions || (canEditOnly && editingTransactionIds.gcash)) && (
           <>
-            <div className="branch-transaction-form-toggle">
+            <div className="branch-transaction-form-toggle" hidden={!canAddTransactions}>
               <button
                 type="button"
                 className="branch-cdj-add-entry"
@@ -485,7 +490,7 @@ export default function BranchTransactions({
             <thead>
               <tr>
                 {transactionColumns.gcash.map(({ key, label }) => <th key={key} scope="col">{label}</th>)}
-                {canManageTransactions && canDeleteTransactions && <th scope="col">Actions</th>}
+                {showActions && <th scope="col">Actions</th>}
               </tr>
             </thead>
             <tbody>
@@ -500,7 +505,7 @@ export default function BranchTransactions({
                           : transaction[key] || '—'}
                     </td>
                   ))}
-                  {canManageTransactions && canDeleteTransactions && (
+                  {showActions && (
                     <td>
                       {canEditGcashTransactions && (
                         <button
@@ -514,7 +519,7 @@ export default function BranchTransactions({
                           <Pencil size={14} aria-hidden="true" />
                         </button>
                       )}
-                      <button
+                      {showDeleteButton && <button
                         type="button"
                         className="branch-transaction-delete"
                         onClick={() => handleDelete('gcash', transaction)}
@@ -523,14 +528,14 @@ export default function BranchTransactions({
                         title={deletingTransactionId === transaction.id ? 'Deleting transaction' : 'Delete transaction'}
                       >
                         <Trash2 size={14} aria-hidden="true" />
-                      </button>
+                      </button>}
                     </td>
                   )}
                 </tr>
               ))}
               {status === 'ready' && visibleGcashTransactions.length === 0 && (
                 <tr>
-                  <td className="employee-empty-state" colSpan={transactionColumns.gcash.length + Number(canManageTransactions && canDeleteTransactions)}>
+                  <td className="employee-empty-state" colSpan={transactionColumns.gcash.length + Number(showActions)}>
                     No GCash transactions for the selected month.
                   </td>
                 </tr>
@@ -547,9 +552,9 @@ export default function BranchTransactions({
         aria-labelledby="branch-transactions-food-panda-tab"
         hidden={activeSection !== 'foodPanda'}
       >
-        {canManageTransactions && (
+        {(canAddTransactions || (canEditOnly && editingTransactionIds.foodPanda)) && (
           <>
-            <div className="branch-transaction-form-toggle">
+            <div className="branch-transaction-form-toggle" hidden={!canAddTransactions}>
               <button
                 type="button"
                 className="branch-cdj-add-entry"
@@ -622,7 +627,7 @@ export default function BranchTransactions({
             <thead>
               <tr>
                 {transactionColumns.foodPanda.map(({ key, label }) => <th key={key} scope="col">{label}</th>)}
-                {canManageTransactions && canDeleteTransactions && <th scope="col">Actions</th>}
+                {showActions && <th scope="col">Actions</th>}
               </tr>
             </thead>
             <tbody>
@@ -637,7 +642,7 @@ export default function BranchTransactions({
                           : transaction[key] || '—'}
                     </td>
                   ))}
-                  {canManageTransactions && canDeleteTransactions && (
+                  {showActions && (
                     <td>
                       {canEditFoodPandaTransactions && (
                         <button
@@ -651,7 +656,7 @@ export default function BranchTransactions({
                           <Pencil size={14} aria-hidden="true" />
                         </button>
                       )}
-                      <button
+                      {showDeleteButton && <button
                         type="button"
                         className="branch-transaction-delete"
                         onClick={() => handleDelete('foodPanda', transaction)}
@@ -660,14 +665,14 @@ export default function BranchTransactions({
                         title={deletingTransactionId === transaction.id ? 'Deleting transaction' : 'Delete transaction'}
                       >
                         <Trash2 size={14} aria-hidden="true" />
-                      </button>
+                      </button>}
                     </td>
                   )}
                 </tr>
               ))}
               {status === 'ready' && visibleFoodPandaTransactions.length === 0 && (
                 <tr>
-                  <td className="employee-empty-state" colSpan={transactionColumns.foodPanda.length + Number(canManageTransactions && canDeleteTransactions)}>
+                  <td className="employee-empty-state" colSpan={transactionColumns.foodPanda.length + Number(showActions)}>
                     No Food Panda transactions for the selected month.
                   </td>
                 </tr>

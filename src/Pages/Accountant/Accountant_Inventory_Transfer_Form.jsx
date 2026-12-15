@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { listAccountantInventoryTransformHistory } from '../../lib/supabase'
+import AccountantBranchDeliveries from './Accountant_Branch_Deliveries'
 
 const requestDateLabelFormatter = new Intl.DateTimeFormat(undefined, {
 	timeZone: 'Asia/Manila',
@@ -168,6 +169,7 @@ export default function AccountantInventoryTransferForm({ sessionToken }) {
 					{selectedMonth ? ` in ${selectedMonth}.` : '.'}
 				</p>
 			)}
+			<AccountantBranchDeliveries sessionToken={sessionToken} />
 		</section>
 	)
 }

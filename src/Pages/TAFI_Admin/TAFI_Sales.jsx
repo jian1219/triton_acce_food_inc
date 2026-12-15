@@ -1,10 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  createTafiAdminBranchCashReceiptsJournalEntry,
   createTafiAdminBranchDeposit,
-  createTafiAdminBranchFoodPandaTransaction,
-  createTafiAdminBranchGcashTransaction,
-  createTafiAdminBranchSalesDiscount,
   listTafiAdminBranches,
   listTafiAdminBranchCashReceiptsJournalEntries,
   listTafiAdminBranchDailySummaryCRJ,
@@ -16,12 +12,19 @@ import {
   setTafiAdminBranchSalesTarget,
   updateTafiAdminBranchCashReceiptsJournalEntry,
   updateTafiAdminBranchDeposit,
+  updateSalesStaffBranchFoodPandaTransaction,
+  updateSalesStaffBranchGcashTransaction,
+  updateSalesStaffBranchSalesDiscount
 } from '../../lib/supabase'
 import BranchCashReceiptsJournal from '../Branch_admin/Branch_cash_receipts_journal'
 import BranchAdminDiscounts from '../Branch_admin/Branch_admin_discounts'
 import BranchAdminSummaryCRJ from '../Branch_admin/Branch_admin_summary_crj'
 import BranchDeposit from '../Branch_admin/Branch_Deposit'
 import BranchTransactions from '../Branch_admin/Branch_transactions'
+import { withoutHeadOffice } from '../../lib/branches'
+import { Receipt } from 'lucide-react'
+import { FinanceBranchHero, SALES_SECTION_TITLES, SalesSnapshot } from '../../components/financeWorkspace'
+import { SalesMonthlySummary } from '../../components/monthlySummary'
 
 const defaultSalesApi = {}
 
@@ -32,11 +35,11 @@ export default function TafiSales({
   onSelectedBranchChange,
   listBranches = listTafiAdminBranches,
   sessionRole = 'TAFI Admin',
-  canManageEntries = true,
+  // Only the Branch Admin adds CRJ entries, transactions and discounts;
+  // TAFI Admin corrects existing rows. The Owner view passes false (read-only).
+  canEditBranchEntries = true,
   canManageTargets = true,
   canManageDeposits = true,
-  canManageTransactions = true,
-  canManageDiscounts = true,
   salesApi = defaultSalesApi
 }) {
   const [branches, setBranches] = useState([])
@@ -45,9 +48,6 @@ export default function TafiSales({
   const selectedBranch = branches.find((branch) => branch.branch_id === selectedBranchId)
 
   const api = useMemo(() => ({
-    createBranchCashReceiptsJournalEntry: (token, entry) => (
-      createTafiAdminBranchCashReceiptsJournalEntry(token, selectedBranchId, entry)
-    ),
     updateBranchCashReceiptsJournalEntry: (token, entryId, entry) => (
       updateTafiAdminBranchCashReceiptsJournalEntry(token, selectedBranchId, entryId, entry)
     ),
@@ -57,8 +57,8 @@ export default function TafiSales({
         selectedBranchId
       )
     ),
-    createBranchSalesDiscount: (token, discount) => (
-      createTafiAdminBranchSalesDiscount(token, selectedBranchId, discount)
+    updateBranchSalesDiscount: (token, discountId, discount) => (
+      updateSalesStaffBranchSalesDiscount(token, selectedBranchId, discountId, discount)
     ),
     listBranchSalesDiscounts: (token) => (
       (salesApi.listBranchSalesDiscounts ?? listTafiAdminBranchSalesDiscounts)(token, selectedBranchId)
@@ -81,14 +81,14 @@ export default function TafiSales({
     listBranchDeposits: (token) => (
       (salesApi.listBranchDeposits ?? listTafiAdminBranchDeposits)(token, selectedBranchId)
     ),
-    createBranchGcashTransaction: (token, transaction) => (
-      createTafiAdminBranchGcashTransaction(token, selectedBranchId, transaction)
+    updateBranchGcashTransaction: (token, transactionId, transaction) => (
+      updateSalesStaffBranchGcashTransaction(token, selectedBranchId, transactionId, transaction)
     ),
     listBranchGcashTransactions: (token) => (
       (salesApi.listBranchGcashTransactions ?? listTafiAdminBranchGcashTransactions)(token, selectedBranchId)
     ),
-    createBranchFoodPandaTransaction: (token, transaction) => (
-      createTafiAdminBranchFoodPandaTransaction(token, selectedBranchId, transaction)
+    updateBranchFoodPandaTransaction: (token, transactionId, transaction) => (
+      updateSalesStaffBranchFoodPandaTransaction(token, selectedBranchId, transactionId, transaction)
     ),
     listBranchFoodPandaTransactions: (token) => (
       (salesApi.listBranchFoodPandaTransactions ?? listTafiAdminBranchFoodPandaTransactions)(
@@ -116,7 +116,7 @@ export default function TafiSales({
         return
       }
 
-      const branchList = data ?? []
+      const branchList = withoutHeadOffice(data)
       setBranches(branchList)
       onSelectedBranchChange((current) => (
         branchList.some((branch) => branch.branch_id === current)
@@ -132,13 +132,37 @@ export default function TafiSales({
     }
   }, [listBranches, onSelectedBranchChange, sessionRole, sessionToken])
 
-  const page = section === 'sales-crj'
+  const [salesRows, setSalesRows] = useState({ branchId: '', rows: [], isLoading: false, error: '' })
+  // Rows from another branch are still loading for the selected one.
+  const salesView = salesRows.branchId === selectedBranchId ? salesRows : { rows: [], isLoading: true, error: '' }
+
+  useEffect(() => {
+    if (!sessionToken || !selectedBranchId) return undefined
+    let isCurrent = true
+    api.listBranchCashReceiptsJournalEntries(sessionToken).then(({ data, error }) => {
+      if (!isCurrent) return
+      setSalesRows({ branchId: selectedBranchId, rows: data ?? [], isLoading: false, error: error?.message ?? '' })
+    })
+    return () => {
+      isCurrent = false
+    }
+  }, [api, selectedBranchId, sessionToken])
+
+  const page = section === 'sales-monthly'
+    ? <SalesMonthlySummary
+        entries={salesView.rows}
+        isLoading={salesView.isLoading}
+        error={salesView.error}
+        branchName={selectedBranch?.branch_name ?? ''}
+      />
+    : section === 'sales-crj'
     ? <BranchCashReceiptsJournal
         key={selectedBranchId}
         branchName={selectedBranch?.branch_name}
         branchAdmin={{ session_token: sessionToken }}
         api={api}
-        canManageEntries={canManageEntries}
+        canManageEntries={false}
+        canEditEntries={canEditBranchEntries}
         canManageTargets={canManageTargets}
       />
     : section === 'sales-discounts'
@@ -147,7 +171,8 @@ export default function TafiSales({
           branchName={selectedBranch?.branch_name}
           branchAdmin={{ session_token: sessionToken }}
           api={api}
-          canManageDiscounts={canManageDiscounts}
+          canManageDiscounts={false}
+          canEditOnly={canEditBranchEntries}
         />
       : section === 'sales-summary'
         ? <BranchAdminSummaryCRJ
@@ -169,31 +194,29 @@ export default function TafiSales({
           branchName={selectedBranch?.branch_name}
           branchAdmin={{ session_token: sessionToken }}
           api={api}
-          canManageTransactions={canManageTransactions}
+          canManageTransactions={false}
+          canEditOnly={canEditBranchEntries}
         />
 
+  const [title, subtitle] = SALES_SECTION_TITLES[section] ?? SALES_SECTION_TITLES['sales-crj']
+
   return (
-    <section>
-      <header className="branch-cash-advance-header">
-        <div>
-          <p className="employee-info-eyebrow">{sessionRole} Sales</p>
-          <p className="employee-info-description">Select a branch to view and manage its sales records.</p>
-        </div>
-        <label className="cash-advance-month-control tafi-cash-advance-branch-select">
-          <span>Branch</span>
-          <select
-            value={selectedBranchId}
-            onChange={(event) => onSelectedBranchChange(event.target.value)}
-            disabled={isLoadingBranches || branches.length === 0}
-          >
-            {isLoadingBranches && <option value="">Loading branches…</option>}
-            {!isLoadingBranches && branches.length === 0 && <option value="">No branches available</option>}
-            {branches.map((branch) => (
-              <option key={branch.branch_id} value={branch.branch_id}>{branch.branch_name}</option>
-            ))}
-          </select>
-        </label>
-      </header>
+    <section className="finance-skin">
+      <FinanceBranchHero
+        eyebrow={`${sessionRole} · Sales`}
+        title={title}
+        description={subtitle}
+        icon={Receipt}
+        tone="sales"
+        branches={branches}
+        selectedBranchId={selectedBranchId}
+        onSelectBranch={onSelectedBranchChange}
+        isLoadingBranches={isLoadingBranches}
+      >
+        {selectedBranch && (
+          <SalesSnapshot entries={salesView.rows} isLoading={salesView.isLoading} error={salesView.error} />
+        )}
+      </FinanceBranchHero>
 
       {branchError && <p className="cash-advance-message error" role="alert">{branchError}</p>}
       {isLoadingBranches && <p className="cash-advance-message" role="status">Loading branches…</p>}

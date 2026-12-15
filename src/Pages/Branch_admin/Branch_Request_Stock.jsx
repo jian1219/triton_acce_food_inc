@@ -1,13 +1,22 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useConfirm } from '../../lib/ConfirmationContext'
-import { ChevronDown, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, Download, Plus, Trash2 } from 'lucide-react'
 import {
+	confirmBranchStockDelivery,
 	createBranchStockRequestBatch,
-	listBranchStockReceiptHistory,
+	listBranchStockDeliveries,
 	listBranchStockRequests,
-	listBranchTafiStockItems,
-	receiveBranchStockRequestBatch
+	listBranchTafiStockItems
 } from '../../lib/supabase'
+import {
+	StatusBadge,
+	StockFlowProgress,
+	deliveryRecordStatus,
+	downloadDeliveryRecordHoitf,
+	formatPeso,
+	formatQuantity,
+	groupDeliveryRecords
+} from '../../lib/stockFlow'
 import {
 	downloadBranchStockRequestWorkbook,
 	getBranchStockRequestDate
@@ -71,13 +80,6 @@ const readRequestDraft = (storageKey) => {
 	}
 }
 
-const formatOrderNumber = (groupId) => groupId?.slice(0, 8).toUpperCase() ?? '—'
-const formatPrice = (value) => value === null || value === undefined
-	? '—'
-	: new Intl.NumberFormat('en-PH', {
-		style: 'currency',
-		currency: 'PHP'
-	}).format(Number(value))
 const requestDateKeyFormatter = new Intl.DateTimeFormat('en-CA', {
 	timeZone: 'Asia/Manila',
 	year: 'numeric',
@@ -191,17 +193,149 @@ function SearchableStockItemSelect({ items, value, onChange, lineId, lineNumber 
 }
 
 const loadRequestData = async (sessionToken) => {
-	const [stockResult, requestResult, historyResult] = await Promise.all([
+	const [stockResult, requestResult, deliveryResult] = await Promise.all([
 		listBranchTafiStockItems(sessionToken),
 		listBranchStockRequests(sessionToken),
-		listBranchStockReceiptHistory(sessionToken)
+		listBranchStockDeliveries(sessionToken)
 	])
 	return {
 		stockItems: stockResult.data ?? [],
 		requests: requestResult.data ?? [],
-		history: historyResult.data ?? [],
-		error: stockResult.error ?? requestResult.error ?? historyResult.error
+		deliveries: deliveryResult.data ?? [],
+		error: stockResult.error ?? requestResult.error ?? deliveryResult.error
 	}
+}
+
+// Counted quantities for one delivery card, keyed by request id. Defaults to the delivered quantity.
+const initialCounts = (items) => Object.fromEntries(items.map((item) => [
+	item.request_id,
+	{ quantity: String(Number(item.quantity_delivered)), note: '' }
+]))
+
+function DeliveryCountCard({ record, isConfirming, disabled, onConfirm }) {
+	const [counts, setCounts] = useState(() => initialCounts(record.items))
+	const rows = record.items.map((item) => {
+		const entry = counts[item.request_id] ?? { quantity: '', note: '' }
+		const counted = entry.quantity === '' ? NaN : Number(entry.quantity)
+		const valid = Number.isInteger(counted) && counted >= 0 && counted <= Number(item.quantity_delivered)
+		const missing = valid ? Number(item.quantity_delivered) - counted : 0
+		const amount = valid && item.unit_price !== null && item.unit_price !== undefined
+			? Math.round(Number(item.unit_price) * counted * 100) / 100
+			: null
+		return { item, entry, counted, valid, missing, amount }
+	})
+	const allValid = rows.every((row) => row.valid)
+	const shortRows = rows.filter((row) => row.valid && row.missing > 0)
+	const totalReceived = rows.every((row) => row.amount !== null)
+		? rows.reduce((total, row) => total + row.amount, 0)
+		: null
+
+	const update = (requestId, patch) => setCounts((current) => ({
+		...current,
+		[requestId]: { ...current[requestId], ...patch }
+	}))
+
+	return (
+		<section className="branch-stock-receipt-date-group stock-flow-delivery-card">
+			<div className="branch-stock-receipt-date-heading">
+				<div>
+					<strong>HOITF No. {record.hoitfNumber ?? '—'}</strong>
+					<span>
+						Requested {record.requestDate} · delivered {new Date(record.deliveredAt).toLocaleString()} · {record.items.length} item{record.items.length === 1 ? '' : 's'}
+					</span>
+				</div>
+				<StatusBadge status={deliveryRecordStatus(record)} />
+			</div>
+			<p className="accountant-inventory-field-note">
+				Count each item when it arrives. If an item is short, enter the number you actually counted and say what happened. TAFI Admin is told about anything missing.
+			</p>
+			<div className="accountant-inventory-table-wrap">
+				<table className="accountant-inventory-table">
+					<thead>
+						<tr>
+							<th scope="col">Stock no.</th>
+							<th scope="col">Description</th>
+							<th scope="col">Unit</th>
+							<th scope="col">Delivered</th>
+							<th scope="col">Unit cost</th>
+							<th scope="col">Counted</th>
+							<th scope="col">Missing</th>
+							<th scope="col">Amount received</th>
+							<th scope="col">Note (if short)</th>
+						</tr>
+					</thead>
+					<tbody>
+						{rows.map(({ item, entry, valid, missing, amount }) => (
+							<tr key={item.request_id} className={missing > 0 ? 'stock-flow-row-short' : undefined}>
+								<td>{item.stock_no}</td>
+								<td>{item.item_description}</td>
+								<td>{item.unit_of_measure}</td>
+								<td>{formatQuantity(item.quantity_delivered)}</td>
+								<td>{formatPeso(item.unit_price)}</td>
+								<td>
+									<input
+										type="number"
+										min="0"
+										max={Number(item.quantity_delivered)}
+										step="1"
+										className="stock-flow-count-input"
+										aria-label={`Counted quantity of ${item.item_description}`}
+										aria-invalid={!valid || undefined}
+										value={entry.quantity}
+										disabled={disabled}
+										onChange={(event) => update(item.request_id, { quantity: event.target.value })}
+									/>
+								</td>
+								<td>{missing > 0 ? <strong className="stock-flow-missing">{formatQuantity(missing)}</strong> : '—'}</td>
+								<td>{formatPeso(amount)}</td>
+								<td>
+									<input
+										type="text"
+										className="stock-flow-note-input"
+										placeholder={missing > 0 ? 'e.g. 2 packs torn' : ''}
+										aria-label={`Note for ${item.item_description}`}
+										value={entry.note}
+										disabled={disabled || missing === 0}
+										onChange={(event) => update(item.request_id, { note: event.target.value })}
+									/>
+								</td>
+							</tr>
+						))}
+					</tbody>
+					<tfoot>
+						<tr>
+							<th scope="row" colSpan={7}>Total received</th>
+							<td colSpan={2}><strong>{formatPeso(totalReceived)}</strong></td>
+						</tr>
+					</tfoot>
+				</table>
+			</div>
+			{!allValid && (
+				<p className="accountant-inventory-error" role="alert">
+					Each count must be a whole number from 0 up to the delivered quantity.
+				</p>
+			)}
+			<div className="stock-flow-actions">
+				<span className={shortRows.length ? 'stock-flow-missing' : 'stock-flow-ok'}>
+					{shortRows.length
+						? `${shortRows.length} item${shortRows.length === 1 ? ' is' : 's are'} short. Confirming reports ${shortRows.length === 1 ? 'it' : 'them'} to TAFI Admin.`
+						: 'Everything delivered is accounted for.'}
+				</span>
+				<button
+					type="button"
+					className="accountant-inventory-submit"
+					disabled={disabled || !allValid}
+					onClick={() => onConfirm(record, rows.map(({ item, counted, entry, missing }) => ({
+						request_id: item.request_id,
+						quantity_received: counted,
+						note: missing > 0 ? entry.note.trim() : ''
+					})), { shortCount: shortRows.length, totalReceived })}
+				>
+					{isConfirming ? 'Confirming…' : shortRows.length ? 'Confirm delivery & report missing' : 'Confirm complete delivery'}
+				</button>
+			</div>
+		</section>
+	)
 }
 
 export default function BranchRequestStock({ branchName = 'Branch', branchAdmin }) {
@@ -211,7 +345,7 @@ export default function BranchRequestStock({ branchName = 'Branch', branchAdmin 
 	const [initialDraft] = useState(() => readRequestDraft(requestDraftStorageKey))
 	const [stockItems, setStockItems] = useState([])
 	const [requests, setRequests] = useState([])
-	const [receiptHistory, setReceiptHistory] = useState([])
+	const [deliveries, setDeliveries] = useState([])
 	const [requestLines, setRequestLines] = useState(() => initialDraft.requestLines)
 	const requestLinesRef = useRef(requestLines)
 	const [draftLoadError, setDraftLoadError] = useState(initialDraft.error)
@@ -222,7 +356,10 @@ export default function BranchRequestStock({ branchName = 'Branch', branchAdmin 
 	const [selectedRequestMonth, setSelectedRequestMonth] = useState('')
 	const [isLoading, setIsLoading] = useState(Boolean(sessionToken))
 	const [isSubmitting, setIsSubmitting] = useState(false)
-	const [receivingDeliveryDate, setReceivingDeliveryDate] = useState('')
+	const [confirmingPreparationId, setConfirmingPreparationId] = useState('')
+	const [recordMonth, setRecordMonth] = useState('')
+	const [expandedRecordId, setExpandedRecordId] = useState('')
+	const [downloadingRecordId, setDownloadingRecordId] = useState('')
 	const [errorMessage, setErrorMessage] = useState('')
 	const [notice, setNotice] = useState('')
 	const [pendingRequestExport, setPendingRequestExport] = useState(null)
@@ -272,7 +409,7 @@ export default function BranchRequestStock({ branchName = 'Branch', branchAdmin 
 			}
 			setStockItems(result.stockItems)
 			setRequests(result.requests)
-			setReceiptHistory(result.history)
+			setDeliveries(result.deliveries)
 			setErrorMessage('')
 		}
 
@@ -294,21 +431,20 @@ export default function BranchRequestStock({ branchName = 'Branch', branchAdmin 
 		))
 	}), [requestLines, stockItems])
 
-	const deliveredRequests = useMemo(
-		() => requests.filter((request) => request.status === 'delivered'),
-		[requests]
+	const deliveryRecords = useMemo(() => groupDeliveryRecords(deliveries), [deliveries])
+	const deliveriesToCount = useMemo(
+		() => deliveryRecords.filter((record) => !record.isReceived),
+		[deliveryRecords]
 	)
-	const deliveredRequestDateGroups = useMemo(() => {
-		const groups = new Map()
-		deliveredRequests.forEach((request) => {
-			const dateKey = getRequestDateKey(request.created_at)
-			if (!groups.has(dateKey)) {
-				groups.set(dateKey, { dateKey, createdAt: request.created_at, requests: [] })
-			}
-			groups.get(dateKey).requests.push(request)
-		})
-		return [...groups.values()].sort((first, second) => second.dateKey.localeCompare(first.dateKey))
-	}, [deliveredRequests])
+	const receivedRecords = useMemo(
+		() => deliveryRecords
+			.filter((record) => record.isReceived)
+			.filter((record) => !recordMonth || getRequestDateKey(record.receivedAt).startsWith(recordMonth)),
+		[deliveryRecords, recordMonth]
+	)
+	const receivedRecordsTotal = receivedRecords.every((record) => record.amountReceived !== null)
+		? receivedRecords.reduce((total, record) => total + record.amountReceived, 0)
+		: null
 	const requestGroups = useMemo(() => {
 		const groups = new Map()
 		requests.forEach((request) => {
@@ -341,17 +477,6 @@ export default function BranchRequestStock({ branchName = 'Branch', branchAdmin 
 		(total, group) => total + group.items.length,
 		0
 	)
-	const receiptDateGroups = useMemo(() => {
-		const groups = new Map()
-		receiptHistory.forEach((receipt) => {
-			const dateKey = getRequestDateKey(receipt.received_at)
-			if (!groups.has(dateKey)) {
-				groups.set(dateKey, { dateKey, receivedAt: receipt.received_at, receipts: [] })
-			}
-			groups.get(dateKey).receipts.push(receipt)
-		})
-		return [...groups.values()].sort((first, second) => second.dateKey.localeCompare(first.dateKey))
-	}, [receiptHistory])
 
 	const handleSubmit = async (event) => {
 		event.preventDefault()
@@ -444,7 +569,7 @@ export default function BranchRequestStock({ branchName = 'Branch', branchAdmin 
 
 		setStockItems(result.stockItems)
 		setRequests(result.requests)
-		setReceiptHistory(result.history)
+		setDeliveries(result.deliveries)
 		setNotice(fileName
 			? `${submittedItemCount} item${submittedItemCount === 1 ? '' : 's'} submitted in one stock request to TAFI Admin. Downloaded ${fileName}.`
 			: `${submittedItemCount} item${submittedItemCount === 1 ? '' : 's'} submitted in one stock request to TAFI Admin. Use the prompt to retry the Excel download.`)
@@ -510,36 +635,67 @@ export default function BranchRequestStock({ branchName = 'Branch', branchAdmin 
 		setRequestExportError('')
 	}
 
-	const handleReceiveDateGroup = async ({ dateKey, createdAt, requests: dateRequests }) => {
-		setReceivingDeliveryDate(dateKey)
+	const handleConfirmDelivery = async (record, items, { shortCount, totalReceived }) => {
+		const missingWithoutNote = items.some((item, index) => (
+			Number(item.quantity_received) < Number(record.items[index].quantity_delivered) && !item.note
+		))
+		if (!await confirm({
+			title: shortCount ? 'Confirm delivery and report missing items?' : 'Confirm complete delivery?',
+			message: shortCount
+				? `${shortCount} item${shortCount === 1 ? ' is' : 's are'} short on HOITF ${record.hoitfNumber}. Only the counted quantities go into branch inventory, and TAFI Admin is told about the missing items.${missingWithoutNote ? ' Tip: add a note saying what happened to each short item.' : ''} Total received: ${formatPeso(totalReceived)}.`
+				: `Everything on HOITF ${record.hoitfNumber} arrived. It goes into branch inventory and the HOITF (${formatPeso(totalReceived)}) downloads for your records.`,
+			confirmLabel: 'Confirm delivery'
+		})) return
+
+		setConfirmingPreparationId(record.preparationId)
 		setReceiptError('')
 		setReceiptNotice('')
-
-		const { data: receivedCount, error } = await receiveBranchStockRequestBatch(
-			sessionToken,
-			dateRequests.map((request) => request.request_id)
-		)
+		const { data, error } = await confirmBranchStockDelivery(sessionToken, record.preparationId, items)
 		if (error) {
-			setReceivingDeliveryDate('')
+			setConfirmingPreparationId('')
 			setReceiptError(error.message)
 			return
 		}
-
+		const summary = Array.isArray(data) ? data[0] : data
 		const result = await loadRequestData(sessionToken)
-		setReceivingDeliveryDate('')
+		setConfirmingPreparationId('')
 		if (result.error) {
 			setReceiptError(result.error.message)
-			setReceiptNotice('Receipts confirmed and branch stock updated, but the order list could not be refreshed.')
+			setReceiptNotice('Delivery confirmed and branch stock updated, but the list could not be refreshed.')
 			return
 		}
-
 		setStockItems(result.stockItems)
 		setRequests(result.requests)
-		setReceiptHistory(result.history)
-		const dateLabel = requestDateLabelFormatter.format(new Date(createdAt))
-		setReceiptNotice(
-			`${receivedCount} item${receivedCount === 1 ? '' : 's'} received for ${dateLabel}. Full shipped quantities added to branch inventory.`
-		)
+		setDeliveries(result.deliveries)
+
+		const confirmedRecord = groupDeliveryRecords(result.deliveries)
+			.find((entry) => entry.preparationId === record.preparationId)
+		let downloadText = ''
+		if (confirmedRecord) {
+			try {
+				const fileName = await downloadDeliveryRecordHoitf(confirmedRecord)
+				downloadText = ` Downloaded ${fileName}.`
+			} catch (downloadError) {
+				downloadText = ` The HOITF could not be downloaded (${downloadError.message}); download it from HOITF Records.`
+			}
+		}
+		const missing = summary?.missing_count ?? shortCount
+		setReceiptNotice(missing
+			? `HOITF ${record.hoitfNumber} confirmed. ${missing} short item${missing === 1 ? ' was' : 's were'} reported to TAFI Admin. Total received: ${formatPeso(confirmedRecord?.amountReceived ?? totalReceived)}.${downloadText}`
+			: `HOITF ${record.hoitfNumber} confirmed complete. Total received: ${formatPeso(confirmedRecord?.amountReceived ?? totalReceived)}.${downloadText}`)
+	}
+
+	const handleDownloadRecord = async (record) => {
+		setDownloadingRecordId(record.preparationId)
+		setReceiptError('')
+		try {
+			const fileName = await downloadDeliveryRecordHoitf(record)
+			setReceiptNotice(`Downloaded ${fileName}.`)
+		} catch (downloadError) {
+			setReceiptError(downloadError instanceof Error ? downloadError.message : 'Unable to prepare the HOITF workbook.')
+		} finally {
+			setDownloadingRecordId('')
+		}
 	}
 
 	return (
@@ -576,7 +732,18 @@ export default function BranchRequestStock({ branchName = 'Branch', branchAdmin 
 					aria-controls="branch-stock-receive-panel"
 					onClick={() => setActiveTab('receive')}
 				>
-					Receive Orders ({deliveredRequests.length})
+					Receive Deliveries ({deliveriesToCount.length})
+				</button>
+				<button
+					type="button"
+					id="branch-stock-records-tab"
+					className={`accountant-inventory-tab${activeTab === 'records' ? ' active' : ''}`}
+					role="tab"
+					aria-selected={activeTab === 'records'}
+					aria-controls="branch-stock-records-panel"
+					onClick={() => setActiveTab('records')}
+				>
+					HOITF Records
 				</button>
 			</div>
 
@@ -849,57 +1016,71 @@ export default function BranchRequestStock({ branchName = 'Branch', branchAdmin 
 				{isLoading ? (
 					<p className="accountant-inventory-empty" role="status">Loading stock requests...</p>
 				) : filteredRequestGroups.length ? (
-					<div className="accountant-inventory-table-wrap">
+					<div className="stock-flow-request-list">
 						{requestDateGroups.map(({ dateKey, createdAt, orderGroups }) => {
-							const statuses = new Set(orderGroups.flatMap(({ items }) => (
-								items.map((request) => request.status)
-							)))
-							const [groupStatus] = statuses
-							const status = statuses.size === 1
-								? `${groupStatus.charAt(0).toUpperCase()}${groupStatus.slice(1)}`
-								: 'Mixed'
+							const dayRows = orderGroups.flatMap(({ items }) => items)
 							return (
 								<section className="branch-stock-request-date-group" key={dateKey}>
-									<div className="branch-stock-request-date-heading">
-										<strong>
-											{requestDateLabelFormatter.format(new Date(createdAt))}
-										</strong>
-										<span className="branch-stock-request-date-status">{status}</span>
+									<div className="branch-stock-request-date-heading stock-flow-date-heading">
+										<strong>{requestDateLabelFormatter.format(new Date(createdAt))}</strong>
+										<StockFlowProgress rows={dayRows} />
 									</div>
-									<table className="accountant-inventory-table">
-										<thead>
-											<tr>
-												<th scope="col">Stock no.</th>
-												<th scope="col">Description</th>
-												<th scope="col">Unit</th>
-												<th scope="col">Branch current stock</th>
-												<th scope="col">Requested</th>
-												<th scope="col">Buffer</th>
-												<th scope="col">Total</th>
-												<th scope="col">Quantity delivered</th>
-												<th scope="col">Requested on</th>
-											</tr>
-										</thead>
-										<tbody>
-											{orderGroups.map(({ groupId, items }) => (
-												<Fragment key={groupId}>
-													{items.map((request) => (
-														<tr key={request.request_id}>
-															<td>{request.stock_no}</td>
-															<td>{request.item_description}</td>
-															<td>{request.unit_of_measure}</td>
-															<td>{request.branch_current_stock ?? '—'}</td>
-															<td>{request.quantity_requested_base}</td>
-															<td>{request.quantity_buffer}</td>
-															<td>{request.quantity_requested}</td>
-															<td>{request.quantity_delivered ?? '—'}</td>
-															<td>{new Date(request.created_at).toLocaleString()}</td>
-														</tr>
-													))}
-												</Fragment>
-											))}
-										</tbody>
-									</table>
+									<div className="accountant-inventory-table-wrap">
+										<table className="accountant-inventory-table">
+											<thead>
+												<tr>
+													<th scope="col">Stock no.</th>
+													<th scope="col">Description</th>
+													<th scope="col">Unit</th>
+													<th scope="col">You asked for</th>
+													<th scope="col">Approved</th>
+													<th scope="col">Delivered</th>
+													<th scope="col">Received</th>
+													<th scope="col">Status</th>
+													<th scope="col">Notes</th>
+												</tr>
+											</thead>
+											<tbody>
+												{orderGroups.map(({ groupId, items }) => (
+													<Fragment key={groupId}>
+														{items.map((request) => {
+															const approved = ['pending', 'rejected'].includes(request.status)
+																? null
+																: request.quantity_requested
+															const changed = approved !== null
+																&& Number(approved) !== Number(request.quantity_branch_requested)
+															return (
+																<tr key={request.request_id}>
+																	<td>{request.stock_no}</td>
+																	<td>{request.item_description}</td>
+																	<td>{request.unit_of_measure}</td>
+																	<td>
+																		{formatQuantity(request.quantity_branch_requested)}
+																		{Number(request.quantity_buffer) > 0 && request.status === 'pending' && (
+																			<small className="stock-flow-sub"> incl. {formatQuantity(request.quantity_buffer)} buffer</small>
+																		)}
+																	</td>
+																	<td className={changed ? 'stock-flow-changed' : undefined}>{formatQuantity(approved)}</td>
+																	<td>{formatQuantity(request.quantity_delivered)}</td>
+																	<td>{formatQuantity(request.quantity_received)}</td>
+																	<td>
+																		<StatusBadge row={request} />
+																		{request.hoitf_number && <small className="stock-flow-sub">HOITF {request.hoitf_number}</small>}
+																	</td>
+																	<td className="stock-flow-notes">
+																		{request.review_note && <span><b>TAFI:</b> {request.review_note}</span>}
+																		{request.receipt_note && <span><b>You:</b> {request.receipt_note}</span>}
+																		{request.discrepancy_resolution_note && <span><b>TAFI decision:</b> {request.discrepancy_resolution_note}</span>}
+																		{!request.review_note && !request.receipt_note && !request.discrepancy_resolution_note && '—'}
+																	</td>
+																</tr>
+															)
+														})}
+													</Fragment>
+												))}
+											</tbody>
+										</table>
+									</div>
 								</section>
 							)
 						})}
@@ -922,133 +1103,162 @@ export default function BranchRequestStock({ branchName = 'Branch', branchAdmin 
 			>
 				<div className="accountant-inventory-heading">
 					<div>
-						<h2>Orders delivered to {branchName}</h2>
-						<p>Orders are grouped by request date. Confirm all delivered items for a day to add their full shipped quantities to branch inventory.</p>
+						<h2>Deliveries to {branchName}</h2>
+						<p>Each delivery has its own HOITF No. Count what arrived, then confirm. Only counted items go into branch inventory.</p>
 					</div>
 				</div>
 				{receiptError && <p className="accountant-inventory-error" role="alert">{receiptError}</p>}
 				{receiptNotice && <p className="accountant-inventory-notice" role="status">{receiptNotice}</p>}
 
 				{isLoading ? (
-					<p className="accountant-inventory-empty" role="status">Loading delivered orders...</p>
-				) : deliveredRequests.length ? (
-					<div className="accountant-inventory-table-wrap">
-						{deliveredRequestDateGroups.map((group) => (
-							<section className="branch-stock-receipt-date-group" key={group.dateKey}>
-								<div className="branch-stock-receipt-date-heading">
-									<div>
-										<strong>{requestDateLabelFormatter.format(new Date(group.createdAt))}</strong>
-										<span>{group.requests.length} item{group.requests.length === 1 ? '' : 's'}</span>
-									</div>
-									<button
-										type="button"
-										className="accountant-inventory-submit"
-										disabled={Boolean(receivingDeliveryDate)}
-										onClick={() => handleReceiveDateGroup(group)}
-									>
-										{receivingDeliveryDate === group.dateKey
-											? 'Receiving all...'
-											: 'Confirm receive all'}
-									</button>
-								</div>
-								<table className="accountant-inventory-table">
-									<thead>
-										<tr>
-											<th scope="col">Order no.</th>
-											<th scope="col">Stock no.</th>
-											<th scope="col">Description</th>
-											<th scope="col">Unit</th>
-											<th scope="col">Branch current stock</th>
-											<th scope="col">Requested</th>
-											<th scope="col">Buffer</th>
-											<th scope="col">Total</th>
-											<th scope="col">Quantity shipped</th>
-											<th scope="col">Per item price</th>
-											<th scope="col">Total</th>
-										</tr>
-									</thead>
-									<tbody>
-										{group.requests.map((request) => (
-											<tr key={request.request_id}>
-												<td>{formatOrderNumber(request.request_group_id)}</td>
-												<td>{request.stock_no}</td>
-												<td>{request.item_description}</td>
-												<td>{request.unit_of_measure}</td>
-												<td>{request.branch_current_stock ?? '—'}</td>
-												<td>{request.quantity_requested_base}</td>
-												<td>{request.quantity_buffer}</td>
-												<td>{request.quantity_requested}</td>
-												<td>{request.quantity_delivered}</td>
-												<td>{formatPrice(request.unit_price)}</td>
-												<td>{formatPrice(request.total_price)}</td>
-											</tr>
-										))}
-									</tbody>
-								</table>
-							</section>
-						))}
-					</div>
+					<p className="accountant-inventory-empty" role="status">Loading deliveries...</p>
+				) : deliveriesToCount.length ? (
+					deliveriesToCount.map((record) => (
+						<DeliveryCountCard
+							key={record.preparationId}
+							record={record}
+							isConfirming={confirmingPreparationId === record.preparationId}
+							disabled={Boolean(confirmingPreparationId)}
+							onConfirm={handleConfirmDelivery}
+						/>
+					))
 				) : (
-					<p className="accountant-inventory-empty">No delivered orders are waiting to be received.</p>
+					<p className="accountant-inventory-empty">No deliveries are waiting to be counted.</p>
 				)}
+			</div>
 
-				<div className="accountant-inventory-heading">
+			<div
+				id="branch-stock-records-panel"
+				className="accountant-inventory-panel"
+				role="tabpanel"
+				aria-labelledby="branch-stock-records-tab"
+				hidden={activeTab !== 'records'}
+			>
+				<div className="accountant-inventory-list-heading">
 					<div>
-						<h2>Receipt history</h2>
-						<p>{receiptHistory.length} receipt{receiptHistory.length === 1 ? '' : 's'}</p>
+						<h2>HOITF records</h2>
+						<p>
+							{receivedRecords.length} received deliver{receivedRecords.length === 1 ? 'y' : 'ies'}
+							{receivedRecordsTotal !== null && receivedRecords.length > 0 && <> · total {formatPeso(receivedRecordsTotal)}</>}
+						</p>
 					</div>
+					<label className="branch-inventory-history-date">
+						<span>Filter by month received</span>
+						<input type="month" value={recordMonth} onChange={(event) => setRecordMonth(event.target.value)} />
+					</label>
+					<button
+						type="button"
+						className="accountant-inventory-add-toggle"
+						disabled={!recordMonth}
+						onClick={() => setRecordMonth('')}
+					>
+						All months
+					</button>
 				</div>
-				{receiptHistory.length ? (
+				{receiptError && activeTab === 'records' && <p className="accountant-inventory-error" role="alert">{receiptError}</p>}
+				{receiptNotice && activeTab === 'records' && <p className="accountant-inventory-notice" role="status">{receiptNotice}</p>}
+				{isLoading ? (
+					<p className="accountant-inventory-empty" role="status">Loading HOITF records...</p>
+				) : receivedRecords.length ? (
 					<div className="accountant-inventory-table-wrap">
-						{receiptDateGroups.map(({ dateKey, receivedAt, receipts }) => (
-							<section className="branch-stock-receipt-date-group" key={dateKey}>
-								<div className="branch-stock-receipt-date-heading">
-									<strong>{requestDateLabelFormatter.format(new Date(receivedAt))}</strong>
-									<span>{receipts.length} receipt{receipts.length === 1 ? '' : 's'}</span>
-								</div>
-								<table className="accountant-inventory-table">
-									<thead>
-										<tr>
-											<th scope="col">Received on</th>
-											<th scope="col">Order no.</th>
-											<th scope="col">Stock no.</th>
-											<th scope="col">Description</th>
-											<th scope="col">Unit</th>
-											<th scope="col">Branch current stock</th>
-											<th scope="col">Requested</th>
-											<th scope="col">Buffer</th>
-											<th scope="col">Total</th>
-											<th scope="col">Shipped</th>
-											<th scope="col">Per item price</th>
-											<th scope="col">Total</th>
-											<th scope="col">Received quantity</th>
-										</tr>
-									</thead>
-									<tbody>
-										{receipts.map((receipt) => (
-											<tr key={receipt.receipt_id}>
-												<td>{new Date(receipt.received_at).toLocaleString()}</td>
-												<td>{formatOrderNumber(receipt.request_group_id)}</td>
-												<td>{receipt.stock_no}</td>
-												<td>{receipt.item_description}</td>
-												<td>{receipt.unit_of_measure}</td>
-												<td>{receipt.branch_current_stock ?? '—'}</td>
-												<td>{receipt.quantity_requested_base}</td>
-												<td>{receipt.quantity_buffer}</td>
-												<td>{receipt.quantity_requested}</td>
-												<td>{receipt.quantity_delivered}</td>
-												<td>{formatPrice(receipt.unit_price)}</td>
-												<td>{formatPrice(receipt.total_price)}</td>
-												<td>{receipt.quantity_received}</td>
+						<table className="accountant-inventory-table stock-flow-records-table">
+							<thead>
+								<tr>
+									<th scope="col">HOITF No.</th>
+									<th scope="col">Requested</th>
+									<th scope="col">Received on</th>
+									<th scope="col">Items</th>
+									<th scope="col">Delivered value</th>
+									<th scope="col">Received value</th>
+									<th scope="col">Status</th>
+									<th scope="col"><span className="stock-flow-sr-only">Actions</span></th>
+								</tr>
+							</thead>
+							<tbody>
+								{receivedRecords.map((record) => {
+									const isExpanded = expandedRecordId === record.preparationId
+									return (
+										<Fragment key={record.preparationId}>
+											<tr>
+												<td>
+													<button
+														type="button"
+														className="stock-flow-link"
+														aria-expanded={isExpanded}
+														onClick={() => setExpandedRecordId(isExpanded ? '' : record.preparationId)}
+													>
+														<ChevronDown size={14} aria-hidden="true" className={isExpanded ? 'stock-flow-chevron-open' : undefined} />
+														{record.hoitfNumber ?? '—'}
+													</button>
+												</td>
+												<td>{record.requestDate}</td>
+												<td>{new Date(record.receivedAt).toLocaleString()}</td>
+												<td>{record.items.length}</td>
+												<td>{formatPeso(record.amountDelivered)}</td>
+												<td><strong>{formatPeso(record.amountReceived)}</strong></td>
+												<td><StatusBadge status={deliveryRecordStatus(record)} /></td>
+												<td>
+													<button
+														type="button"
+														className="accountant-inventory-add-toggle"
+														disabled={Boolean(downloadingRecordId)}
+														onClick={() => handleDownloadRecord(record)}
+													>
+														<Download size={15} aria-hidden="true" />
+														{downloadingRecordId === record.preparationId ? 'Preparing…' : 'HOITF'}
+													</button>
+												</td>
 											</tr>
-										))}
-									</tbody>
-								</table>
-							</section>
-						))}
+											{isExpanded && (
+												<tr className="stock-flow-detail-row">
+													<td colSpan={8}>
+														<table className="accountant-inventory-table">
+															<thead>
+																<tr>
+																	<th scope="col">Stock no.</th>
+																	<th scope="col">Description</th>
+																	<th scope="col">Unit</th>
+																	<th scope="col">Delivered</th>
+																	<th scope="col">Received</th>
+																	<th scope="col">Unit cost</th>
+																	<th scope="col">Amount received</th>
+																	<th scope="col">Missing</th>
+																</tr>
+															</thead>
+															<tbody>
+																{record.items.map((item) => (
+																	<tr key={item.request_id}>
+																		<td>{item.stock_no}</td>
+																		<td>{item.item_description}</td>
+																		<td>{item.unit_of_measure}</td>
+																		<td>{formatQuantity(item.quantity_delivered)}</td>
+																		<td>{formatQuantity(item.quantity_received)}</td>
+																		<td>{formatPeso(item.unit_price)}</td>
+																		<td>{formatPeso(item.amount_received)}</td>
+																		<td>
+																			{Number(item.quantity_received) < Number(item.quantity_delivered)
+																				? <StatusBadge row={{ ...item, status: 'received' }} />
+																				: '—'}
+																			{item.receipt_note && <small className="stock-flow-sub">{item.receipt_note}</small>}
+																			{item.discrepancy_resolution_note && <small className="stock-flow-sub">TAFI: {item.discrepancy_resolution_note}</small>}
+																		</td>
+																	</tr>
+																))}
+															</tbody>
+														</table>
+													</td>
+												</tr>
+											)}
+										</Fragment>
+									)
+								})}
+							</tbody>
+						</table>
 					</div>
+				) : deliveryRecords.some((record) => record.isReceived) ? (
+					<p className="accountant-inventory-empty">No HOITF records for {recordMonth}.</p>
 				) : (
-					<p className="accountant-inventory-empty">No receipt history yet.</p>
+					<p className="accountant-inventory-empty">No received deliveries yet. Confirmed deliveries appear here with their HOITF.</p>
 				)}
 			</div>
 			{pendingRequestExport && (

@@ -59,7 +59,9 @@ export default function BranchAdminDiscounts({
   branchName = 'Branch',
   branchAdmin,
   api,
-  canManageDiscounts = true
+  canManageDiscounts = true,
+  // TAFI Admin / Accountant: correct existing discounts, never add new ones.
+  canEditOnly = false
 }) {
   const confirm = useConfirm()
   const sessionToken = branchAdmin?.session_token
@@ -69,7 +71,9 @@ export default function BranchAdminDiscounts({
     ?? (api ? null : updateBranchSalesDiscount)
   const removeSalesDiscount = api?.deleteBranchSalesDiscount
     ?? (api ? null : deleteBranchSalesDiscount)
-  const canEditDiscounts = canManageDiscounts && Boolean(updateSalesDiscount && removeSalesDiscount)
+  const canDeleteDiscounts = !canEditOnly && canManageDiscounts && Boolean(updateSalesDiscount && removeSalesDiscount)
+  const canEditDiscounts = canEditOnly ? Boolean(updateSalesDiscount) : canDeleteDiscounts
+  const canAddDiscounts = canManageDiscounts && !canEditOnly
   const [form, setForm] = useState(createEmptyDiscount)
   const [formOpen, setFormOpen] = useState(false)
   const [editingDiscountId, setEditingDiscountId] = useState('')
@@ -280,9 +284,9 @@ export default function BranchAdminDiscounts({
       {error && <p className="accountant-inventory-error" role="alert">{error}</p>}
       {message && <p className="accountant-inventory-notice" role="status">{message}</p>}
 
-      {canManageDiscounts && (
+      {(canAddDiscounts || (canEditOnly && editingDiscountId)) && (
         <div className="accountant-inventory-panel">
-        <div className="branch-transaction-form-toggle">
+        <div className="branch-transaction-form-toggle" hidden={!canAddDiscounts}>
           <button
             type="button"
             className="branch-cdj-add-entry"
@@ -489,7 +493,7 @@ export default function BranchAdminDiscounts({
                       >
                         <Pencil size={14} aria-hidden="true" />
                       </button>
-                      <button
+                      {canDeleteDiscounts && <button
                         type="button"
                         className="branch-transaction-delete"
                         onClick={() => handleDelete(discount)}
@@ -498,7 +502,7 @@ export default function BranchAdminDiscounts({
                         title={deletingDiscountId === discount.id ? 'Deleting discount' : 'Delete discount'}
                       >
                         <Trash2 size={14} aria-hidden="true" />
-                      </button>
+                      </button>}
                     </td>
                   )}
                 </tr>

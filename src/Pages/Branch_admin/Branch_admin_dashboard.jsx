@@ -7,6 +7,7 @@ import {
   Camera,
   ClipboardList,
   CircleDollarSign,
+  Fish,
   Home,
   Boxes,
   HandCoins,
@@ -42,6 +43,7 @@ import BranchInventoryLog from './Branch_Inventory_log'
 import BranchStockCard from './Branch_Stock_card'
 import BranchStockRecord from './Branch_Stock_record'
 import BranchRequestStock from './Branch_Request_Stock'
+import BranchTunaConsumption from './Branch_Tuna_Consumption'
 import BranchAdminExpenseCDJ from './Branch_admin_expense_CDJ'
 import BranchAdminRefundReplacement from './Branch_admin_refund_replacement'
 import BranchOverview from './Branch_Overview'
@@ -137,6 +139,13 @@ const inventoryNavigationSections = [
     label: 'Stock Requests',
     items: [
       { name: 'Request Stock', label: 'Request Stock', component: BranchRequestStock, icon: ClipboardList }
+    ]
+  },
+  {
+    id: 'tuna-stocks',
+    label: 'Tuna Stocks',
+    items: [
+      { name: 'Tuna Consumption', label: 'Weekly Tuna Consumption', component: BranchTunaConsumption, icon: Fish }
     ]
   }
 ]

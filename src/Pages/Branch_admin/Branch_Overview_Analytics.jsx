@@ -8,6 +8,7 @@ import {
   listTafiAdminBranchCashReceiptsJournalEntries,
   listTafiAdminBranchSalesTargets
 } from '../../lib/supabase'
+import BranchMonthComparison from './BranchMonthComparison'
 
 const salesMixFields = [
   { key: 'net_cash_sales', label: 'Cash', color: '#267e69' },
@@ -759,6 +760,12 @@ export default function BranchOverviewAnalytics({
       {analytics.isLoading && (
         <p className="branch-analytics-loading" role="status">Loading sales and expense journal data…</p>
       )}
+      <BranchMonthComparison
+        sales={analytics.sales}
+        expenses={analytics.expenses}
+        isLoading={analytics.isLoading}
+        error={[analytics.salesError, analytics.expenseError].filter(Boolean).join(' ')}
+      />
       <TargetAchievement
         targetError={analytics.targetError}
         isLoading={analytics.isLoading}

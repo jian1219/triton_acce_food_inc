@@ -1,5 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
-import { Pencil, Trash2, X } from 'lucide-react'
+import { Pencil, ReceiptText, Trash2, X } from 'lucide-react'
+import { ExpenseSnapshot, FinanceBranchHero } from '../../components/financeWorkspace'
+import { ExpenseMonthlySummary } from '../../components/monthlySummary'
 import { useConfirm } from '../../lib/ConfirmationContext'
 import {
   listAccountantBranchDailySummaryCDJ,
@@ -290,7 +292,7 @@ export default function AccountantBranchCDJ({
 
   const selectedBranch = branches.find((branch) => branch.branch_id === selectedBranchId)
 
-  const handleBranchChange = (event) => {
+  const handleBranchChange = (branchId) => {
     setEntries([])
     setDailySummaries([])
     setEntriesError('')
@@ -300,7 +302,7 @@ export default function AccountantBranchCDJ({
     setJournalActionError('')
     setJournalActionMessage('')
     setSelectedSummaryDate('')
-    setSelectedBranchId(event.target.value)
+    setSelectedBranchId(branchId)
   }
 
   const handleEditEntry = (entry) => {
@@ -421,30 +423,23 @@ export default function AccountantBranchCDJ({
   }
 
   return (
-    <section className="branch-cdj-page">
-      <header className="branch-cash-advance-header">
-        <div>
-          <p className="employee-info-eyebrow">{selectedBranch?.branch_name || sessionRoleLabel}</p>
-          <h3>Cash Disbursement Journal</h3>
-          <p className="employee-info-description">
-            Review the selected branch’s disbursement entries.
-          </p>
-        </div>
-        <label className="cash-advance-month-control tafi-cash-advance-branch-select">
-          <span>Branch</span>
-          <select
-            value={selectedBranchId}
-            onChange={handleBranchChange}
-            disabled={isLoadingBranches || branches.length === 0 || isSavingEntry || Boolean(deletingEntryId)}
-          >
-            {isLoadingBranches && <option value="">Loading branches…</option>}
-            {!isLoadingBranches && branches.length === 0 && <option value="">No branches available</option>}
-            {branches.map((branch) => (
-              <option key={branch.branch_id} value={branch.branch_id}>{branch.branch_name}</option>
-            ))}
-          </select>
-        </label>
-      </header>
+    <section className="branch-cdj-page finance-skin">
+      <FinanceBranchHero
+        eyebrow={`${sessionRoleLabel} · Expense`}
+        title="Cash Disbursement Journal"
+        description="Each branch’s disbursements, by account title and payee"
+        icon={ReceiptText}
+        tone="expense"
+        branches={branches}
+        selectedBranchId={selectedBranchId}
+        onSelectBranch={handleBranchChange}
+        isLoadingBranches={isLoadingBranches}
+        disabled={isSavingEntry || Boolean(deletingEntryId)}
+      >
+        {selectedBranch && !branchError && (
+          <ExpenseSnapshot entries={entries} isLoading={isLoadingEntries} error={entriesError} />
+        )}
+      </FinanceBranchHero>
 
       {branchError && <p className="cash-advance-message error" role="alert">{branchError}</p>}
       {isLoadingBranches && <p className="cash-advance-message" role="status">Loading branches…</p>}
@@ -871,7 +866,14 @@ export default function AccountantBranchCDJ({
               id="accountant-cdj-monthly-summary-panel"
               role="tabpanel"
               aria-labelledby="accountant-cdj-monthly-summary-tab"
-            />
+            >
+              <ExpenseMonthlySummary
+                entries={entries}
+                isLoading={isLoadingEntries}
+                error={entriesError}
+                branchName={selectedBranch?.branch_name ?? ''}
+              />
+            </section>
           )}
         </>
       )}

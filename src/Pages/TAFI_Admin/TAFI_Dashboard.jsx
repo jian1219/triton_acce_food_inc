@@ -1,15 +1,18 @@
 import { getWorkspaceProfile } from '../../lib/session'
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import {
 	Boxes,
 	CalendarDays,
+	CalendarRange,
 	Camera,
 	CircleDollarSign,
 	ClipboardList,
 	Compass,
+	Fish,
 	HandCoins,
 	Home,
+	Landmark,
 	MinusCircle,
 	Package,
 	PlusCircle,
@@ -22,11 +25,6 @@ import {
 	Users,
 	Wallet
 } from 'lucide-react'
-import {
-	listTafiAdminStockInScans,
-	listTafiAdminStockInventory,
-	listTafiAdminPendingStockRequestBranches
-} from '../../lib/supabase'
 import WorkspaceShell from '../../components/WorkspaceShell'
 import { useAuth } from '../../lib/auth'
 import useSessionStorageState from '../../lib/useSessionStorageState'
@@ -51,6 +49,9 @@ const TafiBranchCDJ = lazy(() => import('./TAFI_Branch_cdj'))
 const TafiTafiCDJ = lazy(() => import('./TAFI_TAFI_cdj'))
 const TafiAPSubsidiaryLedger = lazy(() => import('./TAFI_AP_Subsidiary_Ledger'))
 const TafiSales = lazy(() => import('./TAFI_Sales'))
+const TafiBranchStockRecords = lazy(() => import('./TAFI_Branch_Stock_Records'))
+const TafiTunaConsumption = lazy(() => import('./TAFI_Tuna_Consumption'))
+const TafiRoyaltyFeeBilling = lazy(() => import('./TAFI_Royalty_Fee_Billing'))
 const TafiConnectEmployeeAccount = lazy(() => import('./TAFI_Connect_Employee_Account'))
 const TafiConnect = lazy(() => import('./TAFI_Connect'))
 const TafiOperations = lazy(() => import('./TAFI_Operations'))
@@ -108,7 +109,8 @@ const navigationGroups = [
 			page('sales-deposit', 'Deposit', Wallet),
 			page('sales-transactions', 'Transactions', ClipboardList),
 			page('sales-discounts', 'Discounts', Receipt),
-			page('sales-summary', 'Summary', ClipboardList)
+			page('sales-summary', 'Summary', ClipboardList),
+			page('sales-monthly', 'Monthly Summary', CalendarRange)
 		] }
 	]),
 	group('expense', 'Expense', ReceiptText, [
@@ -118,6 +120,12 @@ const navigationGroups = [
 			page('ap-subsidiary-ledger', 'AP Subsidiary Ledger', Receipt)
 		] }
 	]),
+	group('billing', 'Tuna & Royalty', Landmark, [
+		{ id: 'billing-all', label: 'Tuna Stocks & Royalty Fee', items: [
+			page('tuna-consumption', 'Tuna Consumption', Fish),
+			page('royalty-fee', 'Royalty Fee Billing', Landmark)
+		] }
+	]),
 	group('inventory', 'Inventory', Boxes, [
 		{ id: 'inventory-control', label: 'Inventory Control', items: [
 			page('inventory', 'Inventory Information', Package),
@@ -125,6 +133,7 @@ const navigationGroups = [
 		] },
 		{ id: 'branch-operations', label: 'Branch Operations', items: [
 			page('branch-inventory-stock', 'Branch Inventory Stock', Package),
+			page('branch-stock-records', 'Branch Stock Records', Boxes),
 			page('stock-requests', 'Branch Stock Requests', ClipboardList)
 		] },
 		{ id: 'orders-reports', label: 'Orders & Reports', items: [
@@ -142,7 +151,7 @@ const navigationGroups = [
 ]
 const overviewPage = page('overview', 'Overview', Home)
 const pageIds = [overviewPage.id, ...navigationGroups.flatMap((g) => g.items.map((item) => item.id))]
-const salesPageIds = ['sales-crj', 'sales-deposit', 'sales-transactions', 'sales-discounts', 'sales-summary']
+const salesPageIds = ['sales-crj', 'sales-deposit', 'sales-transactions', 'sales-discounts', 'sales-summary', 'sales-monthly']
 
 // Pages that take only the session token
 const simplePages = {
@@ -165,6 +174,9 @@ const simplePages = {
 	'branch-cdj': TafiBranchCDJ,
 	'tafi-cdj': TafiTafiCDJ,
 	'ap-subsidiary-ledger': TafiAPSubsidiaryLedger,
+	'branch-stock-records': TafiBranchStockRecords,
+	'tuna-consumption': TafiTunaConsumption,
+	'royalty-fee': TafiRoyaltyFeeBilling,
 	'other-additions': TafiOtherAdditionPay,
 	'other-deductions': TafiOtherDeductionPay,
 	'cash-advance': TafiCashAdvance,
@@ -184,88 +196,13 @@ export default function TafiDashboard() {
 		pageIds
 	)
 	const [selectedSalesBranchId, setSelectedSalesBranchId] = useState('')
-	const [noAvailableStockCount, setNoAvailableStockCount] = useState(null)
-	const [isLoadingNoAvailableStockCount, setIsLoadingNoAvailableStockCount] = useState(true)
-	const [noAvailableStockCountError, setNoAvailableStockCountError] = useState('')
-	const [noPriceBarcodeCount, setNoPriceBarcodeCount] = useState(null)
-	const [isLoadingNoPriceBarcodeCount, setIsLoadingNoPriceBarcodeCount] = useState(true)
-	const [noPriceBarcodeCountError, setNoPriceBarcodeCountError] = useState('')
-	const [pendingStockRequestBranches, setPendingStockRequestBranches] = useState([])
-	const [isLoadingPendingStockRequests, setIsLoadingPendingStockRequests] = useState(true)
-	const [pendingStockRequestsError, setPendingStockRequestsError] = useState('')
-
-	useEffect(() => {
-		if (activePage !== 'overview' || !sessionToken) return undefined
-
-		let isCurrent = true
-		const loadOverviewData = async () => {
-			setIsLoadingNoAvailableStockCount(true)
-			setNoAvailableStockCountError('')
-			setIsLoadingNoPriceBarcodeCount(true)
-			setNoPriceBarcodeCountError('')
-			setIsLoadingPendingStockRequests(true)
-			setPendingStockRequestsError('')
-			const [stockResult, barcodeResult, requestResult] = await Promise.all([
-				listTafiAdminStockInventory(sessionToken),
-				listTafiAdminStockInScans(sessionToken),
-				listTafiAdminPendingStockRequestBranches(sessionToken)
-			])
-			if (!isCurrent) return
-
-			setIsLoadingNoAvailableStockCount(false)
-			setIsLoadingNoPriceBarcodeCount(false)
-			setIsLoadingPendingStockRequests(false)
-			if (stockResult.error) {
-				setNoAvailableStockCount(null)
-				setNoAvailableStockCountError(stockResult.error.message)
-			} else {
-				setNoAvailableStockCount(
-					(stockResult.data ?? []).filter((item) => Number(item.available) === 0).length
-				)
-			}
-
-			if (barcodeResult.error) {
-				setNoPriceBarcodeCount(null)
-				setNoPriceBarcodeCountError(barcodeResult.error.message)
-			} else {
-				setNoPriceBarcodeCount(
-					(barcodeResult.data ?? []).filter((item) => (
-						item.price === null || item.price === undefined || item.price === ''
-					)).length
-				)
-			}
-
-			if (requestResult.error) {
-				setPendingStockRequestBranches([])
-				setPendingStockRequestsError(requestResult.error.message)
-			} else {
-				setPendingStockRequestBranches(requestResult.data ?? [])
-			}
-		}
-
-		void loadOverviewData()
-		return () => {
-			isCurrent = false
-		}
-	}, [activePage, sessionToken])
 
 	if (!isSessionActive) return <Navigate to="/login" replace />
 
 	const renderPage = () => {
 		if (activePage === 'overview') {
 			return (
-				<TafiOverview
-					sessionToken={sessionToken}
-					noAvailableStockCount={noAvailableStockCount}
-					isLoadingNoAvailableStockCount={isLoadingNoAvailableStockCount}
-					noAvailableStockCountError={noAvailableStockCountError}
-					noPriceBarcodeCount={noPriceBarcodeCount}
-					isLoadingNoPriceBarcodeCount={isLoadingNoPriceBarcodeCount}
-					noPriceBarcodeCountError={noPriceBarcodeCountError}
-					pendingStockRequestBranches={pendingStockRequestBranches}
-					isLoadingPendingStockRequests={isLoadingPendingStockRequests}
-					pendingStockRequestsError={pendingStockRequestsError}
-				/>
+				<TafiOverview sessionToken={sessionToken} onNavigate={setActivePage} />
 			)
 		}
 		if (salesPageIds.includes(activePage)) {

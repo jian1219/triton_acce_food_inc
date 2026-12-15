@@ -32,11 +32,9 @@ export default function GuestSales({ sessionToken, section }) {
 			onSelectedBranchChange={setSelectedBranchId}
 			listBranches={listGuestBranchSelectorOptions}
 			sessionRole="Owner"
-			canManageEntries={false}
+			canEditBranchEntries={false}
 			canManageTargets={false}
 			canManageDeposits={false}
-			canManageTransactions={false}
-			canManageDiscounts={false}
 			salesApi={guestSalesApi}
 		/>
 	)
