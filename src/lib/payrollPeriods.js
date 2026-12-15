@@ -77,3 +77,39 @@ export function getSemiMonthlyPayrollPeriods(monthKey) {
     }
   ]
 }
+
+export const PAYROLL_FREQUENCIES = [
+  { value: 'weekly', label: 'Weekly' },
+  { value: 'semi_monthly', label: 'Semi-monthly' }
+]
+
+export const normalizePayrollFrequency = (frequency) => (
+  frequency === 'semi_monthly' ? 'semi_monthly' : 'weekly'
+)
+
+export const getPayrollFrequencyLabel = (frequency) => (
+  normalizePayrollFrequency(frequency) === 'semi_monthly' ? 'Semi-monthly' : 'Weekly'
+)
+
+// Payroll periods for a month in the branch's payroll frequency. Each period carries
+// its frequency so exports and labels can tell weekly and semi-monthly payroll apart.
+export function getPayrollPeriodsForFrequency(monthKey, frequency) {
+  const normalizedFrequency = normalizePayrollFrequency(frequency)
+  const periods = normalizedFrequency === 'semi_monthly'
+    ? getSemiMonthlyPayrollPeriods(monthKey)
+    : getPayrollPeriods(monthKey)
+  return periods.map((period) => ({ ...period, frequency: normalizedFrequency }))
+}
+
+// Every date in a payroll period with its weekday name, for per-day entry such as overtime hours.
+export function getPayrollPeriodDates(period) {
+  if (!period?.startDate || !period?.endDate) return []
+  const dates = []
+  const [startYear, startMonth, startDay] = period.startDate.split('-').map(Number)
+  for (let date = new Date(startYear, startMonth - 1, startDay, 12); ; date.setDate(date.getDate() + 1)) {
+    const dateKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+    if (dateKey > period.endDate) break
+    dates.push({ date: dateKey, label: date.toLocaleDateString('en-US', { weekday: 'long' }) })
+  }
+  return dates
+}

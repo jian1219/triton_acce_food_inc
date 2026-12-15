@@ -1,17 +1,27 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Check, Pencil, Trash2, X } from 'lucide-react'
+import { useConfirm } from '../../lib/ConfirmationContext'
 import {
 	createTafiAdminCashAdvanceLoan,
+	deleteTafiAdminCashAdvanceLoan,
+	listGuestBranchPayrollSettings,
 	listGuestCashAdvanceLoans,
 	listGuestCashAdvancePayments,
 	listGuestEmployeeBranches,
 	listTafiAdminBranches,
+	listTafiAdminBranchPayrollSettings,
 	listTafiAdminCashAdvanceLoans,
 	listTafiAdminCashAdvancePayments,
 	listTafiAdminEmployees,
-	saveTafiAdminCashAdvanceWeeklyDeductions
+	saveTafiAdminCashAdvanceWeeklyDeductions,
+	updateTafiAdminCashAdvanceLoan
 } from '../../lib/supabase'
 import { getLocalDateKey } from '../Branch_admin/branchAttendanceRecords'
-import { getPayrollPeriods } from '../../lib/payrollPeriods'
+import {
+	getPayrollFrequencyLabel,
+	getPayrollPeriodsForFrequency,
+	normalizePayrollFrequency
+} from '../../lib/payrollPeriods'
 
 const today = new Date()
 const currentMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`
@@ -30,7 +40,10 @@ const formatDate = (dateKey) => new Date(`${dateKey}T12:00:00`).toLocaleDateStri
 const getPaymentKey = (loanId, periodStart) => `${loanId}:${periodStart}`
 
 export default function TafiCashAdvance({ sessionToken, readOnly = false }) {
+	const confirm = useConfirm()
 	const [branches, setBranches] = useState([])
+	const [branchFrequencies, setBranchFrequencies] = useState({})
+	const [editingAdvance, setEditingAdvance] = useState(null)
 	const [directoryEmployees, setDirectoryEmployees] = useState([])
 	const [selectedBranchId, setSelectedBranchId] = useState('')
 	const [employeeCode, setEmployeeCode] = useState('')
@@ -46,8 +59,13 @@ export default function TafiCashAdvance({ sessionToken, readOnly = false }) {
 	const [message, setMessage] = useState('')
 	const [isSaving, setIsSaving] = useState(false)
 	const [savingAdvanceId, setSavingAdvanceId] = useState('')
-	const payrollWeeks = useMemo(() => getPayrollPeriods(selectedMonth), [selectedMonth])
 	const selectedBranch = branches.find((branch) => branch.branch_id === selectedBranchId)
+	const payrollFrequency = normalizePayrollFrequency(branchFrequencies[selectedBranchId])
+	const periodWord = payrollFrequency === 'semi_monthly' ? 'period' : 'week'
+	const payrollWeeks = useMemo(
+		() => getPayrollPeriodsForFrequency(selectedMonth, payrollFrequency),
+		[selectedMonth, payrollFrequency]
+	)
 	const employees = useMemo(() => directoryEmployees
 		.filter((employee) =>
 			employee.branch_id === selectedBranchId
@@ -100,19 +118,22 @@ export default function TafiCashAdvance({ sessionToken, readOnly = false }) {
 				return
 			}
 
-			const [branchesResult, employeesResult] = await Promise.all([
+			const [branchesResult, employeesResult, settingsResult] = await Promise.all([
 				readOnly
 					? listGuestEmployeeBranches(sessionToken)
 					: listTafiAdminBranches(sessionToken),
 				readOnly
 					? Promise.resolve({ data: [], error: null })
-					: listTafiAdminEmployees(sessionToken)
+					: listTafiAdminEmployees(sessionToken),
+				readOnly
+					? listGuestBranchPayrollSettings(sessionToken)
+					: listTafiAdminBranchPayrollSettings(sessionToken)
 			])
 			if (!isCurrent) return
 
-			if (branchesResult.error || employeesResult.error) {
+			if (branchesResult.error || employeesResult.error || settingsResult.error) {
 				setError(
-					[branchesResult.error?.message, employeesResult.error?.message]
+					[branchesResult.error?.message, employeesResult.error?.message, settingsResult.error?.message]
 						.filter(Boolean)
 						.join(' ')
 				)
@@ -123,6 +144,9 @@ export default function TafiCashAdvance({ sessionToken, readOnly = false }) {
 
 			const loadedBranches = branchesResult.data ?? []
 			setBranches(loadedBranches)
+			setBranchFrequencies(Object.fromEntries(
+				(settingsResult.data ?? []).map((setting) => [setting.branch_id, setting.payroll_frequency])
+			))
 			setDirectoryEmployees(employeesResult.data ?? [])
 			setSelectedBranchId((currentBranchId) =>
 				loadedBranches.some((branch) => branch.branch_id === currentBranchId)
@@ -217,7 +241,7 @@ export default function TafiCashAdvance({ sessionToken, readOnly = false }) {
 		setStatus('loading')
 		const refreshed = await refreshData()
 		if (refreshed) {
-			setMessage('Cash advance saved. Enter each weekly repayment in the monitoring table.')
+			setMessage(`Cash advance saved. Enter each ${periodWord}’s repayment in the monitoring table.`)
 			setStatus('ready')
 		}
 		setIsSaving(false)
@@ -235,7 +259,7 @@ export default function TafiCashAdvance({ sessionToken, readOnly = false }) {
 			}
 		})
 		if (deductions.some(({ amount }) => !Number.isFinite(amount) || amount < 0)) {
-			setError(`Enter valid non-negative weekly amounts for ${advance.employee_name}.`)
+			setError(`Enter valid non-negative ${periodWord} amounts for ${advance.employee_name}.`)
 			return
 		}
 
@@ -247,13 +271,63 @@ export default function TafiCashAdvance({ sessionToken, readOnly = false }) {
 			deductions
 		)
 		if (saveError) {
-			setError(`Could not save weekly deductions for ${advance.employee_name}: ${saveError.message}`)
+			setError(`Could not save ${periodWord} deductions for ${advance.employee_name}: ${saveError.message}`)
 			setSavingAdvanceId('')
 			return
 		}
 
 		const refreshed = await refreshData()
-		if (refreshed) setMessage(`Weekly deductions saved for ${advance.employee_name}.`)
+		if (refreshed) setMessage(`${periodWord === 'week' ? 'Weekly' : 'Period'} deductions saved for ${advance.employee_name}.`)
+		setSavingAdvanceId('')
+	}
+
+	const saveAdvanceCorrection = async () => {
+		if (!editingAdvance || savingAdvanceId) return
+		const amount = Number(editingAdvance.amount)
+		if (!editingAdvance.date || editingAdvance.amount.trim() === '' || !Number.isFinite(amount) || amount <= 0) {
+			setError('Enter the cash advance date and an amount greater than zero.')
+			return
+		}
+
+		setError('')
+		setMessage('')
+		setSavingAdvanceId(editingAdvance.id)
+		const { error: saveError } = await updateTafiAdminCashAdvanceLoan(sessionToken, selectedBranchId, editingAdvance.id, {
+			advanceDate: editingAdvance.date,
+			advanceAmount: amount
+		})
+		if (saveError) {
+			setError(`Could not update the cash advance: ${saveError.message}`)
+			setSavingAdvanceId('')
+			return
+		}
+
+		const refreshed = await refreshData()
+		if (refreshed) setMessage(`Cash advance updated for ${editingAdvance.employeeName}.`)
+		setEditingAdvance(null)
+		setSavingAdvanceId('')
+	}
+
+	const deleteAdvance = async (advance) => {
+		if (savingAdvanceId || isSaving) return
+		if (!await confirm({
+			title: 'Delete this cash advance?',
+			message: `Delete ${advance.employee_name}’s ${formatCurrency(advance.advance_amount)} cash advance from ${formatDate(advance.advance_date)}? Its ${formatCurrency(advance.amount_paid)} of repayments are removed from every payroll period. This cannot be undone.`,
+			confirmLabel: 'Delete'
+		})) return
+
+		setError('')
+		setMessage('')
+		setSavingAdvanceId(advance.id)
+		const { error: deleteError } = await deleteTafiAdminCashAdvanceLoan(sessionToken, selectedBranchId, advance.id)
+		if (deleteError) {
+			setError(`Could not delete the cash advance: ${deleteError.message}`)
+			setSavingAdvanceId('')
+			return
+		}
+
+		const refreshed = await refreshData()
+		if (refreshed) setMessage(`Cash advance for ${advance.employee_name} deleted.`)
 		setSavingAdvanceId('')
 	}
 
@@ -270,8 +344,8 @@ export default function TafiCashAdvance({ sessionToken, readOnly = false }) {
 					<h3>{readOnly ? 'Cash Advance' : 'TAFI Cash Advance'}</h3>
 					<p className="employee-info-description">
 						{readOnly
-							? 'Review employee cash advances, weekly repayments, and remaining balances.'
-							: 'Track each employee’s cash advance and enter a partial deduction for each payroll week until the balance is paid.'}
+							? `Review employee cash advances, ${getPayrollFrequencyLabel(payrollFrequency).toLowerCase()} repayments, and remaining balances.`
+							: `Track each employee’s cash advance and enter a partial deduction for each payroll ${periodWord} until the balance is paid. Use the edit and delete buttons to correct a wrong cash advance.`}
 					</p>
 				</div>
 				<label className="tafi-attendance-branch-select tafi-cash-advance-branch-select">
@@ -282,6 +356,7 @@ export default function TafiCashAdvance({ sessionToken, readOnly = false }) {
 						onChange={(event) => {
 							setSelectedBranchId(event.target.value)
 							setEmployeeCode('')
+							setEditingAdvance(null)
 							setError('')
 							setMessage('')
 							setStatus('loading')
@@ -348,7 +423,7 @@ export default function TafiCashAdvance({ sessionToken, readOnly = false }) {
 					<h4>Cash advance repayment monitoring</h4>
 					<p>{readOnly
 						? 'Review each employee’s repayment schedule for the selected month.'
-						: 'Enter each week’s amount, then save that employee’s weekly deduction schedule.'}</p>
+						: `Enter each ${periodWord}’s amount, then save that employee’s deduction schedule. Repayments stay editable after the balance is paid so mistakes can be corrected.`}</p>
 				</div>
 				<div className="cash-advance-monitor-filters">
 					{readOnly && (
@@ -408,8 +483,37 @@ export default function TafiCashAdvance({ sessionToken, readOnly = false }) {
 									<strong>{advance.employee_name}</strong>
 									<span className="payroll-employee-id">{advance.employee_code}</span>
 								</td>
-								<td>{formatDate(advance.advance_date)}</td>
-								<td>{formatCurrency(advance.advance_amount)}</td>
+								{editingAdvance?.id === advance.id ? (
+									<>
+										<td>
+											<input
+												className="cash-advance-week-input"
+												type="date"
+												value={editingAdvance.date}
+												onChange={(event) => setEditingAdvance((current) => ({ ...current, date: event.target.value }))}
+												aria-label={`Cash advance date for ${advance.employee_name}`}
+												disabled={Boolean(savingAdvanceId)}
+											/>
+										</td>
+										<td>
+											<input
+												className="cash-advance-week-input"
+												type="number"
+												min={Number(advance.amount_paid) > 0 ? Number(advance.amount_paid) : 0.01}
+												step="0.01"
+												value={editingAdvance.amount}
+												onChange={(event) => setEditingAdvance((current) => ({ ...current, amount: event.target.value }))}
+												aria-label={`Cash advance amount for ${advance.employee_name}`}
+												disabled={Boolean(savingAdvanceId)}
+											/>
+										</td>
+									</>
+								) : (
+									<>
+										<td>{formatDate(advance.advance_date)}</td>
+										<td>{formatCurrency(advance.advance_amount)}</td>
+									</>
+								)}
 								{payrollWeeks.map((week) => {
 									const key = getPaymentKey(advance.id, week.startDate)
 									return (
@@ -426,7 +530,7 @@ export default function TafiCashAdvance({ sessionToken, readOnly = false }) {
 													[key]: event.target.value
 												}))}
 												aria-label={`${week.label} cash advance deduction for ${advance.employee_name}`}
-												disabled={Number(advance.balance) <= 0 || Boolean(savingAdvanceId)}
+												disabled={(readOnly && Number(advance.balance) <= 0) || Boolean(savingAdvanceId)}
 											/>
 										</td>
 									)
@@ -439,14 +543,68 @@ export default function TafiCashAdvance({ sessionToken, readOnly = false }) {
 									</span>
 								</td>
 								{!readOnly && <td>
-									<button
-										type="button"
-										className="cash-advance-save-button"
-										onClick={() => saveWeeklyDeductions(advance)}
-										disabled={status !== 'ready' || isSaving || Boolean(savingAdvanceId)}
-									>
-										{savingAdvanceId === advance.id ? 'Saving…' : 'Save weeks'}
-									</button>
+									<div className="other-deduction-row-actions">
+										{editingAdvance?.id === advance.id ? (
+											<>
+												<button
+													type="button"
+													className="other-deduction-action-button edit"
+													aria-label={`Save cash advance changes for ${advance.employee_name}`}
+													title="Save changes"
+													onClick={saveAdvanceCorrection}
+													disabled={Boolean(savingAdvanceId)}
+												>
+													<Check size={16} aria-hidden="true" />
+												</button>
+												<button
+													type="button"
+													className="other-deduction-action-button delete"
+													aria-label="Cancel editing"
+													title="Cancel"
+													onClick={() => setEditingAdvance(null)}
+													disabled={Boolean(savingAdvanceId)}
+												>
+													<X size={16} aria-hidden="true" />
+												</button>
+											</>
+										) : (
+											<>
+												<button
+													type="button"
+													className="cash-advance-save-button"
+													onClick={() => saveWeeklyDeductions(advance)}
+													disabled={status !== 'ready' || isSaving || Boolean(savingAdvanceId)}
+												>
+													{savingAdvanceId === advance.id ? 'Saving…' : `Save ${periodWord}s`}
+												</button>
+												<button
+													type="button"
+													className="other-deduction-action-button edit"
+													aria-label={`Edit cash advance for ${advance.employee_name}`}
+													title="Edit cash advance date or amount"
+													onClick={() => setEditingAdvance({
+														id: advance.id,
+														employeeName: advance.employee_name,
+														date: advance.advance_date,
+														amount: String(advance.advance_amount)
+													})}
+													disabled={status !== 'ready' || isSaving || Boolean(savingAdvanceId)}
+												>
+													<Pencil size={16} aria-hidden="true" />
+												</button>
+												<button
+													type="button"
+													className="other-deduction-action-button delete"
+													aria-label={`Delete cash advance for ${advance.employee_name}`}
+													title="Delete cash advance"
+													onClick={() => deleteAdvance(advance)}
+													disabled={status !== 'ready' || isSaving || Boolean(savingAdvanceId)}
+												>
+													<Trash2 size={16} aria-hidden="true" />
+												</button>
+											</>
+										)}
+									</div>
 								</td>}
 							</tr>
 						))}
@@ -463,7 +621,7 @@ export default function TafiCashAdvance({ sessionToken, readOnly = false }) {
 				</table>
 			</div>
 			<p className="cash-advance-month-note">
-				Showing weekly deductions for {monthLabel}. {readOnly
+				Showing {getPayrollFrequencyLabel(payrollFrequency).toLowerCase()} deductions for {monthLabel}. {readOnly
 					? 'Choose a different month to review another month’s repayments.'
 					: 'Choose a different month to review or update another month’s repayments.'}
 			</p>

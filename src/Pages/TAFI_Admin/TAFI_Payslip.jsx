@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react'
 import { Search } from 'lucide-react'
 import {
   getTafiAdminWeeklyPayrollData,
+  listTafiAdminBranchPayrollSettings,
   listTafiAdminEmployees
 } from '../../lib/supabase'
 import { getPayrollDataForPeriod } from '../../lib/payrollData'
-import { getPayrollPeriods, getSemiMonthlyPayrollPeriods } from '../../lib/payrollPeriods'
+import { getPayrollPeriodsForFrequency } from '../../lib/payrollPeriods'
 import { calculateMonthlyPayslip } from '../Branch_admin/branchPayslipCalculations'
 import { downloadBranchPayslipWorkbook } from '../Branch_admin/branchPayslipXlsxExport'
 
@@ -26,16 +27,16 @@ const getArrayField = (data, field) => {
 }
 
 const loadPayslipData = async (sessionToken, employee, monthKey) => {
-  const periods = employee.branchName === 'TAFI - HO'
-    ? getSemiMonthlyPayrollPeriods(monthKey)
-    : getPayrollPeriods(monthKey)
+  const { data: settings, error: settingsError } = await listTafiAdminBranchPayrollSettings(sessionToken)
+  if (settingsError) throw settingsError
+  const frequency = (settings ?? []).find((setting) => setting.branch_id === employee.branchId)?.payroll_frequency
+  const periods = getPayrollPeriodsForFrequency(monthKey, frequency)
   if (periods.length === 0) throw new Error('No payroll periods were found for that month.')
 
   const results = await Promise.all(periods.map((period) => getPayrollDataForPeriod({
     getPayrollData: getTafiAdminWeeklyPayrollData,
     sessionToken,
     branchId: employee.branchId,
-    monthKey,
     periodStart: period.startDate,
     periodEnd: period.endDate
   })))

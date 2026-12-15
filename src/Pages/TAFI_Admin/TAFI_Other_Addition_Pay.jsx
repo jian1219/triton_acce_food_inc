@@ -3,7 +3,9 @@ import { useConfirm } from '../../lib/ConfirmationContext'
 import { Pencil, Trash2 } from 'lucide-react'
 import {
 	deleteTafiAdminHolidayPay,
+	deleteTafiAdminOvertimeHours,
 	listTafiAdminBranches,
+	listTafiAdminBranchPayrollSettings,
 	listTafiAdminEmployees,
 	listTafiAdminHolidayPay,
 	listTafiAdminHolidayPayRules,
@@ -14,7 +16,12 @@ import {
 	saveTafiAdminPayrollAddition
 } from '../../lib/supabase'
 import { getLocalDateKey } from '../Branch_admin/branchAttendanceRecords'
-import { getPayrollPeriods } from '../../lib/payrollPeriods'
+import {
+	getPayrollFrequencyLabel,
+	getPayrollPeriodDates,
+	getPayrollPeriodsForFrequency,
+	normalizePayrollFrequency
+} from '../../lib/payrollPeriods'
 
 const additionTypes = [
 	{ key: 'holiday_regular_pay', label: 'Holiday Regular Pay' },
@@ -23,15 +30,6 @@ const additionTypes = [
 ]
 const employeeClassifications = ['Regular', 'Probationary', 'Trainee', 'OnCall']
 const defaultHolidayClassifications = ['Regular', 'Probationary']
-const weekdays = [
-	{ key: 1, label: 'Monday' },
-	{ key: 2, label: 'Tuesday' },
-	{ key: 3, label: 'Wednesday' },
-	{ key: 4, label: 'Thursday' },
-	{ key: 5, label: 'Friday' },
-	{ key: 6, label: 'Saturday' },
-	{ key: 0, label: 'Sunday' }
-]
 
 const now = new Date()
 const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
@@ -51,28 +49,15 @@ const formatWeekdayDate = (dateKey) => new Date(`${dateKey}T12:00:00`).toLocaleD
 	year: 'numeric',
 	weekday: 'long'
 })
-const getPayrollWeeks = (monthKey) => {
-	return getPayrollPeriods(monthKey)
-}
+const getPayrollWeeks = (monthKey, frequency) => getPayrollPeriodsForFrequency(monthKey, frequency)
 const getAdditionKey = (branchId, employeeCode, periodStart, additionType) =>
 	`${branchId}:${employeeCode}:${periodStart}:${additionType}`
 const getOvertimeKey = (branchId, employeeCode, date) => `${branchId}:${employeeCode}:${date}`
-const getWeekDates = (week) => {
-	if (!week) return {}
-	const dates = {}
-	for (
-		let date = new Date(`${week.startDate}T12:00:00`);
-		date <= new Date(`${week.endDate}T12:00:00`);
-		date.setDate(date.getDate() + 1)
-	) {
-		dates[date.getDay()] = getLocalDateKey(date)
-	}
-	return dates
-}
 
 export default function TafiOtherAdditionPay({ sessionToken }) {
   const confirm = useConfirm()
 	const [branches, setBranches] = useState([])
+	const [branchFrequencies, setBranchFrequencies] = useState({})
 	const [employees, setEmployees] = useState([])
 	const [selectedBranchId, setSelectedBranchId] = useState('')
 	const [employeeCode, setEmployeeCode] = useState('')
@@ -91,11 +76,16 @@ export default function TafiOtherAdditionPay({ sessionToken }) {
 	const [loadStatus, setLoadStatus] = useState('loading')
 	const [isSaving, setIsSaving] = useState(false)
 	const [deletingHolidayId, setDeletingHolidayId] = useState('')
+	const [editingOvertimeKey, setEditingOvertimeKey] = useState('')
 	const [reloadVersion, setReloadVersion] = useState(0)
 	const [error, setError] = useState('')
 	const [message, setMessage] = useState('')
 
-	const payrollWeeks = useMemo(() => getPayrollWeeks(selectedMonth), [selectedMonth])
+	const payrollFrequency = normalizePayrollFrequency(branchFrequencies[selectedBranchId])
+	const payrollWeeks = useMemo(
+		() => getPayrollWeeks(selectedMonth, payrollFrequency),
+		[selectedMonth, payrollFrequency]
+	)
 	const selectedWeek = payrollWeeks[weekIndex] ?? payrollWeeks[0]
 	const selectedType = additionTypes.find((type) => type.key === activeType) ?? additionTypes[0]
 	const selectedBranch = branches.find((branch) => branch.branch_id === selectedBranchId)
@@ -132,15 +122,10 @@ export default function TafiOtherAdditionPay({ sessionToken }) {
 	})
 	const estimatedHolidayTotal = eligibleHolidayEmployees.reduce((total, employee) =>
 		total + Math.round((employee.dailyRate * Number(holidayPercentage) / 100) * 100) / 100, 0)
-	const weekDates = getWeekDates(selectedWeek)
-	const selectedWeekOvertime = weekdays.flatMap((day) => {
-		const date = weekDates[day.key]
-		return date ? [{
-			...day,
-			date,
-			hours: overtimeHours[getOvertimeKey(selectedBranchId, employeeCode, date)] ?? ''
-		}] : []
-	})
+	const selectedWeekOvertime = getPayrollPeriodDates(selectedWeek).map((day) => ({
+		...day,
+		hours: overtimeHours[getOvertimeKey(selectedBranchId, employeeCode, day.date)] ?? ''
+	}))
 	const totalOvertimeHours = selectedWeekOvertime.reduce(
 		(total, day) => total + (Number(day.hours) || 0),
 		0
@@ -189,12 +174,13 @@ export default function TafiOtherAdditionPay({ sessionToken }) {
 				return
 			}
 
-			const [branchesResult, employeesResult] = await Promise.all([
+			const [branchesResult, employeesResult, settingsResult] = await Promise.all([
 				listTafiAdminBranches(sessionToken),
-				listTafiAdminEmployees(sessionToken)
+				listTafiAdminEmployees(sessionToken),
+				listTafiAdminBranchPayrollSettings(sessionToken)
 			])
 			if (!isCurrent) return
-			const directoryError = branchesResult.error ?? employeesResult.error
+			const directoryError = branchesResult.error ?? employeesResult.error ?? settingsResult.error
 			if (directoryError) {
 				setError(directoryError.message)
 				setDirectoryStatus('error')
@@ -206,6 +192,9 @@ export default function TafiOtherAdditionPay({ sessionToken }) {
 			const loadedEmployees = employeesResult.data ?? []
 			const defaultBranchId = loadedBranches[0]?.branch_id ?? ''
 			setBranches(loadedBranches)
+			setBranchFrequencies(Object.fromEntries(
+				(settingsResult.data ?? []).map((setting) => [setting.branch_id, setting.payroll_frequency])
+			))
 			setEmployees(loadedEmployees)
 			setSelectedBranchId(defaultBranchId)
 			setEmployeeCode(loadedEmployees.find((employee) =>
@@ -307,7 +296,7 @@ export default function TafiOtherAdditionPay({ sessionToken }) {
 		const amount = Number(rawAmount)
 		if (!selectedBranchId || !employeeCode || !selectedWeek || rawAmount.trim() === ''
 			|| !Number.isFinite(amount) || amount < 0) {
-			setError('Choose an employee and payroll week, then enter an amount of zero or more.')
+			setError('Choose an employee and payroll period, then enter an amount of zero or more.')
 			return
 		}
 
@@ -324,7 +313,7 @@ export default function TafiOtherAdditionPay({ sessionToken }) {
 			setError(saveError.message)
 			return
 		}
-		setMessage(`${selectedType.label} saved and included in the selected week’s payroll.`)
+		setMessage(`${selectedType.label} saved and included in the selected period’s payroll.`)
 		setReloadVersion((version) => version + 1)
 	}
 
@@ -333,7 +322,7 @@ export default function TafiOtherAdditionPay({ sessionToken }) {
 		setError('')
 		setMessage('')
 		if (!selectedBranchId || !employeeCode || !selectedWeek || selectedWeekOvertime.length === 0) {
-			setError('Choose an employee and payroll week before entering overtime hours.')
+			setError('Choose an employee and payroll period before entering overtime hours.')
 			return
 		}
 		const dailyHours = selectedWeekOvertime.map((day) => ({
@@ -357,7 +346,59 @@ export default function TafiOtherAdditionPay({ sessionToken }) {
 			setError(saveError.message)
 			return
 		}
-		setMessage(`Saved ${totalOvertimeHours.toFixed(2)} overtime hours. ${formatCurrency(overtimePay)} will be included in the selected week’s payroll.`)
+		setMessage(`${editingOvertimeKey ? 'Updated' : 'Saved'} ${totalOvertimeHours.toFixed(2)} overtime hours. ${formatCurrency(overtimePay)} will be included in the selected period’s payroll.`)
+		setEditingOvertimeKey('')
+		setReloadVersion((version) => version + 1)
+	}
+
+	const startEditingOvertime = (group) => {
+		if (isSaving) return
+		setEmployeeCode(group.employeeCode)
+		setWeekIndex(group.week.index)
+		setOvertimeHours((current) => ({
+			...current,
+			...Object.fromEntries(group.entries.map((entry) => [
+				getOvertimeKey(selectedBranchId, group.employeeCode, entry.overtime_date),
+				String(entry.hours)
+			]))
+		}))
+		setEditingOvertimeKey(group.key)
+		setError('')
+		setMessage(`Editing overtime hours for ${group.employeeName}. Change the hours (enter 0 to remove a day), then save.`)
+		window.scrollTo({ top: 0, behavior: 'smooth' })
+	}
+
+	const deleteOvertime = async (group) => {
+		if (isSaving) return
+		const periodLabel = `${formatDate(group.week.startDate)}–${formatDate(group.week.endDate)}`
+		if (!await confirm({
+			title: 'Delete these overtime hours?',
+			message: `Delete all ${group.totalHours.toFixed(2)} overtime hours for ${group.employeeName} during ${periodLabel}? Their overtime pay for that period is removed from payroll.`,
+			confirmLabel: 'Delete'
+		})) return
+
+		setError('')
+		setMessage('')
+		setIsSaving(true)
+		const { error: deleteError } = await deleteTafiAdminOvertimeHours(sessionToken, selectedBranchId, {
+			employeeCode: group.employeeCode,
+			periodStart: group.week.startDate,
+			periodEnd: group.week.endDate
+		})
+		setIsSaving(false)
+		if (deleteError) {
+			setError(deleteError.message)
+			return
+		}
+		setOvertimeHours((current) => {
+			const next = { ...current }
+			group.entries.forEach((entry) => {
+				delete next[getOvertimeKey(selectedBranchId, group.employeeCode, entry.overtime_date)]
+			})
+			return next
+		})
+		setEditingOvertimeKey((current) => current === group.key ? '' : current)
+		setMessage(`Overtime hours for ${group.employeeName} during ${periodLabel} were deleted.`)
 		setReloadVersion((version) => version + 1)
 	}
 
@@ -369,7 +410,7 @@ export default function TafiOtherAdditionPay({ sessionToken }) {
 		if (!selectedBranchId || !selectedWeek || !holidayDate
 			|| holidayDate < selectedWeek.startDate || holidayDate > selectedWeek.endDate
 			|| !Number.isFinite(percentage) || percentage < 0 || percentage > 1000) {
-			setError('Choose a holiday date within the selected week and enter a percentage from 0 to 1000.')
+			setError('Choose a holiday date within the selected period and enter a percentage from 0 to 1000.')
 			return
 		}
 		if (holidayClassifications.length === 0 || eligibleHolidayEmployees.length === 0) {
@@ -461,7 +502,7 @@ export default function TafiOtherAdditionPay({ sessionToken }) {
 					<p className="employee-info-eyebrow">TAFI Admin</p>
 					<h3>Other Addition Pay</h3>
 					<p className="employee-info-description">
-						Add holiday and overtime earnings to the selected branch’s payroll.
+						Add holiday and overtime earnings to the selected branch’s payroll. This branch uses {getPayrollFrequencyLabel(payrollFrequency).toLowerCase()} payroll periods.
 					</p>
 				</div>
 				<label className="tafi-attendance-branch-select">
@@ -471,6 +512,8 @@ export default function TafiOtherAdditionPay({ sessionToken }) {
 						onChange={(event) => {
 							const branchId = event.target.value
 							setSelectedBranchId(branchId)
+							setWeekIndex(0)
+							setEditingOvertimeKey('')
 							setLoadStatus('loading')
 							setEmployeeCode(employees.find((employee) =>
 								employee.branch_id === branchId && employee.employment_status === 'active'
@@ -648,27 +691,24 @@ export default function TafiOtherAdditionPay({ sessionToken }) {
 						</>
 					) : activeType === 'overtime_pay' ? (
 						<div className="overtime-hours-entry">
-							{weekdays.map((day) => {
-								const date = weekDates[day.key]
-								return (
-									<label key={day.key} className={!date ? 'overtime-hours-day unavailable' : 'overtime-hours-day'}>
-										<span>{day.label}{date ? ` · ${formatDate(date)}` : ''}</span>
-										<input
-											type="number"
-											min="0"
-											max="24"
-											step="0.25"
-											value={date ? overtimeHours[getOvertimeKey(selectedBranchId, employeeCode, date)] ?? '' : ''}
-											onChange={(event) => setOvertimeHours((current) => ({
-												...current,
-												[getOvertimeKey(selectedBranchId, employeeCode, date)]: event.target.value
-											}))}
-											disabled={!date || loadStatus !== 'ready' || isSaving}
-											placeholder={date ? 'Hours' : 'No date'}
-										/>
-									</label>
-								)
-							})}
+							{selectedWeekOvertime.map((day) => (
+								<label key={day.date} className="overtime-hours-day">
+									<span>{day.label} · {formatDate(day.date)}</span>
+									<input
+										type="number"
+										min="0"
+										max="24"
+										step="0.25"
+										value={day.hours}
+										onChange={(event) => setOvertimeHours((current) => ({
+											...current,
+											[getOvertimeKey(selectedBranchId, employeeCode, day.date)]: event.target.value
+										}))}
+										disabled={loadStatus !== 'ready' || isSaving}
+										placeholder="Hours"
+									/>
+								</label>
+							))}
 							<div className="overtime-hours-total">
 								<span>Total hours</span><strong>{totalOvertimeHours.toFixed(2)}</strong>
 								<span>Calculated overtime pay</span><strong>{formatCurrency(overtimePay)}</strong>
@@ -677,8 +717,21 @@ export default function TafiOtherAdditionPay({ sessionToken }) {
 								)}
 							</div>
 							<button type="submit" disabled={isSaving || loadStatus !== 'ready' || branchEmployees.length === 0}>
-								{isSaving ? 'Saving…' : 'Save overtime hours'}
+								{isSaving ? 'Saving…' : editingOvertimeKey ? 'Update overtime hours' : 'Save overtime hours'}
 							</button>
+							{editingOvertimeKey && (
+								<button
+									type="button"
+									className="other-deduction-full-payment"
+									disabled={isSaving}
+									onClick={() => {
+										setEditingOvertimeKey('')
+										setMessage('')
+									}}
+								>
+									Cancel edit
+								</button>
+							)}
 						</div>
 					) : (
 						<>
@@ -717,7 +770,7 @@ export default function TafiOtherAdditionPay({ sessionToken }) {
 						disabled={isSaving}
 						onChange={(event) => {
 							if (!event.target.value) return
-							const nextWeeks = getPayrollWeeks(event.target.value)
+							const nextWeeks = getPayrollWeeks(event.target.value, payrollFrequency)
 							setSelectedMonth(event.target.value)
 							setWeekIndex(0)
 							setLoadStatus('loading')
@@ -782,7 +835,7 @@ export default function TafiOtherAdditionPay({ sessionToken }) {
 				<div className="other-deduction-table-wrap" role="region" aria-label="Overtime hours history" tabIndex="0">
 					<table className="other-deduction-table">
 						<thead>
-							<tr><th>Employee</th><th>Payroll period</th><th>Daily overtime hours</th><th>Total hours</th></tr>
+							<tr><th>Employee</th><th>Payroll period</th><th>Daily overtime hours</th><th>Total hours</th><th>Actions</th></tr>
 						</thead>
 						<tbody>
 							{overtimeHistoryGroups.map((group) => (
@@ -797,10 +850,34 @@ export default function TafiOtherAdditionPay({ sessionToken }) {
 										))}
 									</td>
 									<td>{group.totalHours.toFixed(2)} hours</td>
+									<td>
+										<div className="overtime-history-row-actions">
+											<button
+												type="button"
+												className="overtime-history-edit-button"
+												onClick={() => startEditingOvertime(group)}
+												disabled={isSaving || loadStatus !== 'ready'}
+												aria-label={`Edit overtime hours for ${group.employeeName}`}
+												title="Edit overtime hours"
+											>
+												<Pencil size={14} aria-hidden="true" />
+											</button>
+											<button
+												type="button"
+												className="overtime-history-delete-button"
+												onClick={() => deleteOvertime(group)}
+												disabled={isSaving || loadStatus !== 'ready'}
+												aria-label={`Delete overtime hours for ${group.employeeName}`}
+												title="Delete overtime hours"
+											>
+												<Trash2 size={14} aria-hidden="true" />
+											</button>
+										</div>
+									</td>
 								</tr>
 							))}
 							{loadStatus === 'ready' && overtimeHistoryGroups.length === 0 && (
-								<tr><td className="employee-empty-state" colSpan="4">No overtime hours have been entered for this month.</td></tr>
+								<tr><td className="employee-empty-state" colSpan="5">No overtime hours have been entered for this month.</td></tr>
 							)}
 						</tbody>
 					</table>

@@ -8,12 +8,13 @@ import {
   listBranchOtherDeductions,
   listBranchUndertimeDeductions,
   listBranchPayrollAdditions,
-  getBranchAdminContributionPeriodEnabled
+  getBranchAdminContributionPeriodRangeEnabled
 } from '../../lib/supabase'
 import { getBranchEmployees } from './branchEmployees'
 import { getLocalDateKey } from './branchAttendanceRecords'
 import { downloadPayrollWorkbook } from '../TAFI_Admin/payrollXlsxExport'
-import { getPayrollPeriods } from '../../lib/payrollPeriods'
+import { getPayrollFrequencyLabel, getPayrollPeriodsForFrequency } from '../../lib/payrollPeriods'
+import { useBranchPayrollFrequency } from '../../lib/useBranchPayrollFrequency'
 
 const formatCurrency = (amount) => amount.toLocaleString('en-PH', {
   style: 'currency',
@@ -57,9 +58,14 @@ export default function BranchPayroll({ branchName = 'Bansasi Branch', branchAdm
     month: 'long',
     year: 'numeric'
   })
-  const payrollWeeks = useMemo(() => getPayrollPeriods(selectedMonth), [selectedMonth])
-  const selectedWeek = payrollWeeks[selectedWeekIndex] ?? payrollWeeks[0]
   const sessionToken = branchAdmin?.session_token
+  const { frequency: payrollFrequency, status: frequencyStatus, error: frequencyError } = useBranchPayrollFrequency(sessionToken)
+  const frequencyLabel = getPayrollFrequencyLabel(payrollFrequency)
+  const payrollWeeks = useMemo(
+    () => getPayrollPeriodsForFrequency(selectedMonth, payrollFrequency),
+    [selectedMonth, payrollFrequency]
+  )
+  const selectedWeek = payrollWeeks[selectedWeekIndex] ?? payrollWeeks[0]
   const selectedStartDate = selectedWeek?.startDate ?? getLocalDateKey(payrollMonthStart)
   const selectedEndDate = selectedWeek?.endDate ?? selectedStartDate
 
@@ -67,6 +73,7 @@ export default function BranchPayroll({ branchName = 'Bansasi Branch', branchAdm
     let isCurrent = true
 
     const loadContributions = async () => {
+      if (frequencyStatus === 'loading') return
       setContributionStatus('loading')
       setContributionError('')
       setMandatoryContributionsEnabled(true)
@@ -89,7 +96,7 @@ export default function BranchPayroll({ branchName = 'Bansasi Branch', branchAdm
       ] = await Promise.all([
         getBranchEmployees(sessionToken),
         listBranchEmployeeContributions(sessionToken),
-        getBranchAdminContributionPeriodEnabled(sessionToken, selectedStartDate),
+        getBranchAdminContributionPeriodRangeEnabled(sessionToken, selectedStartDate, selectedEndDate),
         listBranchAttendance(sessionToken, selectedStartDate, selectedEndDate),
         listBranchCashAdvancePayments(sessionToken, selectedStartDate, selectedEndDate),
         listBranchHdmfPayments(sessionToken, selectedStartDate, selectedEndDate),
@@ -182,7 +189,7 @@ export default function BranchPayroll({ branchName = 'Bansasi Branch', branchAdm
     return () => {
       isCurrent = false
     }
-  }, [sessionToken, selectedStartDate, selectedEndDate])
+  }, [sessionToken, selectedStartDate, selectedEndDate, frequencyStatus])
 
   const payrollRows = useMemo(() => employees.map((employee) => {
     const employeeRecords = attendanceRecords.filter((record) =>
@@ -326,8 +333,9 @@ export default function BranchPayroll({ branchName = 'Bansasi Branch', branchAdm
       <header className="branch-payroll-header">
         <div>
           <p className="employee-info-eyebrow">{branchName}</p>
-          <h3>Weekly Payroll</h3>
-          <p className="employee-info-description">Payroll shows monthly rate, attendance-based basic salary, additional earnings, deductions, and estimated final net pay for the selected week.</p>
+          <h3>{frequencyLabel} Payroll</h3>
+          <p className="employee-info-description">Payroll shows monthly rate, attendance-based basic salary, additional earnings, deductions, and estimated final net pay for the selected {payrollFrequency === 'semi_monthly' ? 'period (1st–15th or 16th–end of month)' : 'week'}. TAFI Admin sets whether this branch is paid weekly or semi-monthly.</p>
+          {frequencyError && <p className="payroll-contribution-message error" role="alert">Could not load the payroll frequency, so weekly periods are shown: {frequencyError}</p>}
         </div>
         <div className="payroll-period-controls">
           <label className="payroll-period-control">
@@ -457,7 +465,7 @@ export default function BranchPayroll({ branchName = 'Bansasi Branch', branchAdm
           <strong>{calculatedCount === 0 ? 'Awaiting data' : formatCurrency(estimatedTotal)}</strong>
         </div>
         <div className="payroll-summary-card">
-          <span>Total weekly deductions</span>
+          <span>Total {payrollFrequency === 'semi_monthly' ? 'period' : 'weekly'} deductions</span>
           <strong>{contributionStatus !== 'ready' ? 'Unavailable' : formatCurrency(estimatedDeductions)}</strong>
           {contributionStatus === 'ready' && missingContributionCount > 0 && (
             <small>{missingContributionCount} employees need contribution entries</small>
@@ -474,7 +482,7 @@ export default function BranchPayroll({ branchName = 'Bansasi Branch', branchAdm
       </div>
 
       {contributionStatus === 'loading' && (
-        <p className="payroll-contribution-message" role="status">Loading weekly contribution amounts…</p>
+        <p className="payroll-contribution-message" role="status">Loading {frequencyLabel.toLowerCase()} payroll amounts…</p>
       )}
       {contributionStatus === 'error' && (
         <p className="payroll-contribution-message error" role="alert">
@@ -482,7 +490,7 @@ export default function BranchPayroll({ branchName = 'Bansasi Branch', branchAdm
         </p>
       )}
 
-      <div className="weekly-payroll-table-wrap" role="region" aria-label="Weekly payroll details" tabIndex="0">
+      <div className="weekly-payroll-table-wrap" role="region" aria-label={`${frequencyLabel} payroll details`} tabIndex="0">
         <table className="weekly-payroll-table">
           <thead>
             <tr>
@@ -583,7 +591,7 @@ export default function BranchPayroll({ branchName = 'Bansasi Branch', branchAdm
       </div>
 
       <p className="payroll-calculation-note">
-        Monthly rate is daily rate × 26. Total paid days include attendance marked Present, Present (Late), or Leave with Pay; basic salary is daily rate × total paid days. Salary credit adds regular holiday, overtime, and special non-working holiday pay. Late deduction is daily rate ÷ 8 ÷ 60 × recorded late minutes; Und is the separately entered weekly undertime deduction. Others includes employee-specific deductions entered with a description. Total deduction includes SSS, PhilHealth, Pag-IBIG, HDMF loan, cash advance (CA), late, Und, and Others. Final net pay is salary credit minus total deduction.
+        Monthly rate is daily rate × 26. Total paid days include attendance marked Present, Present (Late), or Leave with Pay; basic salary is daily rate × total paid days. Salary credit adds regular holiday, overtime, and special non-working holiday pay. Late deduction is daily rate ÷ 8 ÷ 60 × recorded late minutes; Und is the separately entered undertime deduction for the period. Others includes employee-specific deductions entered with a description. Total deduction includes SSS, PhilHealth, Pag-IBIG, HDMF loan, cash advance (CA), late, Und, and Others. Final net pay is salary credit minus total deduction.
       </p>
     </section>
   )

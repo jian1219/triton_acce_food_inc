@@ -1,13 +1,19 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-	getTafiAdminContributionPeriodSettings,
+	getTafiAdminContributionSchedule,
 	listTafiAdminBranches,
+	listTafiAdminBranchPayrollSettings,
 	listTafiAdminEmployeeContributions,
 	listTafiAdminEmployees,
 	saveTafiAdminEmployeeContribution,
-	saveTafiAdminContributionPeriodSettings
+	saveTafiAdminContributionPeriodSettings,
+	saveTafiAdminSemiMonthlyContributionSchedule
 } from '../../lib/supabase'
-import { getPayrollPeriods } from '../../lib/payrollPeriods'
+import {
+	PAYROLL_FREQUENCIES,
+	getPayrollPeriodsForFrequency,
+	normalizePayrollFrequency
+} from '../../lib/payrollPeriods'
 
 const contributionFields = [
 	{ key: 'sss', label: 'SSS' },
@@ -40,13 +46,29 @@ export default function TafiEmployeeContributions({ sessionToken }) {
 	const [savedEmployeeKey, setSavedEmployeeKey] = useState('')
 	const [savingEmployeeKey, setSavingEmployeeKey] = useState('')
 	const [scheduleMonth, setScheduleMonth] = useState(getCurrentMonthKey)
+	const [branchFrequencies, setBranchFrequencies] = useState({})
+	const [scheduleFrequency, setScheduleFrequency] = useState('weekly')
 	const [enabledPeriodStarts, setEnabledPeriodStarts] = useState([])
+	const [enabledSemiMonthlyStarts, setEnabledSemiMonthlyStarts] = useState([])
 	const [scheduleStatus, setScheduleStatus] = useState('loading')
 	const [scheduleError, setScheduleError] = useState('')
 	const [scheduleMessage, setScheduleMessage] = useState('')
 	const [isSavingSchedule, setIsSavingSchedule] = useState(false)
 
-	const contributionPeriods = useMemo(() => getPayrollPeriods(scheduleMonth), [scheduleMonth])
+	const weeklyContributionPeriods = useMemo(
+		() => getPayrollPeriodsForFrequency(scheduleMonth, 'weekly'),
+		[scheduleMonth]
+	)
+	const semiMonthlyContributionPeriods = useMemo(
+		() => getPayrollPeriodsForFrequency(scheduleMonth, 'semi_monthly'),
+		[scheduleMonth]
+	)
+	const isSemiMonthlySchedule = scheduleFrequency === 'semi_monthly'
+	const contributionPeriods = isSemiMonthlySchedule ? semiMonthlyContributionPeriods : weeklyContributionPeriods
+	const scheduleEnabledStarts = isSemiMonthlySchedule ? enabledSemiMonthlyStarts : enabledPeriodStarts
+	const scheduleBranchNames = branches
+		.filter((branch) => normalizePayrollFrequency(branchFrequencies[branch.branch_id]) === scheduleFrequency)
+		.map((branch) => branch.branch_name)
 	const scheduleMonthStart = `${scheduleMonth}-01`
 	const selectedBranch = branches.find((branch) => branch.branch_id === selectedBranchId)
 	const activeEmployees = employees.filter((employee) =>
@@ -66,13 +88,14 @@ export default function TafiEmployeeContributions({ sessionToken }) {
 
 			setDirectoryStatus('loading')
 			setLoadError('')
-			const [branchesResult, employeesResult] = await Promise.all([
+			const [branchesResult, employeesResult, settingsResult] = await Promise.all([
 				listTafiAdminBranches(sessionToken),
-				listTafiAdminEmployees(sessionToken)
+				listTafiAdminEmployees(sessionToken),
+				listTafiAdminBranchPayrollSettings(sessionToken)
 			])
 			if (!isCurrent) return
 
-			const error = branchesResult.error ?? employeesResult.error
+			const error = branchesResult.error ?? employeesResult.error ?? settingsResult.error
 			if (error) {
 				setLoadError(error.message)
 				setDirectoryStatus('error')
@@ -82,6 +105,9 @@ export default function TafiEmployeeContributions({ sessionToken }) {
 
 			const loadedBranches = branchesResult.data ?? []
 			setBranches(loadedBranches)
+			setBranchFrequencies(Object.fromEntries(
+				(settingsResult.data ?? []).map((setting) => [setting.branch_id, setting.payroll_frequency])
+			))
 			setEmployees(employeesResult.data ?? [])
 			setSelectedBranchId((currentBranchId) => (
 				loadedBranches.some((branch) => branch.branch_id === currentBranchId)
@@ -151,7 +177,7 @@ export default function TafiEmployeeContributions({ sessionToken }) {
 			setScheduleStatus('loading')
 			setScheduleError('')
 			setScheduleMessage('')
-			const { data, error } = await getTafiAdminContributionPeriodSettings(
+			const { data, error } = await getTafiAdminContributionSchedule(
 				sessionToken,
 				scheduleMonthStart
 			)
@@ -170,16 +196,22 @@ export default function TafiEmployeeContributions({ sessionToken }) {
 			}
 
 			const savedPeriods = data[0]?.enabled_period_starts
+			const savedSemiMonthlyPeriods = data[0]?.enabled_semi_monthly_period_starts
 			if (data.length > 0 && !Array.isArray(savedPeriods)) {
 				setScheduleError('The saved contribution schedule is invalid.')
 				setScheduleStatus('error')
 				return
 			}
 
-			const validPeriodStarts = new Set(contributionPeriods.map((period) => period.startDate))
+			// An unsaved schedule (no month row, or no semi-monthly choice yet) means every period applies.
+			const validPeriodStarts = new Set(weeklyContributionPeriods.map((period) => period.startDate))
 			setEnabledPeriodStarts(savedPeriods
 				? savedPeriods.filter((periodStart) => validPeriodStarts.has(periodStart))
 				: [...validPeriodStarts])
+			const validSemiMonthlyStarts = new Set(semiMonthlyContributionPeriods.map((period) => period.startDate))
+			setEnabledSemiMonthlyStarts(Array.isArray(savedSemiMonthlyPeriods)
+				? savedSemiMonthlyPeriods.filter((periodStart) => validSemiMonthlyStarts.has(periodStart))
+				: [...validSemiMonthlyStarts])
 			setScheduleStatus('ready')
 		}
 
@@ -187,7 +219,7 @@ export default function TafiEmployeeContributions({ sessionToken }) {
 		return () => {
 			isCurrent = false
 		}
-	}, [sessionToken, scheduleMonthStart, contributionPeriods])
+	}, [sessionToken, scheduleMonthStart, weeklyContributionPeriods, semiMonthlyContributionPeriods])
 
 	const updateContribution = (employeeCode, field, value) => {
 		const key = getContributionKey(selectedBranchId, employeeCode)
@@ -237,7 +269,8 @@ export default function TafiEmployeeContributions({ sessionToken }) {
 	}
 
 	const toggleContributionPeriod = (periodStart) => {
-		setEnabledPeriodStarts((current) => current.includes(periodStart)
+		const setStarts = isSemiMonthlySchedule ? setEnabledSemiMonthlyStarts : setEnabledPeriodStarts
+		setStarts((current) => current.includes(periodStart)
 			? current.filter((start) => start !== periodStart)
 			: [...current, periodStart])
 		setScheduleMessage('')
@@ -251,11 +284,9 @@ export default function TafiEmployeeContributions({ sessionToken }) {
 		setIsSavingSchedule(true)
 		setScheduleError('')
 		setScheduleMessage('')
-		const { error } = await saveTafiAdminContributionPeriodSettings(
-			sessionToken,
-			scheduleMonthStart,
-			enabledPeriodStarts
-		)
+		const { error } = isSemiMonthlySchedule
+			? await saveTafiAdminSemiMonthlyContributionSchedule(sessionToken, scheduleMonthStart, enabledSemiMonthlyStarts)
+			: await saveTafiAdminContributionPeriodSettings(sessionToken, scheduleMonthStart, enabledPeriodStarts)
 		setIsSavingSchedule(false)
 
 		if (error) {
@@ -263,7 +294,7 @@ export default function TafiEmployeeContributions({ sessionToken }) {
 			return
 		}
 
-		setScheduleMessage(`Saved the ${scheduleMonth} contribution schedule for all branches.`)
+		setScheduleMessage(`Saved the ${scheduleMonth} ${isSemiMonthlySchedule ? 'semi-monthly' : 'weekly'} contribution schedule${scheduleBranchNames.length > 0 ? ` for ${scheduleBranchNames.join(', ')}` : ''}.`)
 	}
 
 	return (
@@ -401,6 +432,22 @@ export default function TafiEmployeeContributions({ sessionToken }) {
 				<div className="contribution-schedule-panel" role="tabpanel">
 					<div className="employee-directory-tools tafi-employee-directory-tools">
 						<label className="employee-filter-label pl-3">
+							<span>Payroll type</span>
+							<select
+								value={scheduleFrequency}
+								onChange={(event) => {
+									setScheduleFrequency(event.target.value)
+									setScheduleMessage('')
+									setScheduleError('')
+								}}
+								disabled={isSavingSchedule}
+							>
+								{PAYROLL_FREQUENCIES.map((frequency) => (
+									<option key={frequency.value} value={frequency.value}>{frequency.label} payroll</option>
+								))}
+							</select>
+						</label>
+						<label className="employee-filter-label pl-3">
 							<span>Payroll month</span>
 							<input
 								type="month"
@@ -412,7 +459,11 @@ export default function TafiEmployeeContributions({ sessionToken }) {
 						</label>
 					</div>
 					<p className="contribution-schedule-note">
-						This schedule applies to all branches. New months default to mandatory contributions on for every period until you save a schedule.
+						{isSemiMonthlySchedule
+							? 'This schedule applies to every semi-monthly branch: choose which of the two periods (1st–15th, 16th–end of month) deduct mandatory contributions.'
+							: 'This schedule applies to every weekly branch: choose which weekly periods deduct mandatory contributions.'}
+						{' '}Branches using it: {scheduleBranchNames.length > 0 ? scheduleBranchNames.join(', ') : 'none yet'}.
+						New months default to mandatory contributions on for every period until you save a schedule.
 						Unchecked periods will show ₱0 mandatory contribution for each employee in payroll.
 					</p>
 					{scheduleStatus === 'loading' && (
@@ -423,7 +474,7 @@ export default function TafiEmployeeContributions({ sessionToken }) {
 					<form onSubmit={saveContributionSchedule}>
 						<div className="contribution-period-list">
 							{contributionPeriods.map((period) => {
-								const isEnabled = enabledPeriodStarts.includes(period.startDate)
+								const isEnabled = scheduleEnabledStarts.includes(period.startDate)
 								return (
 									<label className="contribution-period-option" key={period.startDate}>
 										<input
@@ -447,7 +498,7 @@ export default function TafiEmployeeContributions({ sessionToken }) {
 							className="add-employee-submit contribution-schedule-save"
 							disabled={scheduleStatus !== 'ready' || isSavingSchedule}
 						>
-							{isSavingSchedule ? 'Saving schedule…' : 'Save monthly schedule'}
+							{isSavingSchedule ? 'Saving schedule…' : `Save ${isSemiMonthlySchedule ? 'semi-monthly' : 'weekly'} schedule`}
 						</button>
 					</form>
 				</div>

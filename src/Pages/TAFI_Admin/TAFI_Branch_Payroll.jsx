@@ -2,12 +2,21 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   getGuestWeeklyPayrollData,
   getTafiAdminWeeklyPayrollData,
+  listGuestBranchPayrollSettings,
   listGuestEmployeeBranches,
-  listTafiAdminBranches
+  listTafiAdminBranches,
+  listTafiAdminBranchPayrollSettings,
+  setTafiAdminBranchPayrollFrequency
 } from '../../lib/supabase'
 import { getAttendanceDayValue, getLocalDateKey } from '../Branch_admin/branchAttendanceRecords'
 import { downloadPayrollWorkbook } from './payrollXlsxExport'
-import { getPayrollPeriods, getSemiMonthlyPayrollPeriods } from '../../lib/payrollPeriods'
+import {
+  PAYROLL_FREQUENCIES,
+  getPayrollFrequencyLabel,
+  getPayrollPeriodsForFrequency,
+  normalizePayrollFrequency
+} from '../../lib/payrollPeriods'
+import { useConfirm } from '../../lib/ConfirmationContext'
 import { getPayrollDataForPeriod } from '../../lib/payrollData'
 
 const formatCurrency = (amount) => amount.toLocaleString('en-PH', {
@@ -33,7 +42,11 @@ const getEmploymentStatusLabel = (classification) => (
 )
 
 export default function TafiBranchPayroll({ sessionToken, readOnly = false }) {
+  const confirm = useConfirm()
   const [branches, setBranches] = useState([])
+  const [branchFrequencies, setBranchFrequencies] = useState({})
+  const [isSavingFrequency, setIsSavingFrequency] = useState(false)
+  const [frequencyMessage, setFrequencyMessage] = useState('')
   const [selectedBranchId, setSelectedBranchId] = useState('')
   const [branchStatus, setBranchStatus] = useState('loading')
   const [selectedMonth, setSelectedMonth] = useState(() => {
@@ -66,12 +79,12 @@ export default function TafiBranchPayroll({ sessionToken, readOnly = false }) {
     year: 'numeric'
   })
   const selectedBranch = branches.find((branch) => branch.branch_id === selectedBranchId)
-  const usesSemiMonthlyPeriods = !readOnly && selectedBranch?.branch_name === 'TAFI - HO'
-  const payrollPeriods = useMemo(() => (
-    usesSemiMonthlyPeriods
-      ? getSemiMonthlyPayrollPeriods(selectedMonth)
-      : getPayrollPeriods(selectedMonth)
-  ), [selectedMonth, usesSemiMonthlyPeriods])
+  const payrollFrequency = normalizePayrollFrequency(branchFrequencies[selectedBranchId])
+  const usesSemiMonthlyPeriods = payrollFrequency === 'semi_monthly'
+  const payrollPeriods = useMemo(
+    () => getPayrollPeriodsForFrequency(selectedMonth, payrollFrequency),
+    [selectedMonth, payrollFrequency]
+  )
   const selectedPeriodIndex = payrollPeriods[selectedWeekIndex] ? selectedWeekIndex : 0
   const selectedPeriod = payrollPeriods[selectedPeriodIndex] ?? payrollPeriods[0]
   const selectedStartDate = selectedPeriod?.startDate ?? getLocalDateKey(payrollMonthStart)
@@ -89,11 +102,13 @@ export default function TafiBranchPayroll({ sessionToken, readOnly = false }) {
       }
 
       setBranchStatus('loading')
-      const { data, error } = readOnly
-        ? await listGuestEmployeeBranches(sessionToken)
-        : await listTafiAdminBranches(sessionToken)
+      const [{ data, error: branchError }, { data: settings, error: settingsError }] = await Promise.all([
+        readOnly ? listGuestEmployeeBranches(sessionToken) : listTafiAdminBranches(sessionToken),
+        readOnly ? listGuestBranchPayrollSettings(sessionToken) : listTafiAdminBranchPayrollSettings(sessionToken)
+      ])
       if (!isCurrent) return
 
+      const error = branchError ?? settingsError
       if (error) {
         setPayrollError(error.message)
         setBranchStatus('error')
@@ -103,6 +118,9 @@ export default function TafiBranchPayroll({ sessionToken, readOnly = false }) {
 
       const loadedBranches = data ?? []
       setBranches(loadedBranches)
+      setBranchFrequencies(Object.fromEntries(
+        (settings ?? []).map((setting) => [setting.branch_id, setting.payroll_frequency])
+      ))
       setSelectedBranchId((currentBranchId) => (
         loadedBranches.some((branch) => branch.branch_id === currentBranchId)
           ? currentBranchId
@@ -140,7 +158,6 @@ export default function TafiBranchPayroll({ sessionToken, readOnly = false }) {
         getPayrollData,
         sessionToken,
         branchId: selectedBranchId,
-        monthKey: selectedMonth,
         periodStart: selectedStartDate,
         periodEnd: selectedEndDate
       })
@@ -199,7 +216,7 @@ export default function TafiBranchPayroll({ sessionToken, readOnly = false }) {
     return () => {
       isCurrent = false
     }
-  }, [sessionToken, readOnly, selectedBranchId, branchStatus, selectedMonth, selectedStartDate, selectedEndDate])
+  }, [sessionToken, readOnly, selectedBranchId, branchStatus, selectedStartDate, selectedEndDate])
 
   const payrollRows = useMemo(() => employees.map((employee) => {
     const employeeRecords = attendanceRecords.filter((record) =>
@@ -296,6 +313,31 @@ export default function TafiBranchPayroll({ sessionToken, readOnly = false }) {
   ).length
   const estimatedNetTotal = payrollRows.reduce((total, employee) => total + (employee.weeklyNet ?? 0), 0)
 
+  const changePayrollFrequency = async (nextFrequency) => {
+    if (readOnly || !selectedBranchId || isSavingFrequency || nextFrequency === payrollFrequency) return
+    const nextLabel = getPayrollFrequencyLabel(nextFrequency).toLowerCase()
+    const confirmed = await confirm({
+      title: `Switch ${selectedBranch?.branch_name ?? 'this branch'} to ${nextLabel} payroll?`,
+      message: nextFrequency === 'semi_monthly'
+        ? 'Payroll, cash advance, other addition pay and other deduction pay for this branch will use the 1st–15th and 16th–end of month periods. Entries already saved for weekly periods stay in their weeks.'
+        : 'Payroll, cash advance, other addition pay and other deduction pay for this branch will use weekly periods. Entries already saved for semi-monthly periods stay in their periods.',
+      confirmLabel: `Use ${nextLabel} payroll`
+    })
+    if (!confirmed) return
+
+    setIsSavingFrequency(true)
+    setFrequencyMessage('')
+    const { error } = await setTafiAdminBranchPayrollFrequency(sessionToken, selectedBranchId, nextFrequency)
+    setIsSavingFrequency(false)
+    if (error) {
+      setFrequencyMessage(`Could not change the payroll frequency: ${error.message}`)
+      return
+    }
+    setBranchFrequencies((current) => ({ ...current, [selectedBranchId]: nextFrequency }))
+    setSelectedWeekIndex(0)
+    setFrequencyMessage(`${selectedBranch?.branch_name ?? 'Branch'} now uses ${nextLabel} payroll.`)
+  }
+
   const openPayrollXlsxOptions = () => {
     if (payrollStatus !== 'ready' || !selectedBranchId || isDownloadingXlsx) return
 
@@ -348,12 +390,29 @@ export default function TafiBranchPayroll({ sessionToken, readOnly = false }) {
             <span>Branch</span>
             <select
               value={selectedBranchId}
-              onChange={(event) => setSelectedBranchId(event.target.value)}
+              onChange={(event) => {
+                setSelectedBranchId(event.target.value)
+                setSelectedWeekIndex(0)
+                setFrequencyMessage('')
+              }}
               disabled={branchStatus !== 'ready' || branches.length === 0}
             >
               {branches.length === 0 && <option value="">No branches available</option>}
               {branches.map((branch) => (
                 <option key={branch.branch_id} value={branch.branch_id}>{branch.branch_name}</option>
+              ))}
+            </select>
+          </label>
+          <label className="payroll-period-control">
+            <span>Payroll frequency</span>
+            <select
+              value={payrollFrequency}
+              onChange={(event) => changePayrollFrequency(event.target.value)}
+              disabled={readOnly || branchStatus !== 'ready' || !selectedBranchId || isSavingFrequency}
+              title={readOnly ? 'Only TAFI Admin can change the payroll frequency.' : 'Choose how often this branch is paid.'}
+            >
+              {PAYROLL_FREQUENCIES.map((frequency) => (
+                <option key={frequency.value} value={frequency.value}>{frequency.label}</option>
               ))}
             </select>
           </label>
@@ -392,6 +451,15 @@ export default function TafiBranchPayroll({ sessionToken, readOnly = false }) {
           </button>}
         </div>
       </header>
+
+      {!readOnly && frequencyMessage && (
+        <p
+          className={`payroll-contribution-message${frequencyMessage.startsWith('Could not') ? ' error' : ''}`}
+          role={frequencyMessage.startsWith('Could not') ? 'alert' : 'status'}
+        >
+          {frequencyMessage}
+        </p>
+      )}
 
       {!readOnly && xlsxMessage && (
         <p
@@ -511,7 +579,7 @@ export default function TafiBranchPayroll({ sessionToken, readOnly = false }) {
         </p>
       )}
 
-      <div className="weekly-payroll-table-wrap" role="region" aria-label="Weekly payroll details" tabIndex="0">
+      <div className="weekly-payroll-table-wrap" role="region" aria-label={`${getPayrollFrequencyLabel(payrollFrequency)} payroll details`} tabIndex="0">
         <table className="weekly-payroll-table">
           <thead>
             <tr>
@@ -610,7 +678,7 @@ export default function TafiBranchPayroll({ sessionToken, readOnly = false }) {
       </div>
 
       <p className="payroll-calculation-note">
-        Monthly rate is daily rate × 26. Total paid days include attendance marked Present, Present (Late), or Leave with Pay; basic salary is daily rate × total paid days. Salary credit adds regular holiday, overtime, and special non-working holiday pay. Late deduction is daily rate ÷ 8 ÷ 60 × recorded late minutes; Und is the separately entered weekly undertime deduction. Others includes employee-specific deductions entered with a description. Total deduction includes SSS, PhilHealth, Pag-IBIG, HDMF loan, cash advance (CA), late, Und, and Others. Final net pay is salary credit minus total deduction.
+        Monthly rate is daily rate × 26. Total paid days include attendance marked Present, Present (Late), or Leave with Pay; basic salary is daily rate × total paid days. Salary credit adds regular holiday, overtime, and special non-working holiday pay. Late deduction is daily rate ÷ 8 ÷ 60 × recorded late minutes; Und is the separately entered undertime deduction for the period. Others includes employee-specific deductions entered with a description. Total deduction includes SSS, PhilHealth, Pag-IBIG, HDMF loan, cash advance (CA), late, Und, and Others. Final net pay is salary credit minus total deduction.
       </p>
     </section>
   )

@@ -9,7 +9,8 @@ import {
 } from '../../lib/supabase'
 import { getBranchEmployees } from './branchEmployees'
 import { getLocalDateKey } from './branchAttendanceRecords'
-import { getPayrollPeriods } from '../../lib/payrollPeriods'
+import { getPayrollPeriodsForFrequency } from '../../lib/payrollPeriods'
+import { useBranchPayrollFrequency } from '../../lib/useBranchPayrollFrequency'
 
 const today = new Date()
 const currentMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`
@@ -55,7 +56,11 @@ export default function BranchCashAdvance({ branchName = 'Bansasi Branch', branc
   const [editingAdvanceAmount, setEditingAdvanceAmount] = useState('')
   const [updatingAdvanceId, setUpdatingAdvanceId] = useState('')
   const sessionToken = branchAdmin?.session_token
-  const payrollWeeks = useMemo(() => getPayrollPeriods(selectedMonth), [selectedMonth])
+  const { frequency: payrollFrequency } = useBranchPayrollFrequency(sessionToken)
+  const payrollWeeks = useMemo(
+    () => getPayrollPeriodsForFrequency(selectedMonth, payrollFrequency),
+    [selectedMonth, payrollFrequency]
+  )
   const openPayrollWeeks = payrollWeeks.filter((week) => week.endDate >= todayDateKey)
   const filteredAdvances = useMemo(
     () => advances.filter((advance) => {

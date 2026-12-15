@@ -3,18 +3,26 @@ import {
   createTafiAdminHdmfLoan,
   createTafiAdminHdmfPayment,
   createTafiAdminOtherDeduction,
+  deleteTafiAdminHdmfLoan,
+  deleteTafiAdminHdmfPayment,
+  deleteTafiAdminOtherDeduction,
+  deleteTafiAdminUndertimeRecord,
   listTafiAdminBranches,
+  listTafiAdminBranchPayrollSettings,
   listTafiAdminEmployees,
   listTafiAdminHdmfLoans,
   listTafiAdminHdmfPayments,
   listTafiAdminOtherDeductions,
   listTafiAdminUndertimeRecords,
-  saveTafiAdminUndertimeMinutes
+  saveTafiAdminUndertimeMinutes,
+  updateTafiAdminOtherDeduction
 } from '../../lib/supabase'
+import { getPayrollFrequencyLabel, normalizePayrollFrequency } from '../../lib/payrollPeriods'
 import BranchOtherDeduction from '../Branch_admin/Branch_Other_deduction'
 
 export default function TafiOtherDeductionPay({ sessionToken }) {
   const [branches, setBranches] = useState([])
+  const [branchFrequencies, setBranchFrequencies] = useState({})
   const [employees, setEmployees] = useState([])
   const [selectedBranchId, setSelectedBranchId] = useState('')
   const [directoryStatus, setDirectoryStatus] = useState('loading')
@@ -31,13 +39,14 @@ export default function TafiOtherDeductionPay({ sessionToken }) {
       }
 
       setDirectoryStatus('loading')
-      const [branchesResult, employeesResult] = await Promise.all([
+      const [branchesResult, employeesResult, settingsResult] = await Promise.all([
         listTafiAdminBranches(sessionToken),
-        listTafiAdminEmployees(sessionToken)
+        listTafiAdminEmployees(sessionToken),
+        listTafiAdminBranchPayrollSettings(sessionToken)
       ])
       if (!isCurrent) return
 
-      const directoryError = branchesResult.error ?? employeesResult.error
+      const directoryError = branchesResult.error ?? employeesResult.error ?? settingsResult.error
       if (directoryError) {
         setError(directoryError.message)
         setDirectoryStatus('error')
@@ -46,6 +55,9 @@ export default function TafiOtherDeductionPay({ sessionToken }) {
 
       const loadedBranches = branchesResult.data ?? []
       setBranches(loadedBranches)
+      setBranchFrequencies(Object.fromEntries(
+        (settingsResult.data ?? []).map((setting) => [setting.branch_id, setting.payroll_frequency])
+      ))
       setEmployees(employeesResult.data ?? [])
       setSelectedBranchId((current) =>
         loadedBranches.some((branch) => branch.branch_id === current)
@@ -63,6 +75,7 @@ export default function TafiOtherDeductionPay({ sessionToken }) {
   }, [sessionToken])
 
   const selectedBranch = branches.find((branch) => branch.branch_id === selectedBranchId)
+  const payrollFrequency = normalizePayrollFrequency(branchFrequencies[selectedBranchId])
   const branchEmployees = useMemo(() => employees
     .filter((employee) =>
       employee.branch_id === selectedBranchId && employee.employment_status === 'active'
@@ -79,6 +92,14 @@ export default function TafiOtherDeductionPay({ sessionToken }) {
       createTafiAdminHdmfPayment(token, selectedBranchId, payment),
     createOtherDeduction: (token, deduction) =>
       createTafiAdminOtherDeduction(token, selectedBranchId, deduction),
+    updateOtherDeduction: (token, deductionId, deduction) =>
+      updateTafiAdminOtherDeduction(token, selectedBranchId, deductionId, deduction),
+    deleteOtherDeduction: (token, deductionId) =>
+      deleteTafiAdminOtherDeduction(token, selectedBranchId, deductionId),
+    deleteHdmfLoan: (token, loanId) => deleteTafiAdminHdmfLoan(token, selectedBranchId, loanId),
+    deleteHdmfPayment: (token, paymentId) => deleteTafiAdminHdmfPayment(token, selectedBranchId, paymentId),
+    deleteUndertimeRecord: (token, deductionId) =>
+      deleteTafiAdminUndertimeRecord(token, selectedBranchId, deductionId),
     listHdmfLoans: (token) => listTafiAdminHdmfLoans(token, selectedBranchId),
     listHdmfPayments: (token, periodStart, periodEnd) =>
       listTafiAdminHdmfPayments(token, selectedBranchId, periodStart, periodEnd),
@@ -97,7 +118,9 @@ export default function TafiOtherDeductionPay({ sessionToken }) {
         onChange={(event) => setSelectedBranchId(event.target.value)}
       >
         {branches.map((branch) => (
-          <option key={branch.branch_id} value={branch.branch_id}>{branch.branch_name}</option>
+          <option key={branch.branch_id} value={branch.branch_id}>
+            {branch.branch_name} · {getPayrollFrequencyLabel(branchFrequencies[branch.branch_id])}
+          </option>
         ))}
       </select>
     </label>
@@ -124,6 +147,7 @@ export default function TafiOtherDeductionPay({ sessionToken }) {
         employees={branchEmployees}
         deductionApi={deductionApi}
         isTafiAdmin
+        payrollFrequency={payrollFrequency}
         headerControl={branchSelector}
       />
     )

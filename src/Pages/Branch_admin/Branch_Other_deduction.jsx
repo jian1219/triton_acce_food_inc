@@ -15,7 +15,8 @@ import {
 } from '../../lib/supabase'
 import { getBranchEmployees } from './branchEmployees'
 import { getLocalDateKey } from './branchAttendanceRecords'
-import { getPayrollPeriods } from '../../lib/payrollPeriods'
+import { getPayrollPeriodsForFrequency } from '../../lib/payrollPeriods'
+import { useBranchPayrollFrequency } from '../../lib/useBranchPayrollFrequency'
 
 const today = new Date()
 const currentMonthKey = getLocalDateKey(today).slice(0, 7)
@@ -33,9 +34,9 @@ const getMonthRange = (monthKey) => {
   }
 }
 
-const getPayrollWeeks = (monthKey) => {
+const getPayrollWeeks = (monthKey, frequency) => {
   const month = getMonthRange(monthKey)
-  return getPayrollPeriods(monthKey).map((period) => ({
+  return getPayrollPeriodsForFrequency(monthKey, frequency).map((period) => ({
     ...period,
     label: `${period.label} · ${month.shortName} ${period.startDay}–${period.endDay}`
   }))
@@ -73,6 +74,7 @@ export default function BranchOtherDeduction({
   employees: providedEmployees,
   deductionApi = branchDeductionApi,
   isTafiAdmin = false,
+  payrollFrequency: providedPayrollFrequency,
   headerControl
 }) {
   const confirm = useConfirm()
@@ -103,11 +105,15 @@ export default function BranchOtherDeduction({
   const [message, setMessage] = useState('')
   const [isSaving, setIsSaving] = useState(false)
   const sessionToken = providedSessionToken ?? branchAdmin?.session_token
+  const branchPayrollFrequency = useBranchPayrollFrequency(providedPayrollFrequency ? null : sessionToken)
+  const payrollFrequency = providedPayrollFrequency ?? branchPayrollFrequency.frequency
+  const periodWord = payrollFrequency === 'semi_monthly' ? 'period' : 'week'
   const hdmfMonthRange = getMonthRange(hdmfMonth)
   const undertimeMonthRange = getMonthRange(undertimeMonth)
   const otherMonthRange = getMonthRange(otherMonth)
-  const hdmfPayrollWeeks = getPayrollWeeks(hdmfMonth)
-  const otherPayrollWeeks = getPayrollWeeks(otherMonth)
+  const hdmfPayrollWeeks = getPayrollWeeks(hdmfMonth, payrollFrequency)
+  const otherPayrollWeeks = getPayrollWeeks(otherMonth, payrollFrequency)
+  const canDeleteRecords = Boolean(deductionApi.deleteHdmfPayment)
 
   useEffect(() => {
     if (!editingOtherDeduction) return undefined
@@ -263,7 +269,7 @@ export default function BranchOtherDeduction({
 
     setLoanAmount('')
     setStatus('loading')
-    await refreshData('HDMF loan saved. Record each agreed repayment in the weekly payment form.')
+    await refreshData('HDMF loan saved. Record each agreed repayment in the repayment form.')
     setIsSaving(false)
   }
 
@@ -296,7 +302,7 @@ export default function BranchOtherDeduction({
 
     setPaymentAmount('')
     setStatus('loading')
-    await refreshData('HDMF payment saved and included in payroll for the selected week.')
+    await refreshData('HDMF payment saved and included in payroll for the selected period.')
     setIsSaving(false)
   }
 
@@ -345,7 +351,7 @@ export default function BranchOtherDeduction({
     if (!sessionToken || !otherEmployeeCode || !week
       || !otherDescription.trim() || otherDescription.trim().length > 200
       || otherAmount.trim() === '' || !Number.isFinite(amount) || amount <= 0) {
-      setError('Choose an employee and payroll week, enter a description of up to 200 characters, and enter an amount greater than zero.')
+      setError('Choose an employee and payroll period, enter a description of up to 200 characters, and enter an amount greater than zero.')
       return
     }
 
@@ -373,7 +379,7 @@ export default function BranchOtherDeduction({
     setStatus('loading')
     await refreshData(wasEditing
       ? 'Other deduction updated.'
-      : 'Other deduction saved and included in payroll for the selected week.')
+      : 'Other deduction saved and included in payroll for the selected period.')
     setIsSaving(false)
   }
 
@@ -414,6 +420,38 @@ export default function BranchOtherDeduction({
     setIsSaving(false)
   }
 
+  const handleDeleteRecord = async ({ title, message: confirmMessage, remove, successMessage }) => {
+    if (!sessionToken || isSaving) return
+    if (!await confirm({ title, message: confirmMessage, confirmLabel: 'Delete' })) return
+
+    setError('')
+    setMessage('')
+    setIsSaving(true)
+    const { error: deleteError } = await remove()
+    if (deleteError) {
+      setError(deleteError.message)
+      setIsSaving(false)
+      return
+    }
+
+    setStatus('loading')
+    await refreshData(successMessage)
+    setIsSaving(false)
+  }
+
+  const deleteActionButton = (label, onClick) => (
+    <button
+      type="button"
+      className="other-deduction-action-button delete"
+      aria-label={label}
+      title={label}
+      disabled={isSaving || status !== 'ready'}
+      onClick={onClick}
+    >
+      <Trash2 size={16} aria-hidden="true" />
+    </button>
+  )
+
   return (
     <section className="branch-other-deduction-page">
       <header className="branch-other-deduction-header">
@@ -421,7 +459,7 @@ export default function BranchOtherDeduction({
           <p className="employee-info-eyebrow">{branchName}</p>
           <h3>{isTafiAdmin ? 'TAFI Other Deduction' : 'Branch Other Deduction'}</h3>
           <p className="employee-info-description">
-            Manage optional HDMF loan balances and record the employee’s agreed partial or full repayment for each payroll week.
+            Manage optional HDMF loan balances and record the employee’s agreed partial or full repayment for each payroll {periodWord}.{isTafiAdmin ? ' Use the delete and edit buttons in each table to correct a wrong entry.' : ''}
           </p>
         </div>
         {headerControl}
@@ -499,7 +537,7 @@ export default function BranchOtherDeduction({
       </section>
 
       <section className="other-deduction-panel">
-        <h4>Record a weekly HDMF repayment</h4>
+        <h4>Record an HDMF repayment for a payroll {periodWord}</h4>
         <p className="other-deduction-help">The employee may pay a chosen weekly amount or the full remaining balance. A loan cannot be overpaid.</p>
         <form className="other-deduction-form" onSubmit={handleCreatePayment}>
           <label>
@@ -528,7 +566,7 @@ export default function BranchOtherDeduction({
             </select>
           </label>
           <label>
-            <span>Deduct this week (PHP)</span>
+            <span>Deduct this {periodWord} (PHP)</span>
             <input
               type="number"
               min="0.01"
@@ -561,13 +599,13 @@ export default function BranchOtherDeduction({
       <div className="other-deduction-history-heading">
         <div>
           <h4>HDMF loan balances</h4>
-          <p>Repayments are applied only to their selected payroll week.</p>
+          <p>Repayments are applied only to their selected payroll {periodWord}.</p>
         </div>
       </div>
       <div className="other-deduction-table-wrap" role="region" aria-label="HDMF loan balances" tabIndex="0">
         <table className="other-deduction-table">
           <thead>
-            <tr><th>Employee</th><th>Loan amount</th><th>Paid</th><th>Remaining balance</th><th>Recorded</th></tr>
+            <tr><th>Employee</th><th>Loan amount</th><th>Paid</th><th>Remaining balance</th><th>Recorded</th>{canDeleteRecords && <th>Actions</th>}</tr>
           </thead>
           <tbody>
             {loans.map((loan) => (
@@ -577,10 +615,22 @@ export default function BranchOtherDeduction({
                 <td>{formatCurrency(loan.amount_paid)}</td>
                 <td>{formatCurrency(loan.balance)}</td>
                 <td>{formatDate(loan.created_at.slice(0, 10))}</td>
+                {canDeleteRecords && (
+                  <td>
+                    <div className="other-deduction-row-actions">
+                      {deleteActionButton(`Delete HDMF loan for ${loan.employee_name}`, () => handleDeleteRecord({
+                        title: 'Delete this HDMF loan?',
+                        message: `Delete ${loan.employee_name}’s HDMF loan of ${formatCurrency(loan.loan_amount)} and all ${formatCurrency(loan.amount_paid)} of its repayments? The repayments are removed from every payroll period.`,
+                        remove: () => deductionApi.deleteHdmfLoan(sessionToken, loan.id),
+                        successMessage: 'HDMF loan and its repayments deleted.'
+                      }))}
+                    </div>
+                  </td>
+                )}
               </tr>
             ))}
             {status === 'ready' && loans.length === 0 && (
-              <tr><td className="employee-empty-state" colSpan="5">No HDMF loans have been recorded.</td></tr>
+              <tr><td className="employee-empty-state" colSpan={canDeleteRecords ? 6 : 5}>No HDMF loans have been recorded.</td></tr>
             )}
           </tbody>
         </table>
@@ -589,7 +639,7 @@ export default function BranchOtherDeduction({
       <div className="other-deduction-history-heading">
         <div>
           <h4>HDMF repayment history</h4>
-          <p>Each repayment is listed with the week it is deducted from payroll.</p>
+          <p>Each repayment is listed with the payroll {periodWord} it is deducted from.</p>
         </div>
         <label className="other-deduction-month-filter">
           <span>History month</span>
@@ -610,7 +660,7 @@ export default function BranchOtherDeduction({
       <div className="other-deduction-table-wrap" role="region" aria-label="HDMF repayment history" tabIndex="0">
         <table className="other-deduction-table">
           <thead>
-            <tr><th>Employee</th><th>Payroll period</th><th>Repayment</th><th>Recorded</th></tr>
+            <tr><th>Employee</th><th>Payroll period</th><th>Repayment</th><th>Recorded</th>{canDeleteRecords && <th>Actions</th>}</tr>
           </thead>
           <tbody>
             {payments.map((payment) => (
@@ -619,10 +669,22 @@ export default function BranchOtherDeduction({
                 <td>{formatDate(payment.period_start)}–{formatDate(payment.period_end)}</td>
                 <td>{formatCurrency(payment.amount)}</td>
                 <td>{formatDate(payment.created_at.slice(0, 10))}</td>
+                {canDeleteRecords && (
+                  <td>
+                    <div className="other-deduction-row-actions">
+                      {deleteActionButton(`Delete HDMF repayment for ${payment.employee_name}`, () => handleDeleteRecord({
+                        title: 'Delete this HDMF repayment?',
+                        message: `Delete ${payment.employee_name}’s ${formatCurrency(payment.amount)} HDMF repayment for ${formatDate(payment.period_start)}–${formatDate(payment.period_end)}? The amount is added back to the loan balance.`,
+                        remove: () => deductionApi.deleteHdmfPayment(sessionToken, payment.id),
+                        successMessage: 'HDMF repayment deleted and loan balance restored.'
+                      }))}
+                    </div>
+                  </td>
+                )}
               </tr>
             ))}
             {status === 'ready' && payments.length === 0 && (
-              <tr><td className="employee-empty-state" colSpan="4">No HDMF repayments have been recorded.</td></tr>
+              <tr><td className="employee-empty-state" colSpan={canDeleteRecords ? 5 : 4}>No HDMF repayments have been recorded.</td></tr>
             )}
           </tbody>
         </table>
@@ -704,7 +766,7 @@ export default function BranchOtherDeduction({
           <div className="other-deduction-table-wrap" role="region" aria-label="Undertime deduction history" tabIndex="0">
             <table className="other-deduction-table">
               <thead>
-                <tr><th>Employee</th><th>Undertime date</th><th>Minutes</th><th>Deduction</th><th>Last updated</th></tr>
+                <tr><th>Employee</th><th>Undertime date</th><th>Minutes</th><th>Deduction</th><th>Last updated</th>{canDeleteRecords && <th>Actions</th>}</tr>
               </thead>
               <tbody>
                 {undertimeDeductions.map((deduction) => (
@@ -714,11 +776,40 @@ export default function BranchOtherDeduction({
                     <td>{deduction.undertime_minutes ?? '—'}</td>
                     <td>{formatCurrency(deduction.amount)}</td>
                     <td>{formatDate(deduction.updated_at.slice(0, 10))}</td>
+                    {canDeleteRecords && (
+                      <td>
+                        <div className="other-deduction-row-actions">
+                          <button
+                            type="button"
+                            className="other-deduction-action-button edit"
+                            aria-label={`Edit undertime for ${deduction.employee_name}`}
+                            title="Edit undertime minutes"
+                            disabled={isSaving || status !== 'ready'}
+                            onClick={() => {
+                              setUndertimeEmployeeCode(deduction.employee_code)
+                              setUndertimeDate(deduction.period_start)
+                              setUndertimeMinutes(String(deduction.undertime_minutes ?? ''))
+                              setError('')
+                              setMessage(`Editing undertime for ${deduction.employee_name} on ${formatDate(deduction.period_start)}. Change the minutes and save to replace it.`)
+                              window.scrollTo({ top: 0, behavior: 'smooth' })
+                            }}
+                          >
+                            <Pencil size={16} aria-hidden="true" />
+                          </button>
+                          {deleteActionButton(`Delete undertime for ${deduction.employee_name}`, () => handleDeleteRecord({
+                            title: 'Delete this undertime record?',
+                            message: `Delete ${deduction.employee_name}’s undertime of ${deduction.undertime_minutes ?? '—'} minutes (${formatCurrency(deduction.amount)}) on ${formatDate(deduction.period_start)}?`,
+                            remove: () => deductionApi.deleteUndertimeRecord(sessionToken, deduction.id),
+                            successMessage: 'Undertime record deleted.'
+                          }))}
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))}
                 {status === 'ready' && undertimeDeductions.length === 0 && (
                   <tr>
-                    <td className="employee-empty-state" colSpan="5">
+                    <td className="employee-empty-state" colSpan={canDeleteRecords ? 6 : 5}>
                       No undertime deductions have been entered in {undertimeMonthRange.name}.
                     </td>
                   </tr>
@@ -732,7 +823,7 @@ export default function BranchOtherDeduction({
           <section className="other-deduction-panel">
             <h4>Record an employee deduction</h4>
             <p className="other-deduction-help">
-              Add a description and amount for the selected employee and payroll week. Each saved entry appears in payroll under Others.
+              Add a description and amount for the selected employee and payroll {periodWord}. Each saved entry appears in payroll under Others.
             </p>
             <form className="other-deduction-form" onSubmit={handleSaveOtherDeduction}>
               <label>
@@ -790,7 +881,7 @@ export default function BranchOtherDeduction({
           <div className="other-deduction-history-heading">
             <div>
               <h4>Other deductions · {otherMonthRange.name}</h4>
-              <p>Each entry is included in the employee’s total deduction for its selected payroll week.</p>
+              <p>Each entry is included in the employee’s total deduction for its selected payroll {periodWord}.</p>
             </div>
             <label className="other-deduction-month-filter">
               <span>History month</span>
@@ -813,7 +904,7 @@ export default function BranchOtherDeduction({
               <thead>
             <tr>
               <th>Employee</th><th>Payroll period</th><th>Description</th><th>Deduction</th><th>Recorded</th>
-              {!isTafiAdmin && <th>Actions</th>}
+              <th>Actions</th>
             </tr>
               </thead>
               <tbody>
@@ -824,37 +915,35 @@ export default function BranchOtherDeduction({
                     <td>{deduction.description}</td>
                     <td>{formatCurrency(deduction.amount)}</td>
                     <td>{formatDate(deduction.created_at.slice(0, 10))}</td>
-                    {!isTafiAdmin && (
-                      <td>
-                        <div className="other-deduction-row-actions">
-                          <button
-                            type="button"
-                            className="other-deduction-action-button edit"
-                            aria-label={`Edit deduction for ${deduction.employee_name}`}
-                            title="Edit deduction"
-                            disabled={isSaving || status !== 'ready'}
-                            onClick={() => startEditingOtherDeduction(deduction)}
-                          >
-                            <Pencil size={16} aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            className="other-deduction-action-button delete"
-                            aria-label={`Delete deduction for ${deduction.employee_name}`}
-                            title="Delete deduction"
-                            disabled={isSaving || status !== 'ready'}
-                            onClick={() => handleDeleteOtherDeduction(deduction)}
-                          >
-                            <Trash2 size={16} aria-hidden="true" />
-                          </button>
-                        </div>
-                      </td>
-                    )}
+                    <td>
+                      <div className="other-deduction-row-actions">
+                        <button
+                          type="button"
+                          className="other-deduction-action-button edit"
+                          aria-label={`Edit deduction for ${deduction.employee_name}`}
+                          title="Edit deduction"
+                          disabled={isSaving || status !== 'ready'}
+                          onClick={() => startEditingOtherDeduction(deduction)}
+                        >
+                          <Pencil size={16} aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          className="other-deduction-action-button delete"
+                          aria-label={`Delete deduction for ${deduction.employee_name}`}
+                          title="Delete deduction"
+                          disabled={isSaving || status !== 'ready'}
+                          onClick={() => handleDeleteOtherDeduction(deduction)}
+                        >
+                          <Trash2 size={16} aria-hidden="true" />
+                        </button>
+                      </div>
+                    </td>
                   </tr>
                 ))}
                 {status === 'ready' && otherDeductions.length === 0 && (
                   <tr>
-                    <td className="employee-empty-state" colSpan={isTafiAdmin ? 5 : 6}>
+                    <td className="employee-empty-state" colSpan={6}>
                       No other deductions have been entered this month.
                     </td>
                   </tr>
@@ -864,7 +953,7 @@ export default function BranchOtherDeduction({
           </div>
         </>
       )}
-      {editingOtherDeduction && !isTafiAdmin && (
+      {editingOtherDeduction && (
         <div
           className="other-deduction-edit-backdrop"
           onMouseDown={(event) => {
@@ -880,7 +969,7 @@ export default function BranchOtherDeduction({
             <div className="other-deduction-edit-heading">
               <div>
                 <h4 id="other-deduction-edit-title">Edit other deduction</h4>
-                <p>Update the employee, payroll week, description, or amount.</p>
+                <p>Update the employee, payroll {periodWord}, description, or amount.</p>
               </div>
               <button
                 type="button"

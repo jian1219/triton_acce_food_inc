@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
-  getBranchAdminContributionPeriodEnabled,
+  getBranchAdminContributionPeriodRangeEnabled,
+  getBranchAdminPayrollFrequency,
   listBranchAttendance,
   listBranchCashAdvancePayments,
   listBranchEmployeeContributions,
@@ -9,7 +10,7 @@ import {
   listBranchPayrollAdditions,
   listBranchUndertimeDeductions
 } from '../../lib/supabase'
-import { getPayrollPeriods } from '../../lib/payrollPeriods'
+import { getPayrollPeriodsForFrequency } from '../../lib/payrollPeriods'
 import { getLocalDateKey } from './branchAttendanceRecords'
 import { getBranchEmployees } from './branchEmployees'
 import { calculateMonthlyPayslip } from './branchPayslipCalculations'
@@ -20,7 +21,7 @@ const getCurrentMonthKey = () => {
   return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`
 }
 
-const getMonthRange = (monthKey) => {
+const getMonthRange = (monthKey, frequency) => {
   const match = /^(\d{4})-(\d{2})$/.exec(monthKey)
   if (!match) throw new Error('Choose a valid payslip month.')
 
@@ -33,7 +34,7 @@ const getMonthRange = (monthKey) => {
   return {
     startDate: getLocalDateKey(firstDay),
     endDate: getLocalDateKey(lastDay),
-    periods: getPayrollPeriods(monthKey),
+    periods: getPayrollPeriodsForFrequency(monthKey, frequency),
     monthLabel: firstDay.toLocaleDateString('en-PH', {
       month: 'long',
       year: 'numeric'
@@ -50,7 +51,9 @@ const getArrayResult = (result, label) => {
 }
 
 const loadPayslipData = async (sessionToken, monthKey) => {
-  const { startDate, endDate, periods } = getMonthRange(monthKey)
+  const { data: frequency, error: frequencyError } = await getBranchAdminPayrollFrequency(sessionToken)
+  if (frequencyError) throw frequencyError
+  const { startDate, endDate, periods } = getMonthRange(monthKey, frequency)
   if (periods.length === 0) throw new Error('No payroll periods were found for that month.')
 
   const [
@@ -70,9 +73,10 @@ const loadPayslipData = async (sessionToken, monthKey) => {
     listBranchOtherDeductions(sessionToken, startDate, endDate),
     listBranchPayrollAdditions(sessionToken, startDate, endDate),
     listBranchUndertimeDeductions(sessionToken, startDate, endDate),
-    ...periods.map((period) => getBranchAdminContributionPeriodEnabled(
+    ...periods.map((period) => getBranchAdminContributionPeriodRangeEnabled(
       sessionToken,
-      period.startDate
+      period.startDate,
+      period.endDate
     ))
   ])
 

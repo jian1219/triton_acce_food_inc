@@ -6965,3 +6965,127 @@ export function listBranchAdminStockMovements(sessionToken, from, to) {
 export function listFinanceBranchStockMovements(sessionToken, branchId, from, to) {
   return callRpc('tafi_admin_list_branch_stock_movements', { p_session_token: sessionToken, p_branch_id: branchId || null, p_from: from, p_to: to }, 'Unable to load branch stock records.')
 }
+
+// Payroll frequency (weekly or semi-monthly) and TAFI Admin payroll corrections.
+const callPayrollRpc = async (functionName, params, fallbackMessage) => {
+  try {
+    const supabaseClient = await getSupabaseClient()
+    return await supabaseClient.rpc(functionName, params)
+  } catch (error) {
+    return {
+      data: null,
+      error: error instanceof Error ? error : new Error(fallbackMessage)
+    }
+  }
+}
+
+export const listTafiAdminBranchPayrollSettings = (sessionToken) => callPayrollRpc(
+  'tafi_admin_list_branch_payroll_settings',
+  { p_session_token: sessionToken },
+  'Unable to load branch payroll settings.'
+)
+
+export const listGuestBranchPayrollSettings = (sessionToken) => callPayrollRpc(
+  'guest_list_branch_payroll_settings',
+  { p_session_token: sessionToken },
+  'Unable to load branch payroll settings.'
+)
+
+export const getBranchAdminPayrollFrequency = (sessionToken) => callPayrollRpc(
+  'branch_admin_get_payroll_frequency',
+  { p_session_token: sessionToken },
+  'Unable to load the branch payroll frequency.'
+)
+
+export const setTafiAdminBranchPayrollFrequency = (sessionToken, branchId, payrollFrequency) => callPayrollRpc(
+  'tafi_admin_set_branch_payroll_frequency',
+  { p_session_token: sessionToken, p_branch_id: branchId, p_payroll_frequency: payrollFrequency },
+  'Unable to save the branch payroll frequency.'
+)
+
+export const getBranchAdminContributionPeriodRangeEnabled = (sessionToken, periodStart, periodEnd) => callPayrollRpc(
+  'branch_admin_is_contribution_period_range_enabled',
+  { p_session_token: sessionToken, p_period_start: periodStart, p_period_end: periodEnd },
+  'Unable to check the contribution schedule.'
+)
+
+export const updateTafiAdminOtherDeduction = (sessionToken, branchId, deductionId, deduction) => callPayrollRpc(
+  'tafi_admin_update_other_deduction',
+  {
+    p_session_token: sessionToken,
+    p_branch_id: branchId,
+    p_deduction_id: deductionId,
+    p_employee_code: deduction.employeeCode,
+    p_period_start: deduction.periodStart,
+    p_period_end: deduction.periodEnd,
+    p_description: deduction.description,
+    p_amount: deduction.amount
+  },
+  'Unable to update the other deduction.'
+)
+
+export const deleteTafiAdminOtherDeduction = (sessionToken, branchId, deductionId) => callPayrollRpc(
+  'tafi_admin_delete_other_deduction',
+  { p_session_token: sessionToken, p_branch_id: branchId, p_deduction_id: deductionId },
+  'Unable to delete the other deduction.'
+)
+
+export const updateTafiAdminCashAdvanceLoan = (sessionToken, branchId, advanceId, advance) => callPayrollRpc(
+  'tafi_admin_update_cash_advance_loan',
+  {
+    p_session_token: sessionToken,
+    p_branch_id: branchId,
+    p_advance_id: advanceId,
+    p_advance_date: advance.advanceDate,
+    p_advance_amount: advance.advanceAmount
+  },
+  'Unable to update the cash advance.'
+)
+
+export const deleteTafiAdminCashAdvanceLoan = (sessionToken, branchId, advanceId) => callPayrollRpc(
+  'tafi_admin_delete_cash_advance_loan',
+  { p_session_token: sessionToken, p_branch_id: branchId, p_advance_id: advanceId },
+  'Unable to delete the cash advance.'
+)
+
+export const deleteTafiAdminHdmfPayment = (sessionToken, branchId, paymentId) => callPayrollRpc(
+  'tafi_admin_delete_hdmf_payment',
+  { p_session_token: sessionToken, p_branch_id: branchId, p_payment_id: paymentId },
+  'Unable to delete the HDMF repayment.'
+)
+
+export const deleteTafiAdminHdmfLoan = (sessionToken, branchId, loanId) => callPayrollRpc(
+  'tafi_admin_delete_hdmf_loan',
+  { p_session_token: sessionToken, p_branch_id: branchId, p_loan_id: loanId },
+  'Unable to delete the HDMF loan.'
+)
+
+export const deleteTafiAdminUndertimeRecord = (sessionToken, branchId, deductionId) => callPayrollRpc(
+  'tafi_admin_delete_undertime_record',
+  { p_session_token: sessionToken, p_branch_id: branchId, p_deduction_id: deductionId },
+  'Unable to delete the undertime record.'
+)
+
+export const deleteTafiAdminOvertimeHours = (sessionToken, branchId, overtime) => callPayrollRpc(
+  'tafi_admin_delete_other_overtime_hours',
+  {
+    p_session_token: sessionToken,
+    p_branch_id: branchId,
+    p_employee_code: overtime.employeeCode,
+    p_period_start: overtime.periodStart,
+    p_period_end: overtime.periodEnd
+  },
+  'Unable to delete the overtime hours.'
+)
+
+export const getTafiAdminContributionSchedule = (sessionToken, monthStart) => callPayrollRpc(
+  'tafi_admin_get_contribution_schedule',
+  { p_session_token: sessionToken, p_month_start: monthStart },
+  'Unable to load the contribution schedule.'
+)
+
+export const saveTafiAdminSemiMonthlyContributionSchedule = (sessionToken, monthStart, enabledPeriodStarts) => callPayrollRpc(
+  'tafi_admin_save_semi_monthly_contribution_schedule',
+  { p_session_token: sessionToken, p_month_start: monthStart, p_enabled_period_starts: enabledPeriodStarts },
+  'Unable to save the semi-monthly contribution schedule.'
+)

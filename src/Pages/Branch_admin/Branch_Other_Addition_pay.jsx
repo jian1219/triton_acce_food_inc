@@ -8,19 +8,11 @@ import {
 } from '../../lib/supabase'
 import { getBranchEmployees } from './branchEmployees'
 import { getLocalDateKey } from './branchAttendanceRecords'
-import { getPayrollPeriods } from '../../lib/payrollPeriods'
+import { getPayrollPeriodDates, getPayrollPeriodsForFrequency } from '../../lib/payrollPeriods'
+import { useBranchPayrollFrequency } from '../../lib/useBranchPayrollFrequency'
 
 const today = new Date()
 const currentMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`
-const weekdays = [
-  { key: 1, label: 'Monday' },
-  { key: 2, label: 'Tuesday' },
-  { key: 3, label: 'Wednesday' },
-  { key: 4, label: 'Thursday' },
-  { key: 5, label: 'Friday' },
-  { key: 6, label: 'Saturday' },
-  { key: 0, label: 'Sunday' }
-]
 
 const formatCurrency = (amount) => Number(amount).toLocaleString('en-PH', {
   style: 'currency',
@@ -41,18 +33,6 @@ const formatWeekdayDate = (dateKey) => new Date(`${dateKey}T12:00:00`).toLocaleD
   weekday: 'long'
 })
 
-const getPayrollWeeks = (monthKey) => {
-  return getPayrollPeriods(monthKey)
-}
-
-const getWeekDates = (week) => {
-  if (!week) return {}
-  const dates = {}
-  for (let date = new Date(`${week.startDate}T12:00:00`); date <= new Date(`${week.endDate}T12:00:00`); date.setDate(date.getDate() + 1)) {
-    dates[date.getDay()] = getLocalDateKey(date)
-  }
-  return dates
-}
 
 const getOvertimeKey = (employeeCode, date) => `${employeeCode}:${date}`
 
@@ -71,7 +51,11 @@ export default function BranchOtherAdditionPay({ branchName = 'Bansasi Branch', 
   const [editingOvertimeKey, setEditingOvertimeKey] = useState('')
   const overtimeFormRef = useRef(null)
   const sessionToken = branchAdmin?.session_token
-  const payrollWeeks = useMemo(() => getPayrollWeeks(selectedMonth), [selectedMonth])
+  const { frequency: payrollFrequency } = useBranchPayrollFrequency(sessionToken)
+  const payrollWeeks = useMemo(
+    () => getPayrollPeriodsForFrequency(selectedMonth, payrollFrequency),
+    [selectedMonth, payrollFrequency]
+  )
 
   const fetchData = useCallback(async (monthKey) => {
     if (!sessionToken) return { employees: [], overtimeHours: [], error: null }
@@ -131,16 +115,10 @@ export default function BranchOtherAdditionPay({ branchName = 'Bansasi Branch', 
     year: 'numeric'
   })
   const selectedEmployee = employees.find((employee) => employee.id === employeeCode)
-  const weekDates = getWeekDates(selectedWeek)
-  const selectedWeekOvertime = weekdays.flatMap((day) => {
-    const date = weekDates[day.key]
-    if (!date) return []
-    return [{
-      ...day,
-      date,
-      hours: overtimeHours[getOvertimeKey(employeeCode, date)] ?? ''
-    }]
-  })
+  const selectedWeekOvertime = getPayrollPeriodDates(selectedWeek).map((day) => ({
+    ...day,
+    hours: overtimeHours[getOvertimeKey(employeeCode, day.date)] ?? ''
+  }))
   const totalOvertimeHours = selectedWeekOvertime.reduce((total, day) => total + (Number(day.hours) || 0), 0)
   const overtimePay = selectedEmployee
     ? Math.round((Number(selectedEmployee.dailyRate) / 8 * totalOvertimeHours) * 100) / 100
@@ -196,7 +174,7 @@ export default function BranchOtherAdditionPay({ branchName = 'Bansasi Branch', 
     setError('')
     setMessage('')
     if (!sessionToken || !employeeCode || !selectedWeek || selectedWeekOvertime.length === 0) {
-      setError('Choose an employee and payroll week before entering overtime hours.')
+      setError('Choose an employee and payroll period before entering overtime hours.')
       return
     }
 
@@ -235,7 +213,7 @@ export default function BranchOtherAdditionPay({ branchName = 'Bansasi Branch', 
       ])))
       setStatus('ready')
       setEditingOvertimeKey('')
-      setMessage(`${editingOvertimeKey ? 'Updated' : 'Saved'} ${totalOvertimeHours} overtime hours. ${formatCurrency(overtimePay)} will be included in the selected week’s payroll.`)
+      setMessage(`${editingOvertimeKey ? 'Updated' : 'Saved'} ${totalOvertimeHours} overtime hours. ${formatCurrency(overtimePay)} will be included in the selected period’s payroll.`)
     }
     setIsSaving(false)
   }
@@ -245,7 +223,7 @@ export default function BranchOtherAdditionPay({ branchName = 'Bansasi Branch', 
     const periodLabel = `${formatWeekdayDate(group.week.startDate)} to ${formatWeekdayDate(group.week.endDate)}`
     if (!await confirm({
       title: 'Delete these overtime hours?',
-      message: `Delete all ${group.totalHours.toFixed(2)} overtime hours for ${group.employeeName} during ${periodLabel}? This will update the selected week’s payroll and cannot be undone.`,
+      message: `Delete all ${group.totalHours.toFixed(2)} overtime hours for ${group.employeeName} during ${periodLabel}? This will update the selected period’s payroll and cannot be undone.`,
       confirmLabel: 'Delete'
     })) return
 
@@ -353,27 +331,24 @@ export default function BranchOtherAdditionPay({ branchName = 'Bansasi Branch', 
             </select>
           </label>
           <div className="overtime-hours-entry">
-              {weekdays.map((day) => {
-                const date = weekDates[day.key]
-                return (
-                  <label key={day.key} className={!date ? 'overtime-hours-day unavailable' : 'overtime-hours-day'}>
-                    <span>{day.label}{date ? ` · ${formatDate(date)}` : ''}</span>
-                    <input
-                      type="number"
-                      min="0"
-                      max="24"
-                      step="0.25"
-                      value={date ? overtimeHours[getOvertimeKey(employeeCode, date)] ?? '' : ''}
-                      onChange={(event) => setOvertimeHours((current) => ({
-                        ...current,
-                        [getOvertimeKey(employeeCode, date)]: event.target.value
-                      }))}
-                      disabled={!date || status !== 'ready'}
-                      placeholder={date ? 'Hours' : 'No date'}
-                    />
-                  </label>
-                )
-              })}
+              {selectedWeekOvertime.map((day) => (
+                <label key={day.date} className="overtime-hours-day">
+                  <span>{day.label} · {formatDate(day.date)}</span>
+                  <input
+                    type="number"
+                    min="0"
+                    max="24"
+                    step="0.25"
+                    value={day.hours}
+                    onChange={(event) => setOvertimeHours((current) => ({
+                      ...current,
+                      [getOvertimeKey(employeeCode, day.date)]: event.target.value
+                    }))}
+                    disabled={status !== 'ready'}
+                    placeholder="Hours"
+                  />
+                </label>
+              ))}
               <div className="overtime-hours-total">
                 <span>Total hours</span><strong>{totalOvertimeHours.toFixed(2)}</strong>
                 <span>Calculated overtime pay</span><strong>{formatCurrency(overtimePay)}</strong>

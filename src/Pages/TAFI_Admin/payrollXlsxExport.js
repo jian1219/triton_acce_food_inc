@@ -148,7 +148,8 @@ const restoreTemplateDrawings = async (
   extraRows,
   extraColumns,
   coveredPeriod,
-  branchDetails
+  branchDetails,
+  payrollTitle
 ) => {
   const { strFromU8, strToU8, unzipSync, zipSync } = await import('fflate')
   const templateFiles = unzipSync(new Uint8Array(templateBuffer))
@@ -208,6 +209,13 @@ const restoreTemplateDrawings = async (
         Number(column) >= 4 ? `${open}${Number(column) + extraColumns}${close}` : match
       )
     )
+  }
+
+  if (payrollTitle !== 'WEEKLY PAYROLL') {
+    if (!drawingXml.includes('<a:t>WEEKLY PAYROLL</a:t>')) {
+      throw new Error('The workbook template does not contain its payroll title.')
+    }
+    drawingXml = drawingXml.replace('<a:t>WEEKLY PAYROLL</a:t>', `<a:t>${payrollTitle}</a:t>`)
   }
 
   let hasCoveredPeriod = false
@@ -316,19 +324,23 @@ export async function downloadPayrollWorkbook({
     })
   }
 
+  const isSemiMonthly = selectedWeek.frequency === 'semi_monthly'
+  const payrollTitle = isSemiMonthly ? 'SEMI-MONTHLY PAYROLL' : 'WEEKLY PAYROLL'
   const weekLabel = `${selectedWeek.label} (${selectedWeek.startDay}-${selectedWeek.endDay})`
   const normalizedBranchName = branchName || 'Branch'
   const branchDetails = getBranchPayrollDetails(normalizedBranchName)
   const branchSlug = normalizedBranchName.toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '') || 'branch'
-  const periodFileName = selectedWeek.type === 'week'
-    ? `week-${selectedWeek.weekNumber}`
-    : `covered-${selectedWeek.startDay}-${selectedWeek.endDay}`
+  const periodFileName = isSemiMonthly
+    ? `semi-monthly-${selectedWeek.index === 0 ? '1st' : '2nd'}-${selectedWeek.startDay}-${selectedWeek.endDay}`
+    : selectedWeek.type === 'week'
+      ? `week-${selectedWeek.weekNumber}`
+      : `covered-${selectedWeek.startDay}-${selectedWeek.endDay}`
   const fileName = `payroll-${branchSlug}-${selectedMonth}-${periodFileName}.xlsx`
   workbook.creator = 'TAFI Admin'
   workbook.title = `${normalizedBranchName} payroll - ${payrollMonthLabel} ${weekLabel}`
-  workbook.subject = `Weekly payroll for ${normalizedBranchName}, ${payrollMonthLabel}, ${weekLabel}`
+  workbook.subject = `${isSemiMonthly ? 'Semi-monthly' : 'Weekly'} payroll for ${normalizedBranchName}, ${payrollMonthLabel}, ${weekLabel}`
 
   const formatDate = (dateKey) => {
     const [year, month, day] = dateKey.split('-').map(Number)
@@ -346,7 +358,8 @@ export async function downloadPayrollWorkbook({
     extraRows,
     1,
     coveredPeriod,
-    branchDetails
+    branchDetails,
+    payrollTitle
   )
   downloadFile(fileName, new Blob([completeWorkbook], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
