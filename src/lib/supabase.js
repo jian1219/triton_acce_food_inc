@@ -7089,3 +7089,31 @@ export const saveTafiAdminSemiMonthlyContributionSchedule = (sessionToken, month
   { p_session_token: sessionToken, p_month_start: monthStart, p_enabled_period_starts: enabledPeriodStarts },
   'Unable to save the semi-monthly contribution schedule.'
 )
+
+// Royalty fee billing receipt images (TAFI Admin and Accountant).
+export function uploadFinanceRoyaltyFeeReceipt(sessionToken, receipt) {
+  return callRpc('tafi_admin_upload_royalty_fee_receipt', {
+    p_session_token: sessionToken,
+    p_billing_id: receipt.billingId,
+    p_payment_part: receipt.paymentPart,
+    p_file_name: receipt.fileName,
+    p_content_type: receipt.contentType,
+    p_file_base64: receipt.fileBase64
+  }, 'Unable to upload the receipt image.')
+}
+
+export function listFinanceRoyaltyFeeReceipts(sessionToken, billingId) {
+  return callRpc('tafi_admin_list_royalty_fee_receipts', { p_session_token: sessionToken, p_billing_id: billingId }, 'Unable to load the receipts.')
+}
+
+export function countFinanceRoyaltyFeeReceipts(sessionToken, year) {
+  return callRpc('tafi_admin_count_royalty_fee_receipts', { p_session_token: sessionToken, p_year: year }, 'Unable to load receipt counts.')
+}
+
+export function getFinanceRoyaltyFeeReceipt(sessionToken, receiptId) {
+  return callRpc('tafi_admin_get_royalty_fee_receipt', { p_session_token: sessionToken, p_receipt_id: receiptId }, 'Unable to load the receipt image.')
+}
+
+export function deleteFinanceRoyaltyFeeReceipt(sessionToken, receiptId) {
+  return callRpc('tafi_admin_delete_royalty_fee_receipt', { p_session_token: sessionToken, p_receipt_id: receiptId }, 'Unable to delete the receipt.')
+}

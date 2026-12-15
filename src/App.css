@@ -21822,3 +21822,57 @@ fieldset.employee-emergency-contact-box {
 .royalty-filter-clear {
   height: 38px;
 }
+
+/* Royalty fee billing: clickable rows, details panel and receipt images */
+.royalty-table tr.royalty-row-clickable { cursor: pointer; }
+.royalty-table tr.royalty-row-clickable:hover > *,
+.royalty-table tr.royalty-row-clickable:focus-visible > * { background: #f6f1fc; }
+.royalty-table tr.royalty-row-clickable:focus-visible { outline: 2px solid #8a63b8; outline-offset: -2px; }
+.royalty-receipt-count { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: #efe9f8; color: #4a3577; font-weight: 800; font-size: 0.78rem; }
+.royalty-details { max-width: 1080px; }
+.royalty-details-head-actions { display: flex; align-items: center; gap: 8px; }
+.royalty-detail-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.royalty-detail-summary .royalty-detail-field { padding: 10px 12px; border: 1px solid #ece6f5; border-radius: 12px; background: #fbf9fe; }
+.royalty-detail-summary .royalty-detail-field strong { font-size: 1.05rem; color: #251c3d; }
+.royalty-detail-field { display: grid; gap: 2px; min-width: 0; }
+.royalty-detail-field > span { color: #64748b; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; }
+.royalty-detail-field > strong { color: #1f2937; font-size: 0.92rem; overflow-wrap: anywhere; white-space: pre-wrap; }
+.royalty-detail-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.royalty-detail-payment { padding: 12px 14px; border: 1px solid #ece6f5; border-radius: 14px; background: #fff; }
+.royalty-detail-payment header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.royalty-detail-payment h4 { margin: 0; color: #4a3577; font-size: 0.9rem; }
+.royalty-detail-amount { margin: 4px 0 10px; color: #251c3d; font-size: 1.2rem; font-weight: 800; }
+.royalty-receipts { display: grid; gap: 12px; padding-top: 14px; border-top: 1px solid #ece6f5; }
+.royalty-receipts-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.royalty-receipts-head h4 { margin: 0; color: #251c3d; }
+.royalty-receipts-head p { margin: 2px 0 0; color: #64748b; font-size: 0.82rem; }
+.royalty-receipts-upload { display: flex; align-items: flex-end; gap: 10px; }
+.royalty-receipt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.royalty-receipt-card { position: relative; display: grid; overflow: hidden; border: 1px solid #ece6f5; border-radius: 14px; background: #fff; }
+.royalty-receipt-thumb { display: grid; place-items: center; height: 150px; padding: 0; border: 0; background: #f4f1f9; color: #64748b; font-size: 0.8rem; cursor: zoom-in; }
+.royalty-receipt-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.royalty-receipt-thumb.is-static { cursor: default; }
+.royalty-receipt-meta { display: grid; gap: 3px; padding: 8px 10px 10px; min-width: 0; }
+.royalty-receipt-meta strong { overflow: hidden; color: #1f2937; font-size: 0.82rem; text-overflow: ellipsis; white-space: nowrap; }
+.royalty-receipt-meta small { color: #64748b; font-size: 0.72rem; }
+.royalty-receipt-part { justify-self: start; padding: 1px 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 800; }
+.royalty-receipt-part.is-check { background: #e3effc; color: #1f5c99; }
+.royalty-receipt-part.is-cash { background: #dff4ea; color: #1d6b51; }
+.royalty-receipt-part.is-other { background: #f1f5f9; color: #475569; }
+.royalty-receipt-delete { position: absolute; top: 6px; right: 6px; background: rgba(255, 255, 255, 0.92); }
+.royalty-viewer { position: fixed; inset: 0; z-index: 1300; display: grid; grid-template-rows: auto 1fr; background: rgba(15, 12, 24, 0.92); }
+.royalty-viewer-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; color: #fff; }
+.royalty-viewer-bar strong { display: block; }
+.royalty-viewer-bar small { color: #cbd5e1; }
+.royalty-viewer-actions { display: flex; align-items: center; gap: 8px; }
+.royalty-viewer-actions .tuna-button.ghost { background: #fff; text-decoration: none; }
+.royalty-viewer-stage { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; min-height: 0; padding: 0 12px 16px; }
+.royalty-viewer-stage img { justify-self: center; max-width: 100%; max-height: calc(100vh - 110px); object-fit: contain; border-radius: 8px; background: #fff; }
+.royalty-viewer-stage p { justify-self: center; color: #e2e8f0; }
+.royalty-viewer-nav { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.14); color: #fff; cursor: pointer; }
+.royalty-viewer-nav:disabled { opacity: 0.3; cursor: default; }
+@media (max-width: 720px) {
+  .royalty-detail-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .royalty-detail-grid { grid-template-columns: 1fr; }
+  .royalty-receipts-upload { width: 100%; flex-wrap: wrap; }
+}

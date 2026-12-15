@@ -188,6 +188,9 @@ async function migrate(db, confirmed) {
       throw new Error(`${m.file} failed and was rolled back: ${error.message}`)
     }
   }
+  // New or changed functions are invisible to the app until the API reloads its schema cache.
+  await db.query(`notify pgrst, 'reload schema'`)
+  console.log('Asked the API to reload its schema cache.')
 }
 
 function newMigration(name) {

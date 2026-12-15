@@ -10,7 +10,7 @@ import {
 	saveTafiAdminSemiMonthlyContributionSchedule
 } from '../../lib/supabase'
 import {
-	PAYROLL_FREQUENCIES,
+	getPayrollFrequencyLabel,
 	getPayrollPeriodsForFrequency,
 	normalizePayrollFrequency
 } from '../../lib/payrollPeriods'
@@ -47,7 +47,6 @@ export default function TafiEmployeeContributions({ sessionToken }) {
 	const [savingEmployeeKey, setSavingEmployeeKey] = useState('')
 	const [scheduleMonth, setScheduleMonth] = useState(getCurrentMonthKey)
 	const [branchFrequencies, setBranchFrequencies] = useState({})
-	const [scheduleFrequency, setScheduleFrequency] = useState('weekly')
 	const [enabledPeriodStarts, setEnabledPeriodStarts] = useState([])
 	const [enabledSemiMonthlyStarts, setEnabledSemiMonthlyStarts] = useState([])
 	const [scheduleStatus, setScheduleStatus] = useState('loading')
@@ -63,6 +62,8 @@ export default function TafiEmployeeContributions({ sessionToken }) {
 		() => getPayrollPeriodsForFrequency(scheduleMonth, 'semi_monthly'),
 		[scheduleMonth]
 	)
+	// The schedule follows the selected branch's payroll frequency, set on the payroll page.
+	const scheduleFrequency = normalizePayrollFrequency(branchFrequencies[selectedBranchId])
 	const isSemiMonthlySchedule = scheduleFrequency === 'semi_monthly'
 	const contributionPeriods = isSemiMonthlySchedule ? semiMonthlyContributionPeriods : weeklyContributionPeriods
 	const scheduleEnabledStarts = isSemiMonthlySchedule ? enabledSemiMonthlyStarts : enabledPeriodStarts
@@ -432,21 +433,29 @@ export default function TafiEmployeeContributions({ sessionToken }) {
 				<div className="contribution-schedule-panel" role="tabpanel">
 					<div className="employee-directory-tools tafi-employee-directory-tools">
 						<label className="employee-filter-label pl-3">
-							<span>Payroll type</span>
+							<span>Branch</span>
 							<select
-								value={scheduleFrequency}
+								value={selectedBranchId}
 								onChange={(event) => {
-									setScheduleFrequency(event.target.value)
+									setSelectedBranchId(event.target.value)
 									setScheduleMessage('')
 									setScheduleError('')
 								}}
-								disabled={isSavingSchedule}
+								disabled={directoryStatus !== 'ready' || branches.length === 0 || isSavingSchedule}
 							>
-								{PAYROLL_FREQUENCIES.map((frequency) => (
-									<option key={frequency.value} value={frequency.value}>{frequency.label} payroll</option>
+								{branches.length === 0 && <option value="">No branches available</option>}
+								{branches.map((branch) => (
+									<option key={branch.branch_id} value={branch.branch_id}>
+										{branch.branch_name} · {getPayrollFrequencyLabel(branchFrequencies[branch.branch_id])}
+									</option>
 								))}
 							</select>
 						</label>
+						<div className="employee-filter-label pl-3">
+							<span>Payroll type</span>
+							<strong>{getPayrollFrequencyLabel(scheduleFrequency)} payroll</strong>
+							<small>Set from the branch’s payroll frequency on the payroll page.</small>
+						</div>
 						<label className="employee-filter-label pl-3">
 							<span>Payroll month</span>
 							<input

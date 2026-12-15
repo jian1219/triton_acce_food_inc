@@ -52,7 +52,7 @@ export default function TafiCashAdvance({ sessionToken, readOnly = false }) {
 	const [advanceDate, setAdvanceDate] = useState(() => getLocalDateKey(today))
 	const [advanceAmount, setAdvanceAmount] = useState('')
 	const [selectedMonth, setSelectedMonth] = useState(currentMonth)
-	const [advanceStatusFilter, setAdvanceStatusFilter] = useState('all')
+	const [advanceStatusFilter, setAdvanceStatusFilter] = useState('unpaid')
 	const [isLoadingDirectory, setIsLoadingDirectory] = useState(true)
 	const [status, setStatus] = useState('loading')
 	const [error, setError] = useState('')
@@ -79,13 +79,13 @@ export default function TafiCashAdvance({ sessionToken, readOnly = false }) {
 		? employeeCode
 		: employees[0]?.id ?? ''
 	const visibleAdvances = useMemo(() => {
-		if (!readOnly || advanceStatusFilter === 'all') return advances
+		if (advanceStatusFilter === 'all') return advances
 		return advances.filter((advance) => (
 			advanceStatusFilter === 'paid'
 				? Number(advance.balance) <= 0
 				: Number(advance.balance) > 0
 		))
-	}, [advanceStatusFilter, advances, readOnly])
+	}, [advanceStatusFilter, advances])
 
 	const fetchData = useCallback(async (branchId, monthKey) => {
 		const [year, month] = monthKey.split('-').map(Number)
@@ -426,19 +426,17 @@ export default function TafiCashAdvance({ sessionToken, readOnly = false }) {
 						: `Enter each ${periodWord}’s amount, then save that employee’s deduction schedule. Repayments stay editable after the balance is paid so mistakes can be corrected.`}</p>
 				</div>
 				<div className="cash-advance-monitor-filters">
-					{readOnly && (
-						<label className="cash-advance-month-control">
-							<span>Payment status</span>
-							<select
-								value={advanceStatusFilter}
-								onChange={(event) => setAdvanceStatusFilter(event.target.value)}
-							>
-								<option value="all">All</option>
-								<option value="paid">Paid</option>
-								<option value="unpaid">Unpaid</option>
-							</select>
-						</label>
-					)}
+					<label className="cash-advance-month-control">
+						<span>Payment status</span>
+						<select
+							value={advanceStatusFilter}
+							onChange={(event) => setAdvanceStatusFilter(event.target.value)}
+						>
+							<option value="unpaid">Unpaid</option>
+							<option value="paid">Paid</option>
+							<option value="all">All</option>
+						</select>
+					</label>
 					<label className="cash-advance-month-control">
 						<span>Monitoring month</span>
 						<input

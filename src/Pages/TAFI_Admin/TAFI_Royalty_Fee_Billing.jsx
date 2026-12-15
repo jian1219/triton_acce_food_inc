@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Banknote, CalendarClock, ChevronLeft, ChevronRight, Download, FilePlus2, Landmark, Pencil, Percent, RefreshCw, Save, Trash2, X } from 'lucide-react'
+import { Banknote, CalendarClock, ChevronLeft, ChevronRight, Download, FilePlus2, Landmark, Paperclip, Pencil, Percent, RefreshCw, Save, Trash2, X } from 'lucide-react'
 import { FinanceBranchHero } from '../../components/financeWorkspace'
 import { formatPesoCents, manilaToday, monthLabel } from '../../lib/branchFinance'
 import { withoutHeadOffice } from '../../lib/branches'
-import { deleteFinanceRoyaltyFeeBilling, listFinanceRoyaltyFeeBillings, saveFinanceRoyaltyFeeBilling } from '../../lib/supabase'
+import { countFinanceRoyaltyFeeReceipts, deleteFinanceRoyaltyFeeBilling, listFinanceRoyaltyFeeBillings, saveFinanceRoyaltyFeeBilling } from '../../lib/supabase'
+import RoyaltyBillingDetails, { PendingRoyaltyReceipts, RoyaltyReceipts } from './RoyaltyBillingDetails'
+import { uploadRoyaltyReceiptFiles } from '../../lib/royaltyReceipts'
 import { PAYMENT_STATUSES, ROYALTY_RATES, rateLabel, royaltyBreakdown, sumBreakdowns } from '../../lib/tunaRoyalty'
 
 const AMOUNT_PATTERN = /^\d{0,12}(\.\d{0,2})?$/
@@ -54,7 +56,10 @@ function RoyaltyBreakdown({ breakdown, rate }) {
   )
 }
 
-function BillingEditor({ row, defaultRate, isSaving, error, onClose, onSave, onDelete }) {
+function BillingEditor({ row, defaultRate, isSaving, saveProgress, error, sessionToken, onClose, onSave, onDelete, onReceiptsChanged }) {
+  const [pendingReceipts, setPendingReceipts] = useState([])
+  const [receiptsBusy, setReceiptsBusy] = useState(false)
+  const isBusy = isSaving || receiptsBusy
   const [form, setForm] = useState(() => ({
     subtotal: row.billing_id ? String(Number(row.subtotal)) : '',
     royalty_rate: row.billing_id ? Number(row.royalty_rate) : defaultRate,
@@ -77,18 +82,18 @@ function BillingEditor({ row, defaultRate, isSaving, error, onClose, onSave, onD
   const submit = (event) => {
     event.preventDefault()
     if (form.subtotal === '' || !AMOUNT_PATTERN.test(form.subtotal)) return
-    onSave({ ...form, subtotal: Number(form.subtotal), branch_id: row.branch_id, month_key: monthKey })
+    onSave({ ...form, subtotal: Number(form.subtotal), branch_id: row.branch_id, month_key: monthKey }, pendingReceipts)
   }
 
   return (
-    <div className="royalty-modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && !isSaving && onClose()}>
+    <div className="royalty-modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && !isBusy && onClose()}>
       <form className="royalty-modal" role="dialog" aria-modal="true" aria-labelledby="royalty-modal-title" onSubmit={submit}>
         <header className="royalty-modal-head">
           <div>
             <p>{row.billing_id ? 'Edit billing' : 'New billing'}</p>
             <h3 id="royalty-modal-title">{monthLabel(monthKey)} · {row.branch_name}</h3>
           </div>
-          <button type="button" className="royalty-icon-button" onClick={onClose} disabled={isSaving} aria-label="Close"><X size={18} /></button>
+          <button type="button" className="royalty-icon-button" onClick={onClose} disabled={isBusy} aria-label="Close"><X size={18} /></button>
         </header>
 
         <div className="royalty-modal-body">
@@ -165,18 +170,29 @@ function BillingEditor({ row, defaultRate, isSaving, error, onClose, onSave, onD
           <RoyaltyBreakdown breakdown={breakdown} rate={form.royalty_rate} />
         </div>
 
+        {row.billing_id ? (
+          <RoyaltyReceipts
+            billingId={row.billing_id}
+            sessionToken={sessionToken}
+            onReceiptsChanged={onReceiptsChanged}
+            onBusyChange={setReceiptsBusy}
+          />
+        ) : (
+          <PendingRoyaltyReceipts items={pendingReceipts} onChange={setPendingReceipts} disabled={isSaving} />
+        )}
+
         {error && <p className="tuna-message is-error" role="alert">{error}</p>}
 
         <footer className="royalty-modal-foot">
           {row.billing_id && (
-            <button type="button" className="tuna-button danger" onClick={onDelete} disabled={isSaving}>
+            <button type="button" className="tuna-button danger" onClick={onDelete} disabled={isBusy}>
               <Trash2 size={15} aria-hidden="true" /> Delete
             </button>
           )}
           {row.updated_by_role && <small>Last saved by {row.updated_by_role}{row.updated_at ? ` · ${new Date(row.updated_at).toLocaleString('en-PH')}` : ''}</small>}
-          <button type="button" className="tuna-button ghost" onClick={onClose} disabled={isSaving}>Cancel</button>
-          <button type="submit" className="tuna-button primary" disabled={isSaving || form.subtotal === ''}>
-            <Save size={15} aria-hidden="true" /> {isSaving ? 'Saving…' : 'Save billing'}
+          <button type="button" className="tuna-button ghost" onClick={onClose} disabled={isBusy}>Cancel</button>
+          <button type="submit" className="tuna-button primary" disabled={isBusy || form.subtotal === ''}>
+            <Save size={15} aria-hidden="true" /> {isSaving ? (saveProgress || 'Saving…') : 'Save billing'}
           </button>
         </footer>
       </form>
@@ -194,8 +210,11 @@ export default function TafiRoyaltyFeeBilling({ sessionToken, roleLabel = 'TAFI 
   const [rateFilter, setRateFilter] = useState(ALL)
   const [reloadCount, setReloadCount] = useState(0)
   const [editing, setEditing] = useState(null)
+  const [viewing, setViewing] = useState(null)
+  const [receiptCounts, setReceiptCounts] = useState({})
   const [editorError, setEditorError] = useState('')
   const [isSaving, setIsSaving] = useState(false)
+  const [saveProgress, setSaveProgress] = useState('')
   const [isExporting, setIsExporting] = useState(false)
   const [notice, setNotice] = useState('')
   const [result, setResult] = useState({ key: '', rows: [], error: '' })
@@ -205,9 +224,13 @@ export default function TafiRoyaltyFeeBilling({ sessionToken, roleLabel = 'TAFI 
 
   useEffect(() => {
     let cancelled = false
-    listFinanceRoyaltyFeeBillings(sessionToken, year).then(({ data, error }) => {
+    Promise.all([
+      listFinanceRoyaltyFeeBillings(sessionToken, year),
+      countFinanceRoyaltyFeeReceipts(sessionToken, year)
+    ]).then(([{ data, error }, counts]) => {
       if (cancelled) return
-      setResult({ key: requestKey, rows: withoutHeadOffice(data ?? []), error: error?.message || '' })
+      setReceiptCounts(Object.fromEntries((counts.data ?? []).map((item) => [item.billing_id, item.receipt_count])))
+      setResult({ key: requestKey, rows: withoutHeadOffice(data ?? []), error: error?.message || counts.error?.message || '' })
     })
     return () => { cancelled = true }
   }, [requestKey, sessionToken, year])
@@ -253,19 +276,41 @@ export default function TafiRoyaltyFeeBilling({ sessionToken, roleLabel = 'TAFI 
   const openEditor = (row) => {
     setEditorError('')
     setNotice('')
+    setViewing(null)
     setEditing(row)
   }
 
-  const saveBilling = async (billing) => {
+  const openRow = (row) => {
+    if (!row.billing_id) {
+      openEditor(row)
+      return
+    }
+    setNotice('')
+    setViewing(row)
+  }
+
+  const saveBilling = async (billing, pendingReceipts = []) => {
     setIsSaving(true)
     setEditorError('')
-    const { error } = await saveFinanceRoyaltyFeeBilling(sessionToken, billing)
-    setIsSaving(false)
+    const { data: billingId, error } = await saveFinanceRoyaltyFeeBilling(sessionToken, billing)
     if (error) {
+      setIsSaving(false)
       setEditorError(error.message || 'Unable to save the billing.')
       return
     }
-    setNotice(`${monthLabel(billing.month_key)} royalty fee for ${editing.branch_name} saved.`)
+    let receiptNote = ''
+    if (pendingReceipts.length > 0 && billingId) {
+      const { uploaded, failures } = await uploadRoyaltyReceiptFiles(
+        sessionToken,
+        billingId,
+        pendingReceipts.map(({ file, part }) => ({ file, part })),
+        setSaveProgress
+      )
+      if (uploaded > 0) receiptNote += ` ${uploaded} receipt${uploaded === 1 ? '' : 's'} uploaded.`
+      if (failures.length > 0) receiptNote += ` Could not upload ${failures.join('; ')} — open the billing to try again.`
+    }
+    setIsSaving(false)
+    setNotice(`${monthLabel(billing.month_key)} royalty fee for ${editing.branch_name} saved.${receiptNote}`)
     setEditing(null)
     setReloadCount((count) => count + 1)
   }
@@ -421,12 +466,25 @@ export default function TafiRoyaltyFeeBilling({ sessionToken, roleLabel = 'TAFI 
                   <th scope="col" className="num">Grand total</th>
                   <th scope="col">Check</th>
                   <th scope="col">Cash</th>
+                  <th scope="col" className="num">Receipts</th>
                   <th scope="col" aria-label="Actions" />
                 </tr>
               </thead>
               <tbody>
                 {visible.map((row) => (
-                  <tr key={`${row.branch_id}-${row.monthKey}`} className={row.billing_id ? '' : 'is-unbilled'}>
+                  <tr
+                    key={`${row.branch_id}-${row.monthKey}`}
+                    className={`royalty-row-clickable${row.billing_id ? '' : ' is-unbilled'}`}
+                    tabIndex={0}
+                    onClick={() => openRow(row)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault()
+                        openRow(row)
+                      }
+                    }}
+                    title={row.billing_id ? 'View billing details and receipts' : 'Create this billing'}
+                  >
                     <th scope="row">{monthLabel(row.monthKey, 'short')}</th>
                     <td>{row.branch_name}</td>
                     {row.billing_id ? (
@@ -440,7 +498,12 @@ export default function TafiRoyaltyFeeBilling({ sessionToken, roleLabel = 'TAFI 
                         <td><StatusPill value={row.check_status} /></td>
                         <td><StatusPill value={row.cash_status} /></td>
                         <td className="num">
-                          <button type="button" className="tuna-button small ghost" onClick={() => openEditor(row)}><Pencil size={14} aria-hidden="true" /> Edit</button>
+                          {receiptCounts[row.billing_id]
+                            ? <span className="royalty-receipt-count"><Paperclip size={13} aria-hidden="true" /> {receiptCounts[row.billing_id]}</span>
+                            : <span className="muted">—</span>}
+                        </td>
+                        <td className="num">
+                          <button type="button" className="tuna-button small ghost" onClick={(event) => { event.stopPropagation(); openEditor(row) }}><Pencil size={14} aria-hidden="true" /> Edit</button>
                         </td>
                       </>
                     ) : (
@@ -449,9 +512,9 @@ export default function TafiRoyaltyFeeBilling({ sessionToken, roleLabel = 'TAFI 
                           {row.monthKey === currentMonth ? 'Month in progress' : 'Not billed yet'}
                           {Number(row.crj_net_sales) > 0 && <small> · CRJ net sales {formatPesoCents(Math.round(Number(row.crj_net_sales) * 100))}</small>}
                         </td>
-                        <td colSpan={2} />
+                        <td colSpan={3} />
                         <td className="num">
-                          <button type="button" className="tuna-button small primary" onClick={() => openEditor(row)}><FilePlus2 size={14} aria-hidden="true" /> Bill</button>
+                          <button type="button" className="tuna-button small primary" onClick={(event) => { event.stopPropagation(); openEditor(row) }}><FilePlus2 size={14} aria-hidden="true" /> Bill</button>
                         </td>
                       </>
                     )}
@@ -468,7 +531,7 @@ export default function TafiRoyaltyFeeBilling({ sessionToken, roleLabel = 'TAFI 
                     <td className="num">{formatPesoCents(totals.totalAmountDue)}</td>
                     <td className="num">{formatPesoCents(totals.cash80)}</td>
                     <td className="num">{formatPesoCents(totals.grandTotal)}</td>
-                    <td colSpan={3} />
+                    <td colSpan={4} />
                   </tr>
                 </tfoot>
               )}
@@ -477,16 +540,31 @@ export default function TafiRoyaltyFeeBilling({ sessionToken, roleLabel = 'TAFI 
         )}
       </div>
 
+      {viewing && (
+        <RoyaltyBillingDetails
+          key={viewing.billing_id}
+          row={viewing}
+          sessionToken={sessionToken}
+          breakdownView={<RoyaltyBreakdown breakdown={viewing.breakdown} rate={viewing.royalty_rate} />}
+          onClose={() => setViewing(null)}
+          onEdit={() => openEditor(viewing)}
+          onReceiptsChanged={(billingId, count) => setReceiptCounts((current) => ({ ...current, [billingId]: count }))}
+        />
+      )}
+
       {editing && (
         <BillingEditor
           key={`${editing.branch_id}-${editing.monthKey}`}
           row={editing}
           defaultRate={defaultRateFor(editing)}
           isSaving={isSaving}
+          saveProgress={saveProgress}
           error={editorError}
+          sessionToken={sessionToken}
           onClose={() => setEditing(null)}
           onSave={saveBilling}
           onDelete={deleteBilling}
+          onReceiptsChanged={(billingId, count) => setReceiptCounts((current) => ({ ...current, [billingId]: count }))}
         />
       )}
     </section>
