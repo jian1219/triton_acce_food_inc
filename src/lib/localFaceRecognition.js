@@ -65,18 +65,28 @@ export function loadLocalFaceRecognizer() {
     humanPromise = loadHumanScript().then(async (Human) => {
       const human = new Human({
         modelBasePath: HUMAN_MODEL_BASE_PATH,
+        // Only what attendance needs: find the face, its head turn (mesh) and its template
+        // (description). Iris, emotion and the rest are off: less to download, faster each frame.
         face: {
           enabled: true,
           detector: { enabled: true },
           mesh: { enabled: true },
-          description: { enabled: true }
+          description: { enabled: true },
+          iris: { enabled: false },
+          emotion: { enabled: false },
+          antispoof: { enabled: false },
+          liveness: { enabled: false },
+          attention: { enabled: false }
         },
         body: { enabled: false },
         hand: { enabled: false },
         object: { enabled: false },
+        gesture: { enabled: false },
         segmentation: { enabled: false }
       })
       await human.load()
+      // The first detection compiles the GPU programs (slow); do it now instead of on the first scan.
+      await human.warmup().catch(() => {})
       return human
     }).catch((error) => {
       humanPromise = null

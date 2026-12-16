@@ -616,7 +616,7 @@ function AttendanceKiosk({ workspace }) {
         {/* Camera */}
         <section ref={frameRef} className="relative min-h-[60vh] overflow-hidden rounded-[2rem] bg-slate-900 ring-1 ring-white/10 lg:min-h-0">
           <div className="absolute inset-0 -scale-x-100">
-            <video ref={videoRef} autoPlay muted playsInline className={cx('size-full object-cover', cameraStatus !== 'ready' && 'opacity-0')} aria-label="Camera" />
+            <video ref={videoRef} autoPlay muted playsInline className={cx('size-full object-cover', cameraStatus !== 'ready' && cameraStatus !== 'model' && 'opacity-0')} aria-label="Camera" />
             {overlay && (
               <svg className="pointer-events-none absolute inset-0 size-full" viewBox={overlay.viewBox} preserveAspectRatio="none" aria-hidden="true">
                 <rect x={overlay.box.x * overlay.w} y={overlay.box.y * overlay.h} width={overlay.box.width * overlay.w} height={overlay.box.height * overlay.h}
@@ -630,14 +630,22 @@ function AttendanceKiosk({ workspace }) {
             <div className="pointer-events-none absolute left-1/2 top-1/2 h-[58%] w-auto -translate-x-1/2 -translate-y-1/2 aspect-[3/4] rounded-[50%] border-4 border-dashed border-white/25" />
           )}
 
-          {cameraStatus !== 'ready' && (
+          {cameraStatus === 'model' && (
+            <div className="pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-3xl bg-slate-950/75 px-6 py-5 text-center backdrop-blur">
+              <Loader2 className="mx-auto size-8 animate-spin text-amber-400" />
+              <p className="mt-3 font-semibold">Getting face recognition ready…</p>
+              <p className="mt-1 text-xs text-slate-400">First time on this tablet can take a minute. After that it is quick.</p>
+            </div>
+          )}
+
+          {cameraStatus !== 'ready' && cameraStatus !== 'model' && (
             <div className="absolute inset-0 grid place-items-center p-6 text-center">
               <div className="max-w-sm">
                 {cameraStatus === 'starting' ? (
                   <>
                     <Loader2 className="mx-auto size-10 animate-spin text-amber-400" />
-                    <p className="mt-4 font-semibold">Starting camera and face model…</p>
-                    <p className="mt-1 text-sm text-slate-400">The first start can take a little while.</p>
+                    <p className="mt-4 font-semibold">Starting camera…</p>
+                    <p className="mt-1 text-sm text-slate-400">Tap “Allow” if the tablet asks to use the camera.</p>
                   </>
                 ) : (
                   <>

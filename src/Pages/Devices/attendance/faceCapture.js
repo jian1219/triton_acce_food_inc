@@ -6,7 +6,11 @@ export function useFaceCamera() {
   const videoRef = useRef(null)
   const streamRef = useRef(null)
   const humanRef = useRef(null)
-  const [state, setState] = useState({ status: 'off', error: '' }) // off | starting | ready | error
+  // off | starting (asking for the camera) | model (camera on, face model still loading) | ready | error
+  const [state, setState] = useState({ status: 'off', error: '' })
+
+  // Start downloading the face model at once, in parallel with the camera permission.
+  useEffect(() => { loadLocalFaceRecognizer().catch(() => {}) }, [])
 
   const stop = useCallback(() => {
     streamRef.current?.getTracks().forEach((track) => track.stop())
@@ -31,6 +35,7 @@ export function useFaceCamera() {
         videoRef.current.srcObject = stream
         await videoRef.current.play().catch(() => {})
       }
+      setState({ status: 'model', error: '' }) // show the picture while the model finishes
       humanRef.current = await loadLocalFaceRecognizer()
       setState({ status: 'ready', error: '' })
     } catch (error) {
