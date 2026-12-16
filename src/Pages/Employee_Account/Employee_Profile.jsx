@@ -4,6 +4,7 @@ import { Alert, Button, Field, PasswordInput } from '../../components/ui'
 import { supabase } from '../../lib/client'
 import { formatDate, peso } from '../../lib/workflowApi'
 import { Panel, Row } from './employeeUi'
+import EmployeeAttendance from './Employee_Attendance'
 
 function ChangePassword() {
   const [password, setPassword] = useState('')
@@ -51,6 +52,8 @@ export default function EmployeeProfile({ profile, onSignOut }) {
           <Row label="Regular since" value={profile.regular_start_date ? formatDate(profile.regular_start_date) : ''} />
         </dl>
       </Panel>
+
+      <EmployeeAttendance />
 
       <Panel title="Personal information">
         <dl className="divide-y divide-slate-100">
