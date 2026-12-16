@@ -582,7 +582,7 @@ function AttendanceKiosk({ workspace }) {
   })
 
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-slate-950 text-white lg:h-[100dvh]">
+    <div className="flex min-h-[100dvh] flex-col bg-slate-950 text-white md:landscape:h-[100dvh]">
       {/* Top bar */}
       <header className="flex items-center gap-3 border-b border-white/5 px-4 py-3 sm:px-6">
         <BrandMark size="sm" />
@@ -596,7 +596,7 @@ function AttendanceKiosk({ workspace }) {
             online ? 'bg-emerald-500/10 text-emerald-300' : 'bg-rose-500/15 text-rose-300')}>
             {online ? <Wifi className="size-3.5" /> : <WifiOff className="size-3.5" />} {online ? 'Online' : 'Offline'}
           </span>
-          <button type="button" onClick={() => setShowList((v) => !v)} className="hidden rounded-xl bg-white/5 p-2.5 text-slate-300 hover:bg-white/10 lg:block" aria-label={showList ? 'Hide today list' : 'Show today list'} title="Today list">
+          <button type="button" onClick={() => setShowList((v) => !v)} className="hidden rounded-xl bg-white/5 p-2.5 text-slate-300 hover:bg-white/10 md:landscape:block" aria-label={showList ? 'Hide today list' : 'Show today list'} title="Today list">
             <Users className="size-5" />
           </button>
           <button type="button" onClick={toggleFullscreen} className="rounded-xl bg-white/5 p-2.5 text-slate-300 hover:bg-white/10" aria-label={fullscreen ? 'Exit full screen' : 'Full screen'} title="Full screen">
@@ -612,9 +612,10 @@ function AttendanceKiosk({ workspace }) {
       {locked && <p className="bg-amber-500 px-4 py-2 text-center text-sm font-semibold text-slate-950">This payroll period is locked. Scanning is off — contact TAFI Admin.</p>}
       {loadError && <p className="bg-rose-600 px-4 py-2 text-center text-sm font-medium">{loadError}</p>}
 
-      <div className={cx('grid flex-1 gap-4 p-4 sm:p-6 lg:min-h-0', showList ? 'lg:grid-cols-[minmax(0,1fr)_400px]' : '')}>
+      {/* Landscape tablet: a tall (portrait) camera on the left, today's DTR filling the rest. */}
+      <div className={cx('flex flex-1 flex-col gap-4 p-4 sm:p-6 md:landscape:min-h-0 md:landscape:flex-row', !showList && 'md:landscape:justify-center')}>
         {/* Camera */}
-        <section ref={frameRef} className="relative min-h-[60vh] overflow-hidden rounded-[2rem] bg-slate-900 ring-1 ring-white/10 lg:min-h-0">
+        <section ref={frameRef} className="relative min-h-[60vh] overflow-hidden rounded-[2rem] bg-slate-900 ring-1 ring-white/10 md:landscape:aspect-[3/4] md:landscape:h-full md:landscape:max-w-[62%] md:landscape:min-h-0 md:landscape:shrink-0">
           <div className="absolute inset-0 -scale-x-100">
             <video ref={videoRef} autoPlay muted playsInline className={cx('size-full object-cover', cameraStatus !== 'ready' && cameraStatus !== 'model' && 'opacity-0')} aria-label="Camera" />
             {overlay && (
@@ -662,14 +663,14 @@ function AttendanceKiosk({ workspace }) {
           {!enroll && (
             <>
               <div className="pointer-events-none absolute left-5 top-5 sm:left-7 sm:top-6"><ClockFace /></div>
-              <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-3 bg-gradient-to-t from-slate-950/90 via-slate-950/40 to-transparent p-5 sm:p-7">
+              <div className="absolute inset-x-0 bottom-0 flex flex-col gap-3 bg-gradient-to-t from-slate-950/95 via-slate-950/60 to-transparent p-5 pt-16 text-center sm:p-6 sm:pt-20">
                 <div>
-                  <p className="text-xl font-semibold sm:text-2xl">{settings.autoScan ? 'Look at the camera to time in or out' : 'Stand in front of the camera, then tap Scan'}</p>
+                  <p className="text-xl font-semibold leading-snug sm:text-2xl">{settings.autoScan ? 'Look at the camera to time in or out' : 'Stand in front of the camera, then tap Scan'}</p>
                   <p className={cx('mt-1 min-h-5 text-sm', hint.startsWith('Face not') ? 'text-amber-300' : 'text-slate-300')}>
                     {loading ? 'Loading employees…' : templates.length === 0 ? 'No faces are enrolled yet — tap Manager to enroll employees.' : hint || (settings.autoScan ? 'Hands-free scanning is on' : '')}
                   </p>
                 </div>
-                <Button className="px-6 py-4 text-base" icon={busy ? undefined : ScanFace} loading={busy}
+                <Button className="w-full py-4 text-base" icon={busy ? undefined : ScanFace} loading={busy}
                   disabled={cameraStatus !== 'ready' || locked || !templates.length} onClick={scanNow}>
                   Scan
                 </Button>
@@ -685,7 +686,7 @@ function AttendanceKiosk({ workspace }) {
           {result && <ResultCard result={result} onClose={() => setResult(null)} />}
 
           {request && !enroll && (
-            <div className="absolute right-4 top-4 z-10 w-72 rounded-3xl bg-white p-4 text-slate-900 shadow-2xl">
+            <div className="absolute inset-x-4 top-32 z-10 rounded-3xl bg-white p-4 text-slate-900 shadow-2xl">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-600">TAFI Admin request</p>
               <p className="mt-1 font-semibold">Enroll {request.employee_name}</p>
               <p className="text-xs text-slate-500">{request.profile_slot === 2 ? 'Second look' : 'Everyday look'} · {request.employee_code}</p>
@@ -699,7 +700,7 @@ function AttendanceKiosk({ workspace }) {
 
         {/* Today */}
         {showList && (
-          <aside className="flex min-h-0 flex-col overflow-hidden rounded-[2rem] bg-slate-900 ring-1 ring-white/10">
+          <aside className="flex min-h-[50vh] flex-col overflow-hidden rounded-[2rem] bg-slate-900 ring-1 ring-white/10 md:landscape:min-h-0 md:landscape:min-w-0 md:landscape:flex-1">
             <div className="grid grid-cols-3 gap-2 p-4">
               <div className="rounded-2xl bg-emerald-500/10 p-3">
                 <p className="text-2xl font-semibold tabular-nums text-emerald-300">{onDuty}</p>
