@@ -43,6 +43,7 @@ import TafiEmployeeContributions from './TAFI_Employee_Contributions'
 import TafiEmployeeAttendance from './TAFI_Employee_Attendance'
 import TafiLeaveCredits from './TAFI_Leave_Credits'
 import TafiBranchPayroll from './TAFI_Branch_Payroll'
+import TafiAllBranchPayroll from './TAFI_All_Branch_Payroll'
 import TafiOverview from './TAFI_Overview'
 import RequestsBoard from '../../components/RequestsBoard'
 import BranchPulse from '../../components/BranchPulse'
@@ -125,6 +126,7 @@ const navigationGroups = [
 	group('payroll-finance', 'Payroll & Finance', HandCoins, [
 		{ id: 'payroll-payslips', label: 'Payroll & Payslips', items: [
 			page('payroll', 'Branch Payroll', Wallet),
+			page('payroll-all', 'All Branch Payroll', Building2),
 			page('payslips', 'Payslips', Receipt)
 		] },
 		{ id: 'pay-adjustments', label: 'Pay Adjustments', items: [
@@ -197,6 +199,7 @@ const simplePages = {
 	'leave-credits': TafiLeaveCredits,
 	contributions: TafiEmployeeContributions,
 	payroll: TafiBranchPayroll,
+	'payroll-all': TafiAllBranchPayroll,
 	'tafi-connect': TafiConnect,
 	'employee-accounts': TafiConnectEmployeeAccount,
 	operations: TafiOperations,

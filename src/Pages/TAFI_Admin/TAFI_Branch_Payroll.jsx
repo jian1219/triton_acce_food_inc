@@ -8,8 +8,10 @@ import {
   listTafiAdminBranchPayrollSettings,
   setTafiAdminBranchPayrollFrequency
 } from '../../lib/supabase'
-import { getAttendanceDayValue, getLocalDateKey } from '../Branch_admin/branchAttendanceRecords'
+import { getLocalDateKey } from '../Branch_admin/branchAttendanceRecords'
 import { downloadPayrollWorkbook } from './payrollXlsxExport'
+import { PAPER_SIZES, downloadPayrollPdf, payrollPdfFileName, payrollSection, rememberPaperSize, savedPaperSize } from './payrollPdfExport'
+import { buildPayrollRows, summarizePayroll } from '../../lib/payrollRows'
 import {
   PAYROLL_FREQUENCIES,
   getPayrollFrequencyLabel,
@@ -24,16 +26,6 @@ const formatCurrency = (amount) => amount.toLocaleString('en-PH', {
   currency: 'PHP',
   minimumFractionDigits: 2
 })
-
-const sumByEmployee = (records) => Object.fromEntries(
-  (records ?? []).reduce((totals, record) => {
-    totals.set(
-      record.employee_code,
-      (totals.get(record.employee_code) ?? 0) + Number(record.amount)
-    )
-    return totals
-  }, new Map())
-)
 
 const getEmploymentStatusLabel = (classification) => (
   typeof classification === 'string' && classification.trim()
@@ -55,20 +47,15 @@ export default function TafiBranchPayroll({ sessionToken, readOnly = false }) {
   })
   const [selectedWeekIndex, setSelectedWeekIndex] = useState(0)
   const [selectedPayrollRowKey, setSelectedPayrollRowKey] = useState('')
-  const [employees, setEmployees] = useState([])
-  const [attendanceRecords, setAttendanceRecords] = useState([])
-  const [contributions, setContributions] = useState({})
-  const [cashAdvances, setCashAdvances] = useState({})
-  const [hdmfPayments, setHdmfPayments] = useState({})
-  const [undertimeDeductions, setUndertimeDeductions] = useState({})
-  const [otherDeductions, setOtherDeductions] = useState({})
-  const [payrollAdditions, setPayrollAdditions] = useState({})
+  const [payrollData, setPayrollData] = useState(null)
   const [payrollStatus, setPayrollStatus] = useState('loading')
   const [payrollError, setPayrollError] = useState('')
   const [isDownloadingXlsx, setIsDownloadingXlsx] = useState(false)
   const [xlsxMessage, setXlsxMessage] = useState('')
   const [isXlsxOptionsOpen, setIsXlsxOptionsOpen] = useState(false)
   const [selectedXlsxClassifications, setSelectedXlsxClassifications] = useState([])
+  const [paperSize, setPaperSize] = useState(savedPaperSize)
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false)
 
   const payrollMonthStart = useMemo(() => {
     const [year, month] = selectedMonth.split('-').map(Number)
@@ -144,14 +131,7 @@ export default function TafiBranchPayroll({ sessionToken, readOnly = false }) {
 
       setPayrollStatus('loading')
       setPayrollError('')
-      setEmployees([])
-      setAttendanceRecords([])
-      setContributions({})
-      setCashAdvances({})
-      setHdmfPayments({})
-      setUndertimeDeductions({})
-      setOtherDeductions({})
-      setPayrollAdditions({})
+      setPayrollData(null)
 
       const getPayrollData = readOnly ? getGuestWeeklyPayrollData : getTafiAdminWeeklyPayrollData
       const { data, error } = await getPayrollDataForPeriod({
@@ -175,40 +155,7 @@ export default function TafiBranchPayroll({ sessionToken, readOnly = false }) {
         return
       }
 
-      setEmployees((data.employees ?? []).map((employee) => ({
-        id: employee.employee_code,
-        name: employee.employee_name,
-        position: employee.position ?? '',
-        dailyRate: Number(employee.daily_rate),
-        employmentClassification: employee.employment_classification ?? ''
-      })))
-      setAttendanceRecords(data.attendance ?? [])
-      setCashAdvances(sumByEmployee(data.cash_advance_payments))
-      setHdmfPayments(sumByEmployee(data.hdmf_payments))
-      setUndertimeDeductions(sumByEmployee(data.undertime_deductions))
-      setOtherDeductions(sumByEmployee(data.other_deductions))
-      setPayrollAdditions(Object.fromEntries(
-        (data.payroll_additions ?? []).reduce((totals, addition) => {
-          const current = totals.get(addition.employee_code) ?? {
-            holiday_regular_pay: 0,
-            overtime_pay: 0,
-            special_nonworking_holiday: 0
-          }
-          current[addition.addition_type] += Number(addition.amount)
-          totals.set(addition.employee_code, current)
-          return totals
-        }, new Map())
-      ))
-      setContributions(Object.fromEntries(
-        (data.contributions ?? []).map((record) => [
-          record.employee_code,
-          {
-            sss: Number(record.sss),
-            philhealth: Number(record.philhealth),
-            pagibig: Number(record.pagibig)
-          }
-        ])
-      ))
+      setPayrollData(data)
       setPayrollStatus('ready')
     }
 
@@ -218,75 +165,10 @@ export default function TafiBranchPayroll({ sessionToken, readOnly = false }) {
     }
   }, [sessionToken, readOnly, selectedBranchId, branchStatus, selectedStartDate, selectedEndDate])
 
-  const payrollRows = useMemo(() => employees.map((employee) => {
-    const employeeRecords = attendanceRecords.filter((record) =>
-      record.employee_code === employee.id
-      && record.attendance_date >= selectedStartDate
-      && record.attendance_date <= selectedEndDate
-    )
-    const presentDays = employeeRecords.reduce(
-      (total, record) => total + getAttendanceDayValue(record.status),
-      0
-    )
-    const leaveWithPayDays = employeeRecords.filter((record) => record.status === 'vl_with_pay').length
-    const paidDays = presentDays + leaveWithPayDays
-    const hasAttendance = employeeRecords.some((record) => record.status !== 'not_marked')
-    const dailyRate = Number.isFinite(employee.dailyRate) ? employee.dailyRate : null
-    const monthlyRate = dailyRate === null ? null : dailyRate * 26
-    const basicSalary = hasAttendance && dailyRate !== null ? paidDays * dailyRate : null
-    const contribution = contributions[employee.id]
-    const sss = contribution?.sss ?? 0
-    const philhealth = contribution?.philhealth ?? 0
-    const pagibig = contribution?.pagibig ?? 0
-    const cashAdvanceDeduction = cashAdvances[employee.id] ?? 0
-    const hdmfLoanDeduction = hdmfPayments[employee.id] ?? 0
-    const additions = payrollAdditions[employee.id] ?? {
-      holiday_regular_pay: 0,
-      overtime_pay: 0,
-      special_nonworking_holiday: 0
-    }
-    const totalAdditions = additions.holiday_regular_pay + additions.overtime_pay
-      + additions.special_nonworking_holiday
-    const lateMinutes = employeeRecords.reduce(
-      (total, record) => total + (record.status === 'present_late' ? Number(record.late_minutes) : 0),
-      0
-    )
-    const lateDeduction = dailyRate === null
-      ? 0
-      : Math.round((dailyRate / 8 / 60 * lateMinutes) * 100) / 100
-    const undertimeDeduction = undertimeDeductions[employee.id] ?? 0
-    const otherDeduction = otherDeductions[employee.id] ?? 0
-    const totalDeductions = sss + philhealth + pagibig + cashAdvanceDeduction
-      + hdmfLoanDeduction + lateDeduction + undertimeDeduction + otherDeduction
-    const salaryCredit = basicSalary === null ? null : basicSalary + totalAdditions
-
-    return {
-      ...employee,
-      hasAttendance,
-      presentDays,
-      leaveWithPayDays,
-      totalDays: hasAttendance ? paidDays : null,
-      dailyRate,
-      monthlyRate,
-      basicSalary,
-      salaryCredit,
-      hasContributions: Boolean(contribution),
-      sss,
-      philhealth,
-      pagibig,
-      cashAdvanceDeduction,
-      hdmfLoanDeduction,
-      lateDeduction,
-      undertimeDeduction,
-      otherDeduction,
-      totalDeductions,
-      ...additions,
-      totalAdditions,
-      weeklyNet: payrollStatus === 'ready' && contribution && salaryCredit !== null
-        ? salaryCredit - totalDeductions
-        : null
-    }
-  }), [employees, attendanceRecords, selectedStartDate, selectedEndDate, contributions, cashAdvances, hdmfPayments, undertimeDeductions, otherDeductions, payrollAdditions, payrollStatus])
+  const payrollRows = useMemo(
+    () => (payrollStatus === 'ready' ? buildPayrollRows(payrollData, selectedStartDate, selectedEndDate) : []),
+    [payrollData, payrollStatus, selectedStartDate, selectedEndDate]
+  )
 
   const xlsxEmploymentClassifications = useMemo(() => {
     const availableClassifications = new Set(
@@ -301,17 +183,12 @@ export default function TafiBranchPayroll({ sessionToken, readOnly = false }) {
     ]
   }, [payrollRows])
 
-  const estimatedTotal = payrollRows.reduce((total, employee) =>
-    total + (employee.salaryCredit ?? 0), 0)
-  const calculatedCount = payrollRows.filter((employee) => employee.basicSalary !== null).length
-  const estimatedDeductions = payrollRows.reduce(
-    (total, employee) => total + (employee.basicSalary === null || !employee.hasContributions ? 0 : employee.totalDeductions),
-    0
-  )
-  const missingContributionCount = payrollRows.filter(
-    (employee) => employee.basicSalary !== null && !employee.hasContributions
-  ).length
-  const estimatedNetTotal = payrollRows.reduce((total, employee) => total + (employee.weeklyNet ?? 0), 0)
+  const summary = summarizePayroll(payrollRows)
+  const estimatedTotal = summary.salaryCredit
+  const calculatedCount = summary.calculatedCount
+  const estimatedDeductions = summary.deductions
+  const missingContributionCount = summary.missingContributionCount
+  const estimatedNetTotal = summary.net
 
   const changePayrollFrequency = async (nextFrequency) => {
     if (readOnly || !selectedBranchId || isSavingFrequency || nextFrequency === payrollFrequency) return
@@ -372,6 +249,26 @@ export default function TafiBranchPayroll({ sessionToken, readOnly = false }) {
       setXlsxMessage(`Could not create the Excel file: ${message}`)
     } finally {
       setIsDownloadingXlsx(false)
+    }
+  }
+
+  const downloadPayrollPdfFile = async () => {
+    if (payrollStatus !== 'ready' || !selectedBranchId || isDownloadingPdf) return
+    setIsDownloadingPdf(true)
+    setXlsxMessage('')
+    try {
+      const branchName = selectedBranch?.branch_name ?? 'Branch'
+      const fileName = await downloadPayrollPdf({
+        sections: [payrollSection({ branchName, period: selectedPeriod, rows: payrollRows })],
+        paper: paperSize,
+        fileName: payrollPdfFileName({ branchName, monthKey: selectedMonth, period: selectedPeriod })
+      })
+      setXlsxMessage(`Downloaded ${fileName}.`)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unknown error.'
+      setXlsxMessage(`Could not create the PDF: ${message}`)
+    } finally {
+      setIsDownloadingPdf(false)
     }
   }
 
@@ -441,6 +338,29 @@ export default function TafiBranchPayroll({ sessionToken, readOnly = false }) {
               ))}
             </select>
           </label>
+          {!readOnly && <label className="payroll-period-control">
+            <span>PDF paper</span>
+            <select
+              value={paperSize}
+              onChange={(event) => {
+                setPaperSize(event.target.value)
+                rememberPaperSize(event.target.value)
+              }}
+            >
+              {PAPER_SIZES.map((size) => (
+                <option key={size.value} value={size.value}>{size.label}</option>
+              ))}
+            </select>
+          </label>}
+          {!readOnly && <button
+            type="button"
+            className="report-download-button"
+            onClick={downloadPayrollPdfFile}
+            disabled={payrollStatus !== 'ready' || !selectedBranchId || isDownloadingPdf}
+            title="Landscape PDF that fits the paper width when printed"
+          >
+            {isDownloadingPdf ? 'Preparing PDF…' : 'Download payroll PDF'}
+          </button>}
           {!readOnly && <button
             type="button"
             className="report-download-button"

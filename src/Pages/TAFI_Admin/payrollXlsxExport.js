@@ -19,7 +19,7 @@ const branchPayrollDetails = {
   }
 }
 
-const getBranchPayrollDetails = (branchName = '') => {
+export const getBranchPayrollDetails = (branchName = '') => {
   const normalizedName = branchName.toLowerCase()
   return Object.values(branchPayrollDetails)
     .find((details) => normalizedName.includes(details.match))
@@ -30,7 +30,7 @@ const roundPeso = (amount) => {
   return Math.sign(amount) * Math.floor(Math.abs(amount) + 0.5)
 }
 
-const roundPayrollRow = (employee) => {
+export const roundPayrollRow = (employee) => {
   const monetaryFields = [
     'monthlyRate',
     'dailyRate',
