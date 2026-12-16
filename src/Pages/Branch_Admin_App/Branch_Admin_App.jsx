@@ -1,25 +1,27 @@
 import { useCallback, useState } from 'react'
-import { ChevronRight, CircleDollarSign, ClipboardCheck, FileText, Home, KeyRound, LogOut, Monitor, PackageCheck, Smartphone, Store, UserRound } from 'lucide-react'
+import { ChevronRight, CircleDollarSign, ClipboardCheck, FileText, Home, IdCard, KeyRound, LogOut, Monitor, PackageCheck, Settings, Smartphone, Store } from 'lucide-react'
 import DeviceGate from '../../components/DeviceGate'
 import { Alert, BrandMark, Button, Field, PasswordInput, cx } from '../../components/ui'
 import { useAuth } from '../../lib/auth'
 import { supabase } from '../../lib/client'
 import { getWorkspaceProfile } from '../../lib/session'
 import useSessionStorageState from '../../lib/useSessionStorageState'
-import { formatDate, leaveTypeLabel, peso } from '../../lib/workflowApi'
+import { employeeApi, formatDate, leaveTypeLabel, peso } from '../../lib/workflowApi'
 import { Panel, Row, Stat, useLoad } from '../Employee_Account/employeeUi'
 import BranchAppRequests from './Branch_App_Requests'
 import BranchAppInventory from './Branch_App_Inventory'
+import BranchAppMe from './Branch_App_Me'
 import { inventoryApi, loadBranchRequests, needsBranchAdmin } from './branchAppData'
 
 const TABS = [
   { id: 'home', label: 'Home', icon: Home, title: 'Home' },
   { id: 'requests', label: 'Requests', icon: ClipboardCheck, title: 'Requests' },
   { id: 'inventory', label: 'Inventory', icon: PackageCheck, title: 'Daily inventory log' },
-  { id: 'profile', label: 'Profile', icon: UserRound, title: 'Profile' },
+  { id: 'me', label: 'Me', icon: IdCard, title: 'My Info' },
+  { id: 'profile', label: 'Account', icon: Settings, title: 'Account' },
 ]
 
-function BranchHome({ requests, inventory, onNavigate }) {
+function BranchHome({ requests, inventory, employee, onNavigate }) {
   const todo = (requests.data ?? []).filter(needsBranchAdmin)
   const items = inventory.data?.items ?? []
   const logged = inventory.data?.loggedIds?.size ?? 0
@@ -68,6 +70,18 @@ function BranchHome({ requests, inventory, onNavigate }) {
         </span>
         <ChevronRight className="size-5 text-slate-500" />
       </button>
+
+      {employee.data && (
+        <button type="button" onClick={() => onNavigate('me')}
+          className="flex w-full items-center gap-4 rounded-3xl bg-white p-4 text-left shadow-sm ring-1 ring-slate-200/70 active:scale-[0.99]">
+          <span className="grid size-12 place-items-center rounded-2xl bg-violet-50 text-violet-600"><IdCard className="size-6" /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold text-slate-900">My Info</span>
+            <span className="block text-xs text-slate-500">Your payslip, attendance, cash advance and leave</span>
+          </span>
+          <ChevronRight className="size-5 text-slate-300" />
+        </button>
+      )}
     </div>
   )
 }
@@ -141,6 +155,9 @@ function BranchAppShell() {
   const token = profile?.session_token
   const [tab, setTab] = useSessionStorageState('tafi-branch-app-tab', 'home', TABS.map((item) => item.id))
   const requests = useLoad(() => loadBranchRequests(), [])
+  // The admin's own employee record ("Me" tab); an error means the account is not linked yet.
+  const employee = useLoad(() => employeeApi.profile(), [])
+  const photo = useLoad(async () => (employee.data ? employeeApi.photo() : null), [employee.data])
   const inventory = useLoad(async () => {
     const items = await inventoryApi.today(token)
     const date = items[0]?.usage_date
@@ -170,9 +187,10 @@ function BranchAppShell() {
   const initials = (profile?.admin_name || 'B').split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
 
   const page = {
-    home: <BranchHome requests={requests} inventory={inventoryView} onNavigate={navigate} />,
+    home: <BranchHome requests={requests} inventory={inventoryView} employee={employee} onNavigate={navigate} />,
     requests: <BranchAppRequests requests={requests} onChanged={requests.reload} />,
     inventory: <BranchAppInventory token={token} inventory={inventoryView} onSaved={onInventorySaved} />,
+    me: <BranchAppMe employee={employee} />,
     profile: <BranchProfile profile={profile} onSignOut={signOut} />,
   }[current.id]
 
@@ -186,18 +204,22 @@ function BranchAppShell() {
           </span>
         </div>
         <div className="mx-auto mt-6 flex max-w-xl items-center gap-4">
-          <span className="grid size-16 shrink-0 place-items-center rounded-3xl bg-amber-400 text-xl font-bold text-slate-950 ring-4 ring-white/10">{initials}</span>
+          <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-3xl bg-amber-400 text-xl font-bold text-slate-950 ring-4 ring-white/10">
+            {photo.data ? <img src={photo.data} alt="" className="size-full object-cover" /> : initials}
+          </span>
           <div className="min-w-0">
             <p className="text-xs text-slate-400">{current.id === 'home' ? 'Welcome back,' : current.title}</p>
             <p className="truncate text-xl font-semibold">{profile?.admin_name || 'Branch Admin'}</p>
-            <p className="truncate text-xs text-slate-400">Branch Admin · {profile?.branch_name}</p>
+            <p className="truncate text-xs text-slate-400">
+              {current.id === 'me' && employee.data ? `${employee.data.position} · ${employee.data.employee_code}` : `Branch Admin · ${profile?.branch_name ?? ''}`}
+            </p>
           </div>
         </div>
       </header>
 
       {/* Navigation sits at the top so nothing in a screen corner (like a host badge) can cover it. */}
       <nav className="sticky top-0 z-30 -mt-12 px-4 pt-[max(0.5rem,env(safe-area-inset-top))]" aria-label="Branch Admin app">
-        <div className="mx-auto grid max-w-xl grid-cols-4 gap-1 rounded-3xl bg-white/95 p-1.5 shadow-lg ring-1 ring-slate-200/70 backdrop-blur">
+        <div className="mx-auto grid max-w-xl grid-cols-5 gap-1 rounded-3xl bg-white/95 p-1.5 shadow-lg ring-1 ring-slate-200/70 backdrop-blur">
           {TABS.map(({ id, label, icon: Icon }) => (
             <button key={id} type="button" onClick={() => navigate(id)} aria-current={tab === id ? 'page' : undefined}
               className={cx('relative flex flex-col items-center gap-1 rounded-2xl py-2 text-[11px] font-medium transition',
@@ -205,7 +227,7 @@ function BranchAppShell() {
               <Icon className="size-5" aria-hidden="true" />
               {label}
               {id === 'requests' && todoCount > 0 && (
-                <span className="absolute right-3 top-1 grid min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">{todoCount}</span>
+                <span className="absolute right-1.5 top-1 grid min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">{todoCount}</span>
               )}
             </button>
           ))}

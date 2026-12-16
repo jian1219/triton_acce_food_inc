@@ -95,8 +95,10 @@ function AccountModal({ open, mode, account, presetRole, presetBranchId, branche
   const isDevice = DEVICE_ROLES.includes(form.role)
   const isEmployee = form.role === 'employee'
   const isStoreManager = form.role === 'store_manager'
-  // Employee accounts must pick an employee; Store Manager accounts may (it gives them "My info").
-  const showEmployeePicker = (isEmployee && !editing) || isStoreManager
+  const isBranchAdmin = form.role === 'branch_admin'
+  // Employee accounts must pick an employee; Store Manager and Branch Admin accounts may (it gives them "My Info").
+  const canLinkEmployee = isStoreManager || isBranchAdmin
+  const showEmployeePicker = (isEmployee && !editing) || canLinkEmployee
 
   // Employee list for the picker, loaded the first time it is needed.
   useEffect(() => {
@@ -129,7 +131,7 @@ function AccountModal({ open, mode, account, presetRole, presetBranchId, branche
       // Fill the details from the employee list; editing keeps the sign-in email unless it is empty.
       fullName: chosen?.employee_name ?? f.fullName,
       email: editing ? f.email || chosen?.employee_email || '' : chosen?.employee_email || f.email,
-      branchId: isStoreManager && chosen && !editing ? chosen.branch_id : f.branchId,
+      branchId: canLinkEmployee && chosen && !editing ? chosen.branch_id : f.branchId,
     }))
   }
 
@@ -146,7 +148,7 @@ function AccountModal({ open, mode, account, presetRole, presetBranchId, branche
     try {
       if (editing) {
         await controlApi.updateAccount({ userId: account.auth_user_id, ...form })
-        if (isStoreManager && form.employeeId !== undefined && form.employeeId !== linkedEmployeeId) {
+        if (canLinkEmployee && form.employeeId !== undefined && form.employeeId !== linkedEmployeeId) {
           await controlApi.linkEmployee(account.auth_user_id, form.employeeId || null)
           setEmployees(null)
         }
@@ -173,6 +175,9 @@ function AccountModal({ open, mode, account, presetRole, presetBranchId, branche
         <CredentialCard rows={[['Sign-in link', `${window.location.origin}${link}`], ['Email', created.email], ['Password', created.password]]} />
         {created.role === 'store_manager' && (
           <p className="mt-3 text-xs text-slate-500">They sign in at this link and open the Store Manager dashboard. If you linked their employee record, their profile, payslip, cash advance and leave are under "My Info", so they do not need a separate employee account.</p>
+        )}
+        {created.role === 'branch_admin' && (
+          <p className="mt-3 text-xs text-slate-500">On a phone the sign-in opens the Branch Admin app. If you linked their employee record, its "Me" tab has their own profile, payslip, cash advance and leave, so they do not need a separate employee account.</p>
         )}
         {created.role === 'employee' && (
           <p className="mt-3 text-xs text-slate-500">Open the link on the employee's phone, sign in, then use "Add to Home screen" to install the app. They can change the password in their Profile tab.</p>
@@ -211,15 +216,17 @@ function AccountModal({ open, mode, account, presetRole, presetBranchId, branche
         )}
         {showEmployeePicker && (
           <Field
-            label={isStoreManager ? 'Store Manager (from the employee list)' : 'Employee'}
+            label={isStoreManager ? 'Store Manager (from the employee list)' : isBranchAdmin ? 'Branch Admin (from the employee list)' : 'Employee'}
             htmlFor="acc-employee"
             hint={isStoreManager
               ? 'Pick the manager to fill in the name, email and branch. Linking gives them their own profile, payslip, cash advance and leave in the Store Manager dashboard. Only active employees without an account are listed.'
-              : 'Only active employees without an app account are listed. Branch follows the employee record.'}
+              : isBranchAdmin
+                ? 'Optional. Linking gives the Branch Admin their own profile, payslip, cash advance and leave in the "Me" tab of the phone app. Only active employees without an account are listed.'
+                : 'Only active employees without an app account are listed. Branch follows the employee record.'}
           >
             <Input value={employeeQuery} onChange={(e) => setEmployeeQuery(e.target.value)} placeholder="Search name, code or branch" className="mb-2" aria-label="Search employees" />
             <Select id="acc-employee" value={selectedEmployeeId} onChange={pickEmployee} required={isEmployee}>
-              <option value="">{employees === null ? 'Loading employees...' : isStoreManager ? 'Not linked to an employee' : availableEmployees.length ? 'Choose an employee' : 'No employees without an account'}</option>
+              <option value="">{employees === null ? 'Loading employees...' : canLinkEmployee ? 'Not linked to an employee' : availableEmployees.length ? 'Choose an employee' : 'No employees without an account'}</option>
               {availableEmployees.map((e) => (
                 <option key={e.employee_id} value={e.employee_id}>{e.employee_name}{e.employee_code ? ` (${e.employee_code})` : ''} · {e.branch_name}</option>
               ))}
@@ -474,9 +481,9 @@ function Overview({ overview, accounts, audit, onNavigate }) {
   )
 }
 
-// Store Manager "My Info" (own profile, payslip, cash advance, leave) is on when the account is linked to an employee.
+// Store Manager / Branch Admin "My Info" (own profile, payslip, cash advance, leave) is on when the account is linked to an employee.
 function MyInfoStatus({ account, linkedEmployee, onEdit }) {
-  if (account.role !== 'store_manager') return null
+  if (account.role !== 'store_manager' && account.role !== 'branch_admin') return null
   return linkedEmployee ? (
     <p className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
       <Check className="size-3" aria-hidden="true" /> My Info on · {linkedEmployee.employee_name}
