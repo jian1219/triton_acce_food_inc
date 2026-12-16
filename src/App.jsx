@@ -32,7 +32,7 @@ function App() {
               <Route path="/login" element={<Login />} />
 
               <Route path="/control" element={<RequireRole roles={['super_admin']}><ControlCenter /></RequireRole>} />
-              <Route path="/tafi-dashboard" element={<RequireRole roles={['tafi_admin']}><TafiDashboard /></RequireRole>} />
+              <Route path="/tafi-dashboard" element={<TafiDashboard />} />
               <Route path="/branch-admin-dashboard" element={<RequireRole roles={['branch_admin']}><BranchAdminDashboard /></RequireRole>} />
               <Route path="/accountant-dashboard" element={<RequireRole roles={['accountant']}><AccountantDashboard /></RequireRole>} />
               <Route path="/guest-dashboard" element={<RequireRole roles={['owner']}><GuestDashboard /></RequireRole>} />

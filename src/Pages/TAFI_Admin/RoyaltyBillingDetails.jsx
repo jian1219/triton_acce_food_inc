@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Download, ImagePlus, Pencil, Trash2, X } from 'lucide-react'
+import { Camera, ChevronLeft, ChevronRight, Download, ImagePlus, Pencil, Trash2, X } from 'lucide-react'
 import { formatPesoCents, monthLabel } from '../../lib/branchFinance'
 import {
   deleteFinanceRoyaltyFeeReceipt,
@@ -30,6 +30,29 @@ const rejectedFilesMessage = (files) => {
   return rejected.length > 0
     ? `Only JPEG, PNG or WebP images can be uploaded (${rejected.map((file) => file.name).join(', ')}).`
     : ''
+}
+
+// Opens the phone or tablet camera directly (on a PC it falls back to choosing a file).
+// Camera photos all arrive named like "image.jpg", so each gets a dated name.
+function CameraButton({ onFiles, disabled }) {
+  const inputRef = useRef(null)
+  const handleChange = (event) => {
+    const photos = [...(event.target.files ?? [])].map((file, index) => {
+      const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)
+      const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'
+      return new File([file], `receipt-photo-${stamp}${index ? `-${index + 1}` : ''}.${extension}`, { type: file.type })
+    })
+    event.target.value = ''
+    if (photos.length) onFiles(photos)
+  }
+  return (
+    <>
+      <input ref={inputRef} type="file" accept="image/*" capture="environment" hidden onChange={handleChange} />
+      <button type="button" className="tuna-button" onClick={() => inputRef.current?.click()} disabled={disabled}>
+        <Camera size={15} aria-hidden="true" /> Take photo
+      </button>
+    </>
+  )
 }
 
 function PartSelect({ value, onChange, disabled }) {
@@ -187,6 +210,7 @@ export function RoyaltyReceipts({ billingId, sessionToken, onReceiptsChanged = (
             hidden
             onChange={(event) => uploadFiles(event.target.files)}
           />
+          <CameraButton onFiles={uploadFiles} disabled={isBusy || status === 'loading'} />
           <button type="button" className="tuna-button primary" onClick={() => fileInputRef.current?.click()} disabled={isBusy || status === 'loading'}>
             <ImagePlus size={15} aria-hidden="true" /> {uploadProgress || 'Add receipt images'}
           </button>
@@ -311,6 +335,7 @@ export function PendingRoyaltyReceipts({ items, onChange, disabled }) {
             hidden
             onChange={(event) => addFiles(event.target.files)}
           />
+          <CameraButton onFiles={addFiles} disabled={disabled} />
           <button type="button" className="tuna-button primary" onClick={() => fileInputRef.current?.click()} disabled={disabled}>
             <ImagePlus size={15} aria-hidden="true" /> Add receipt images
           </button>

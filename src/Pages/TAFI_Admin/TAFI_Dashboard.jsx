@@ -3,6 +3,7 @@ import { lazy, Suspense, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import {
 	Boxes,
+	Building2,
 	CalendarDays,
 	CalendarRange,
 	Camera,
@@ -28,6 +29,7 @@ import {
 	Wallet
 } from 'lucide-react'
 import WorkspaceShell from '../../components/WorkspaceShell'
+import DeviceGate from '../../components/DeviceGate'
 import { useAuth } from '../../lib/auth'
 import useSessionStorageState from '../../lib/useSessionStorageState'
 import useRoleSessionExpiry from '../../lib/useRoleSessionExpiry'
@@ -209,7 +211,7 @@ const simplePages = {
 
 const pageLoading = <p className="other-deduction-message" role="status">Loading…</p>
 
-export default function TafiDashboard() {
+function TafiDashboard() {
 	const { signOut } = useAuth()
 	const [tafiAdmin] = useState(() => getWorkspaceProfile())
 	const sessionToken = tafiAdmin?.session_token
@@ -257,10 +259,30 @@ export default function TafiDashboard() {
 			onSelect={setActivePage}
 			helpNote={<>Have a concern or a problem with the system? Please tell <strong className="text-slate-200">Ian G.</strong></>}
 			onSignOut={signOut}
+			signOutInHeader
 		>
 			<Suspense fallback={pageLoading}>
 				<div key={activePage}>{renderPage()}</div>
 			</Suspense>
 		</WorkspaceShell>
+	)
+}
+
+// Signs in inside /tafi-dashboard so the installed TAFI Admin app never leaves its own scope.
+export default function TafiAdminApp() {
+	return (
+		<DeviceGate
+			roles={['tafi_admin']}
+			icon={Building2}
+			title="TAFI Admin"
+			description="Requests and forms, payroll, royalty billing and branch records for the head office."
+			manifest="/tafi-admin.webmanifest"
+			appTitle="Triton TAFI Admin"
+			submitLabel="Sign in"
+			footnote="Your account is created by the Super Admin. Forgot your password? Ask the Super Admin to reset it."
+			wrongAccountLabel="Sign out and use a TAFI Admin account"
+		>
+			{() => <TafiDashboard />}
+		</DeviceGate>
 	)
 }

@@ -1,0 +1,16 @@
+{
+  "id": "/tafi-dashboard",
+  "name": "Triton TAFI Admin",
+  "short_name": "TAFI Admin",
+  "description": "Head office workspace for Triton ACCE Food Inc.: requests and forms, payroll, royalty billing and branch records.",
+  "start_url": "/tafi-dashboard",
+  "scope": "/tafi-dashboard",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#020617",
+  "theme_color": "#020617",
+  "icons": [
+    { "src": "/tafi-attendance-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/tafi-attendance-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
