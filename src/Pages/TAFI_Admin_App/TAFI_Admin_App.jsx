@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Building2, ChevronRight, ClipboardCheck, FileText, Home, IdCard, Images, Landmark, LogOut, Monitor, Settings, Smartphone } from 'lucide-react'
 import DeviceGate from '../../components/DeviceGate'
+import PhoneNotifications from '../../components/PhoneNotifications'
 import { MySignature } from '../../components/SignaturePad'
 import { BrandMark, Button, cx } from '../../components/ui'
 import { useAuth } from '../../lib/auth'
@@ -127,6 +128,7 @@ function TafiProfile({ profile, onSignOut }) {
           </span>
         </p>
       </Panel>
+      <Panel title="Phone notifications"><PhoneNotifications /></Panel>
       <Panel title="My signature"><MySignature /></Panel>
       <Panel title="Password"><ChangePassword /></Panel>
       <Button tone="subtle" icon={LogOut} className="w-full py-3" onClick={onSignOut}>Sign out</Button>

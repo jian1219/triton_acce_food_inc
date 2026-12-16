@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { ChevronRight, CircleDollarSign, ClipboardCheck, FileText, Home, IdCard, LogOut, Monitor, Phone, Search, Settings, Smartphone, Store, Users } from 'lucide-react'
+import PhoneNotifications from '../../components/PhoneNotifications'
 import { MySignature } from '../../components/SignaturePad'
 import { Badge, BrandMark, Button, cx, inputClass } from '../../components/ui'
 import { useAuth } from '../../lib/auth'
@@ -237,6 +238,7 @@ function StoreProfile({ profile, onSignOut }) {
           </span>
         </p>
       </Panel>
+      <Panel title="Phone notifications"><PhoneNotifications /></Panel>
       <Panel title="My signature"><MySignature /></Panel>
       <Panel title="Password"><ChangePassword /></Panel>
       <Button tone="subtle" icon={LogOut} className="w-full py-3" onClick={onSignOut}>Sign out</Button>

@@ -39,3 +39,37 @@ self.addEventListener('fetch', (event) => {
   // App pages always come from the network, so a new version shows up right after a deploy.
   if (request.mode === 'navigate') event.respondWith(fetch(request))
 })
+
+// Phone notifications: a request is waiting for this person (sent by the send-push function).
+self.addEventListener('push', (event) => {
+  let message = {}
+  try {
+    message = event.data ? event.data.json() : {}
+  } catch {
+    message = { body: event.data ? event.data.text() : '' }
+  }
+  event.waitUntil(self.registration.showNotification(message.title || 'Triton ACCE', {
+    body: message.body || '',
+    tag: message.tag || undefined,
+    renotify: Boolean(message.tag),
+    icon: '/tafi-attendance-icon-192.png',
+    badge: '/favicon-48.png',
+    data: { url: message.url || '/' },
+  }))
+})
+
+// Tapping a notification opens (or brings back) the app it was turned on in.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const target = new URL(event.notification.data?.url || '/', self.location.origin).href
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    const open = windows.find((client) => client.url.startsWith(target)) ?? windows[0]
+    if (open) {
+      await open.focus()
+      if (!open.url.startsWith(target) && 'navigate' in open) await open.navigate(target).catch(() => {})
+      return
+    }
+    await self.clients.openWindow(target)
+  })())
+})

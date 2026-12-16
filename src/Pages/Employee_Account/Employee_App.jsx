@@ -50,7 +50,7 @@ function EmployeeShell() {
     payslip: <EmployeePayslip profile={data} />,
     cash: <EmployeeCashAdvance profile={data} />,
     leave: <EmployeeLeave profile={data} />,
-    profile: <EmployeeProfile profile={data} onSignOut={signOut} />,
+    profile: <EmployeeProfile profile={data} onSignOut={signOut} notifications />,
   }[current.id]
 
   return (

@@ -5,6 +5,7 @@ import { supabase } from '../../lib/client'
 import { formatDate, peso } from '../../lib/workflowApi'
 import { Panel, Row } from './employeeUi'
 import EmployeeAttendance from './Employee_Attendance'
+import PhoneNotifications from '../../components/PhoneNotifications'
 import { MySignature } from '../../components/SignaturePad'
 
 function ChangePassword() {
@@ -38,7 +39,7 @@ function ChangePassword() {
   )
 }
 
-export default function EmployeeProfile({ profile, onSignOut }) {
+export default function EmployeeProfile({ profile, onSignOut, notifications = false }) {
   return (
     <div className="space-y-4">
       <Panel title="Employment">
@@ -96,6 +97,7 @@ export default function EmployeeProfile({ profile, onSignOut }) {
         </p>
       </Panel>
 
+      {notifications && <Panel title="Phone notifications"><PhoneNotifications /></Panel>}
       <Panel title="My signature"><MySignature /></Panel>
       <Panel title="Password">
         <p className="mb-3 text-xs text-slate-500">Signed in as {profile.account_email}</p>
