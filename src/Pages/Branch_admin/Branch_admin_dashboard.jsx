@@ -244,6 +244,16 @@ export default function BranchAdminDashboard() {
       helpNote={<>Have a concern or a problem with the system? Please tell <strong className="text-slate-200">Ian G.</strong></>}
       onSignOut={signOut}
     >
+      <a
+        href="/branch-app"
+        className="mb-4 flex items-center gap-3 rounded-2xl bg-slate-900 p-4 text-white shadow-sm md:hidden"
+      >
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-amber-400 text-slate-950"><Smartphone className="size-5" aria-hidden="true" /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold">On your phone? Use the Branch Admin app</span>
+          <span className="block text-xs text-slate-400">Requests and the daily inventory log, made for phones. Install it from there.</span>
+        </span>
+      </a>
       <ActiveComponent
         key={activeTab}
         branchName={branchName}

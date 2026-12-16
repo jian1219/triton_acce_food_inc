@@ -197,6 +197,17 @@ export default function WorkspaceShell({
           )}
         </nav>
 
+        {quickLinks.length > 0 && (
+          <div className="mx-3 mb-3 space-y-0.5 xl:hidden">
+            {quickLinks.map(({ href, label, icon: Icon }) => (
+              <a key={href} href={href} className="flex items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-medium text-slate-300 hover:bg-white/5 hover:text-white">
+                <Icon className="size-4 text-amber-400" aria-hidden="true" />
+                <span className={cx('flex-1 truncate', collapsed && 'lg:hidden')}>{label}</span>
+                <ExternalLink className={cx('size-3 text-slate-500', collapsed && 'lg:hidden')} aria-hidden="true" />
+              </a>
+            ))}
+          </div>
+        )}
         {helpNote && (
           <p className={cx('mx-4 mb-3 rounded-xl bg-white/[0.03] px-3 py-2.5 text-xs leading-relaxed text-slate-400 ring-1 ring-white/5', collapsed && 'lg:hidden')}>
             {helpNote}

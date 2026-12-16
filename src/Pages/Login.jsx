@@ -3,7 +3,7 @@ import { Fingerprint, KeyRound, ShieldCheck, Timer } from 'lucide-react'
 import SignInForm from '../components/SignInForm'
 import { BrandMark } from '../components/ui'
 import { FullScreenLoader, useAuth } from '../lib/auth'
-import { ROLE_HOME } from '../lib/session'
+import { homeForRole } from '../lib/session'
 
 const WEB_ROLES = ['super_admin', 'tafi_admin', 'branch_admin', 'accountant', 'owner', 'store_manager', 'employee']
 
@@ -20,7 +20,7 @@ export default function Login() {
 
   if (status === 'loading') return <FullScreenLoader />
   if (status === 'ready' && workspace) {
-    return <Navigate to={location.state?.from && location.state.from !== '/login' ? location.state.from : ROLE_HOME[workspace.role]} replace />
+    return <Navigate to={location.state?.from && location.state.from !== '/login' ? location.state.from : homeForRole(workspace.role)} replace />
   }
 
   return (
@@ -67,7 +67,7 @@ export default function Login() {
           <div className="mt-8">
             <SignInForm
               allowedRoles={WEB_ROLES}
-              onSignedIn={(ws) => navigate(ROLE_HOME[ws.role], { replace: true })}
+              onSignedIn={(ws) => navigate(homeForRole(ws.role), { replace: true })}
             />
           </div>
           <p className="mt-8 text-center text-xs text-slate-500">

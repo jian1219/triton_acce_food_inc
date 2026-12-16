@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { ArrowRight, BadgeCheck, Building2, Calculator, Crown, ScanBarcode, ScanFace, ShieldCheck, Smartphone, Store, UserRound } from 'lucide-react'
 import { BrandMark } from '../components/ui'
 import { useAuth } from '../lib/auth'
-import { ROLE_HOME, ROLE_LABEL } from '../lib/session'
+import { homeForRole, ROLE_LABEL } from '../lib/session'
 
 const workspaces = [
   { icon: Crown, name: 'Super Admin', text: 'Accounts, branches, devices and security for the whole company.' },
@@ -51,7 +51,7 @@ export default function Portal() {
       <header className="relative mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
         <BrandMark />
         <Link
-          to={signedIn ? ROLE_HOME[workspace.role] : '/login'}
+          to={signedIn ? homeForRole(workspace.role) : '/login'}
           className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2 text-sm font-medium ring-1 ring-white/15 backdrop-blur transition hover:bg-white/15"
         >
           {signedIn ? `Open ${ROLE_LABEL[workspace.role]}` : 'Sign in'}
@@ -71,7 +71,7 @@ export default function Portal() {
             Operations, attendance, payroll, inventory and accounting for Triton ACCE Food Inc., all in one place.
           </p>
           <Link
-            to={signedIn ? ROLE_HOME[workspace.role] : '/login'}
+            to={signedIn ? homeForRole(workspace.role) : '/login'}
             className="mt-9 inline-flex items-center gap-2 rounded-xl bg-amber-400 px-6 py-3 text-sm font-semibold text-slate-950 shadow-lg shadow-amber-500/25 transition hover:bg-amber-300"
           >
             {signedIn ? 'Continue to my workspace' : 'Sign in to your workspace'}

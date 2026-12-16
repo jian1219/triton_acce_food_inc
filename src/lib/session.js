@@ -21,6 +21,14 @@ export const ROLE_HOME = {
   scanner_device: '/scanner',
 }
 
+// Roles with a phone app: signing in on a phone opens it instead of the laptop dashboard.
+const PHONE_HOME = { branch_admin: '/branch-app' }
+
+export function homeForRole(role) {
+  const isPhone = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 767px)').matches
+  return (isPhone && PHONE_HOME[role]) || ROLE_HOME[role]
+}
+
 export const ROLE_LABEL = {
   super_admin: 'Super Admin',
   tafi_admin: 'TAFI Admin',
