@@ -15,7 +15,7 @@ export const controlApi = {
     call('sa_create_account', {
       p_role: role, p_full_name: fullName, p_email: email, p_password: password,
       p_branch_id: role === 'employee' ? null : branchId || null,
-      p_employee_id: ['employee', 'store_manager', 'branch_admin'].includes(role) ? employeeId || null : null,
+      p_employee_id: ['employee', 'store_manager', 'branch_admin', 'tafi_admin'].includes(role) ? employeeId || null : null,
     }),
   listEmployees: () => call('sa_list_employees'),
   linkEmployee: (userId, employeeId) => call('sa_link_account_employee', { p_user: userId, p_employee_id: employeeId }),

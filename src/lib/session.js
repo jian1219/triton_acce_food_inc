@@ -22,7 +22,7 @@ export const ROLE_HOME = {
 }
 
 // Roles with a phone app: signing in on a phone opens it instead of the laptop dashboard.
-const PHONE_HOME = { branch_admin: '/branch-app' }
+const PHONE_HOME = { branch_admin: '/branch-app', tafi_admin: '/tafi-app' }
 
 export function homeForRole(role) {
   const isPhone = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 767px)').matches

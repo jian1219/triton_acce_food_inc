@@ -86,7 +86,7 @@ function BranchHome({ requests, inventory, employee, onNavigate }) {
   )
 }
 
-function ChangePassword() {
+export function ChangePassword() {
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [busy, setBusy] = useState(false)

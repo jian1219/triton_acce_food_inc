@@ -1,0 +1,16 @@
+{
+  "id": "/tafi-app",
+  "name": "Triton TAFI Admin",
+  "short_name": "TAFI Admin",
+  "description": "Certify leave requests and add royalty fee receipts from your phone.",
+  "start_url": "/tafi-app",
+  "scope": "/tafi-app",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#020617",
+  "theme_color": "#020617",
+  "icons": [
+    { "src": "/tafi-attendance-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/tafi-attendance-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

@@ -1,0 +1,223 @@
+import { useState } from 'react'
+import { Building2, ChevronRight, ClipboardCheck, FileText, Home, IdCard, Images, Landmark, LogOut, Monitor, Settings, Smartphone } from 'lucide-react'
+import DeviceGate from '../../components/DeviceGate'
+import { BrandMark, Button, cx } from '../../components/ui'
+import { useAuth } from '../../lib/auth'
+import { getWorkspaceProfile } from '../../lib/session'
+import useSessionStorageState from '../../lib/useSessionStorageState'
+import { employeeApi, formatDate, leaveTypeLabel } from '../../lib/workflowApi'
+import { manilaToday, monthLabel } from '../../lib/branchFinance'
+import { Panel, Row, Stat, useLoad } from '../Employee_Account/employeeUi'
+import BranchAppRequests from '../Branch_Admin_App/Branch_App_Requests'
+import BranchAppMe from '../Branch_Admin_App/Branch_App_Me'
+import { ChangePassword } from '../Branch_Admin_App/Branch_Admin_App'
+import { loadBranchRequests } from '../Branch_Admin_App/branchAppData'
+import TafiAppRoyalty from './TAFI_App_Royalty'
+import { useRoyaltyMonths } from './royaltyData'
+
+const TABS = [
+  { id: 'home', label: 'Home', icon: Home, title: 'Home' },
+  { id: 'requests', label: 'Requests', icon: ClipboardCheck, title: 'Requests & forms' },
+  { id: 'royalty', label: 'Royalty', icon: Landmark, title: 'Royalty fee receipts' },
+  { id: 'me', label: 'Me', icon: IdCard, title: 'My Info' },
+  { id: 'profile', label: 'Account', icon: Settings, title: 'Account' },
+]
+
+// TAFI Admin certifies leave that the Branch Admin prepared. Cash advances are view only here.
+const needsTafi = ({ kind, request }) => kind === 'leave' && request.status === 'pending' && request.approval_stage === 'prepared'
+const TAFI_STEP = {
+  needsMe: needsTafi,
+  action: 'certify',
+  label: 'Certify',
+  todoLabel: 'To certify',
+  done: () => 'Leave certified. It now goes to the Store Manager.',
+}
+
+function TafiHome({ requests, royalty, employee, onNavigate }) {
+  const todo = (requests.data ?? []).filter(needsTafi)
+  // Billed months before this one that still have no receipt image.
+  const thisMonth = manilaToday().slice(0, 7)
+  const missing = royalty.rows.filter((row) => row.billing_id && row.monthKey < thisMonth && !royalty.counts[row.billing_id])
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3">
+        <Stat tone="amber" label="Leave to certify" value={requests.loading ? '…' : todo.length} hint={todo.length ? 'tap to review' : 'all caught up'} onClick={() => onNavigate('requests')} />
+        <Stat tone="dark" label="Months without receipts" value={royalty.loading ? '…' : missing.length} hint={missing.length ? 'tap to add images' : 'all have images'} onClick={() => onNavigate('royalty')} />
+      </div>
+
+      <Panel title="Waiting for you" action={todo.length > 0 && (
+        <button type="button" onClick={() => onNavigate('requests')} className="text-xs font-semibold text-amber-700">See all</button>
+      )}>
+        {requests.loading ? <p className="text-sm text-slate-500">Loading…</p>
+          : requests.error ? <p className="text-sm text-rose-600">{requests.error}</p>
+            : todo.length === 0 ? <p className="text-sm text-slate-500">No leave is waiting for your certification.</p>
+              : (
+                <ul className="divide-y divide-slate-100">
+                  {todo.slice(0, 4).map(({ request, at }) => (
+                    <li key={request.id}>
+                      <button type="button" onClick={() => onNavigate('requests')} className="flex w-full items-center gap-3 py-3 text-left">
+                        <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-600"><FileText className="size-5" /></span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold text-slate-900">{request.employee_name}</span>
+                          <span className="block truncate text-xs text-slate-500">
+                            {leaveTypeLabel(request.leave_type)}{request.branch_name ? ` · ${request.branch_name}` : ''} · {formatDate(at)}
+                          </span>
+                        </span>
+                        <ChevronRight className="size-4 text-slate-300" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+      </Panel>
+
+      <button type="button" onClick={() => onNavigate('royalty')}
+        className="flex w-full items-center gap-4 rounded-3xl bg-slate-900 p-4 text-left text-white shadow-sm active:scale-[0.99]">
+        <span className="grid size-12 place-items-center rounded-2xl bg-amber-400 text-slate-950"><Images className="size-6" /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">Royalty fee receipts</span>
+          <span className="block truncate text-xs text-slate-400">
+            {missing.length
+              ? `${missing[0].branch_name} · ${monthLabel(missing[0].monthKey)}${missing.length > 1 ? ` and ${missing.length - 1} more` : ''} need images`
+              : 'Add check and deposit photos by month'}
+          </span>
+        </span>
+        <ChevronRight className="size-5 text-slate-500" />
+      </button>
+
+      {employee.data && (
+        <button type="button" onClick={() => onNavigate('me')}
+          className="flex w-full items-center gap-4 rounded-3xl bg-white p-4 text-left shadow-sm ring-1 ring-slate-200/70 active:scale-[0.99]">
+          <span className="grid size-12 place-items-center rounded-2xl bg-violet-50 text-violet-600"><IdCard className="size-6" /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold text-slate-900">My Info</span>
+            <span className="block text-xs text-slate-500">Your payslip, attendance, cash advance and leave</span>
+          </span>
+          <ChevronRight className="size-5 text-slate-300" />
+        </button>
+      )}
+    </div>
+  )
+}
+
+function TafiProfile({ profile, onSignOut }) {
+  return (
+    <div className="space-y-4">
+      <Panel title="Account">
+        <dl className="divide-y divide-slate-100">
+          <Row label="Name" value={profile?.admin_name} />
+          <Row label="Email" value={profile?.admin_email} />
+          <Row label="Role" value="TAFI Admin (head office)" />
+        </dl>
+      </Panel>
+      <Panel title="On a computer">
+        <p className="flex gap-3 text-sm text-slate-600">
+          <Monitor className="mt-0.5 size-5 shrink-0 text-amber-600" />
+          <span>Payroll, billing, tuna, branch records and everything else are on the full TAFI Admin dashboard. Open <strong>{window.location.origin}/login</strong> on a laptop.</span>
+        </p>
+      </Panel>
+      <Panel title="Install the app">
+        <p className="flex gap-3 text-sm text-slate-600">
+          <Smartphone className="mt-0.5 size-5 shrink-0 text-amber-600" />
+          <span>
+            Android (Chrome): menu ⋮ → <strong>Install app</strong> or <strong>Add to Home screen</strong>.<br />
+            iPhone (Safari): Share → <strong>Add to Home Screen</strong>.
+          </span>
+        </p>
+      </Panel>
+      <Panel title="Password"><ChangePassword /></Panel>
+      <Button tone="subtle" icon={LogOut} className="w-full py-3" onClick={onSignOut}>Sign out</Button>
+    </div>
+  )
+}
+
+function TafiAppShell() {
+  const { signOut } = useAuth()
+  const [profile] = useState(() => getWorkspaceProfile())
+  const token = profile?.session_token
+  const [tab, setTab] = useSessionStorageState('tafi-admin-app-tab', 'home', TABS.map((item) => item.id))
+  const requests = useLoad(() => loadBranchRequests(), [])
+  const royalty = useRoyaltyMonths(token, Number(manilaToday().slice(0, 4)))
+  // The admin's own employee record ("Me" tab); an error means the account is not linked yet.
+  const employee = useLoad(() => employeeApi.profile(), [])
+  const photo = useLoad(async () => (employee.data ? employeeApi.photo() : null), [employee.data])
+  const current = TABS.find((item) => item.id === tab) ?? TABS[0]
+  const todoCount = (requests.data ?? []).filter(needsTafi).length
+
+  const navigate = (id) => {
+    setTab(id)
+    window.scrollTo({ top: 0 })
+  }
+  const initials = (profile?.admin_name || 'T').split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
+
+  const page = {
+    home: <TafiHome requests={requests} royalty={royalty} employee={employee} onNavigate={navigate} />,
+    requests: <BranchAppRequests requests={requests} onChanged={requests.reload} step={TAFI_STEP} />,
+    royalty: <TafiAppRoyalty token={token} />,
+    me: <BranchAppMe employee={employee} />,
+    profile: <TafiProfile profile={profile} onSignOut={signOut} />,
+  }[current.id]
+
+  return (
+    <div className="min-h-screen bg-slate-100 pb-20">
+      <header className="bg-slate-950 px-5 pb-16 pt-[max(1.25rem,env(safe-area-inset-top))] text-white">
+        <div className="mx-auto flex max-w-xl items-center justify-between">
+          <BrandMark size="sm" />
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] text-slate-300">
+            <Building2 className="size-3" /> Head office
+          </span>
+        </div>
+        <div className="mx-auto mt-6 flex max-w-xl items-center gap-4">
+          <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-3xl bg-amber-400 text-xl font-bold text-slate-950 ring-4 ring-white/10">
+            {photo.data ? <img src={photo.data} alt="" className="size-full object-cover" /> : initials}
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs text-slate-400">{current.id === 'home' ? 'Welcome back,' : current.title}</p>
+            <p className="truncate text-xl font-semibold">{profile?.admin_name || 'TAFI Admin'}</p>
+            <p className="truncate text-xs text-slate-400">
+              {current.id === 'me' && employee.data ? `${employee.data.position} · ${employee.data.employee_code}` : 'TAFI Admin · Triton ACCE Food Inc.'}
+            </p>
+          </div>
+        </div>
+      </header>
+
+      {/* Navigation sits at the top so nothing in a screen corner (like a host badge) can cover it. */}
+      <nav className="sticky top-0 z-30 -mt-12 px-4 pt-[max(0.5rem,env(safe-area-inset-top))]" aria-label="TAFI Admin app">
+        <div className="mx-auto grid max-w-xl grid-cols-5 gap-1 rounded-3xl bg-white/95 p-1.5 shadow-lg ring-1 ring-slate-200/70 backdrop-blur">
+          {TABS.map(({ id, label, icon: Icon }) => (
+            <button key={id} type="button" onClick={() => navigate(id)} aria-current={tab === id ? 'page' : undefined}
+              className={cx('relative flex flex-col items-center gap-1 rounded-2xl py-2 text-[11px] font-medium transition',
+                tab === id ? 'bg-amber-100 text-amber-700' : 'text-slate-500 hover:bg-slate-50')}>
+              <Icon className="size-5" aria-hidden="true" />
+              {label}
+              {id === 'requests' && todoCount > 0 && (
+                <span className="absolute right-1.5 top-1 grid min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">{todoCount}</span>
+              )}
+            </button>
+          ))}
+        </div>
+      </nav>
+
+      <main className="mx-auto mt-4 max-w-xl px-4">{page}</main>
+    </div>
+  )
+}
+
+export default function TafiAdminApp() {
+  return (
+    <DeviceGate
+      roles={['tafi_admin']}
+      icon={Building2}
+      title="TAFI Admin"
+      description="Certify leave requests and add royalty fee receipts from your phone."
+      manifest="/tafi-app.webmanifest"
+      appTitle="Triton TAFI Admin"
+      submitLabel="Sign in"
+      footnote="Use your TAFI Admin email and password. Forgot it? Ask the Super Admin to reset it."
+      wrongAccountLabel="Sign out and use a TAFI Admin account"
+    >
+      {() => <TafiAppShell />}
+    </DeviceGate>
+  )
+}

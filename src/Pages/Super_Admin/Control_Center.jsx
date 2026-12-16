@@ -98,8 +98,9 @@ function AccountModal({ open, mode, account, presetRole, presetBranchId, branche
   const isEmployee = form.role === 'employee'
   const isStoreManager = form.role === 'store_manager'
   const isBranchAdmin = form.role === 'branch_admin'
-  // Employee accounts must pick an employee; Store Manager and Branch Admin accounts may (it gives them "My Info").
-  const canLinkEmployee = isStoreManager || isBranchAdmin
+  const isTafiAdmin = form.role === 'tafi_admin'
+  // Employee accounts must pick an employee; Store Manager, Branch Admin and TAFI Admin accounts may (it gives them "My Info").
+  const canLinkEmployee = isStoreManager || isBranchAdmin || isTafiAdmin
   const showEmployeePicker = (isEmployee && !editing) || canLinkEmployee
 
   // Employee list for the picker, loaded the first time it is needed.
@@ -133,7 +134,7 @@ function AccountModal({ open, mode, account, presetRole, presetBranchId, branche
       // Fill the details from the employee list; editing keeps the sign-in email unless it is empty.
       fullName: chosen?.employee_name ?? f.fullName,
       email: editing ? f.email || chosen?.employee_email || '' : chosen?.employee_email || f.email,
-      branchId: canLinkEmployee && chosen && !editing ? chosen.branch_id : f.branchId,
+      branchId: canLinkEmployee && needsBranch && chosen && !editing ? chosen.branch_id : f.branchId,
     }))
   }
 
@@ -181,6 +182,9 @@ function AccountModal({ open, mode, account, presetRole, presetBranchId, branche
         {created.role === 'branch_admin' && (
           <p className="mt-3 text-xs text-slate-500">On a phone the sign-in opens the Branch Admin app. If you linked their employee record, its "Me" tab has their own profile, payslip, cash advance and leave, so they do not need a separate employee account.</p>
         )}
+        {created.role === 'tafi_admin' && (
+          <p className="mt-3 text-xs text-slate-500">On a phone the sign-in opens the TAFI Admin app (requests, royalty receipts). If you linked their employee record, its "Me" tab has their own profile, payslip, cash advance and leave.</p>
+        )}
         {created.role === 'employee' && (
           <p className="mt-3 text-xs text-slate-500">Open the link on the employee's phone, sign in, then use "Add to Home screen" to install the app. They can change the password in their Profile tab.</p>
         )}
@@ -218,12 +222,14 @@ function AccountModal({ open, mode, account, presetRole, presetBranchId, branche
         )}
         {showEmployeePicker && (
           <Field
-            label={isStoreManager ? 'Store Manager (from the employee list)' : isBranchAdmin ? 'Branch Admin (from the employee list)' : 'Employee'}
+            label={isStoreManager ? 'Store Manager (from the employee list)' : isBranchAdmin ? 'Branch Admin (from the employee list)' : isTafiAdmin ? 'TAFI Admin (from the employee list)' : 'Employee'}
             htmlFor="acc-employee"
             hint={isStoreManager
               ? 'Pick the manager to fill in the name, email and branch. Linking gives them their own profile, payslip, cash advance and leave in the Store Manager dashboard. Only active employees without an account are listed.'
               : isBranchAdmin
                 ? 'Optional. Linking gives the Branch Admin their own profile, payslip, cash advance and leave in the "Me" tab of the phone app. Only active employees without an account are listed.'
+                : isTafiAdmin
+                  ? 'Optional. Linking gives the TAFI Admin their own profile, payslip, cash advance and leave in the "Me" tab of the phone app. Only active employees without an account are listed.'
                 : 'Only active employees without an app account are listed. Branch follows the employee record.'}
           >
             <Input value={employeeQuery} onChange={(e) => setEmployeeQuery(e.target.value)} placeholder="Search name, code or branch" className="mb-2" aria-label="Search employees" />
@@ -495,7 +501,7 @@ function Overview({ overview, accounts, audit, onNavigate }) {
 
 // Store Manager / Branch Admin "My Info" (own profile, payslip, cash advance, leave) is on when the account is linked to an employee.
 function MyInfoStatus({ account, linkedEmployee, onEdit }) {
-  if (account.role !== 'store_manager' && account.role !== 'branch_admin') return null
+  if (!['store_manager', 'branch_admin', 'tafi_admin'].includes(account.role)) return null
   return linkedEmployee ? (
     <p className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
       <Check className="size-3" aria-hidden="true" /> My Info on · {linkedEmployee.employee_name}
