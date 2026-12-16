@@ -13,16 +13,36 @@ const ROLE_NAMES = {
   branch_admin: 'Branch Admin', store_manager: 'Store Manager', tafi_admin: 'TAFI Admin', owner: 'Owner',
 }
 
-// What this role can do with a request right now.
-function leaveActionFor(role, request) {
-  if (request.status !== 'pending') return null
-  const step = LEAVE_STEPS.find((s) => s.stage === request.approval_stage)
-  return step && step.role === role ? step : null
+const NO_MANAGERS = { ids: new Set(), me: null }
+
+// Nobody approves their own request: a Store Manager's own request is approved by the Owner
+// at the Store Manager step. `managers` = employee ids of Store Managers, and the caller's own.
+function stepFor(role, request, step, managers) {
+  if (!step) return null
+  if (step.role === 'store_manager') {
+    if (role === 'store_manager') return request.employee_id === managers.me ? null : step
+    if (role === 'owner') return managers.ids.has(request.employee_id) ? step : null
+    return null
+  }
+  return step.role === role ? step : null
 }
 
-function cashAdvanceActionFor(role, request) {
-  const step = CASH_ADVANCE_STEPS.find((s) => s.status === request.status)
-  return step && step.role === role ? step : null
+// What this role can do with a request right now.
+function leaveActionFor(role, request, managers = NO_MANAGERS) {
+  if (request.status !== 'pending') return null
+  return stepFor(role, request, LEAVE_STEPS.find((s) => s.stage === request.approval_stage), managers)
+}
+
+function cashAdvanceActionFor(role, request, managers = NO_MANAGERS) {
+  return stepFor(role, request, CASH_ADVANCE_STEPS.find((s) => s.status === request.status), managers)
+}
+
+// Waiting at the Store Manager step, but it is a Store Manager's own request.
+function waitsForOwnerAsManager(kind, request, managers) {
+  if (!managers.ids.has(request.employee_id)) return false
+  return kind === 'leave'
+    ? request.status === 'pending' && request.approval_stage === 'certified'
+    : request.status === 'prepared'
 }
 
 function Timeline({ steps }) {
@@ -149,10 +169,11 @@ function ActionModal({ pending, onClose, onDone }) {
   )
 }
 
-function RequestCard({ kind, request, role, showBranch, onAction }) {
+function RequestCard({ kind, request, role, showBranch, onAction, managers }) {
   const isLeave = kind === 'leave'
   const status = isLeave ? leaveStatus(request) : cashAdvanceStatus(request)
-  const step = isLeave ? leaveActionFor(role, request) : cashAdvanceActionFor(role, request)
+  const step = isLeave ? leaveActionFor(role, request, managers) : cashAdvanceActionFor(role, request, managers)
+  const ownerActsAsManager = waitsForOwnerAsManager(kind, request, managers)
   const [downloading, setDownloading] = useState(false)
   const [error, setError] = useState('')
 
@@ -177,6 +198,7 @@ function RequestCard({ kind, request, role, showBranch, onAction }) {
             <p className="text-base font-semibold text-slate-900">{request.employee_name}</p>
             <Badge tone={status.tone}>{status.label}</Badge>
             {isLeave && request.approval_stage === 'legacy' && <Badge>Before approval flow</Badge>}
+            {ownerActsAsManager && <Badge tone="violet">Store Manager's own request · Owner approves</Badge>}
           </div>
           <p className="mt-0.5 text-xs text-slate-500">
             {request.employee_code} · {request.employee_position}{showBranch && ` · ${request.branch_name}`}
@@ -260,6 +282,7 @@ export default function RequestsBoard({ role, kinds = ['cash_advance', 'leave'],
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [pending, setPending] = useState(null)
+  const [managers, setManagers] = useState(NO_MANAGERS)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -283,6 +306,20 @@ export default function RequestsBoard({ role, kinds = ['cash_advance', 'leave'],
   }, [load])
 
   useEffect(() => {
+    let active = true
+    workflowApi.storeManagerEmployees()
+      .then((rows) => {
+        if (!active) return
+        setManagers({
+          ids: new Set((rows ?? []).map((row) => row.employee_id)),
+          me: (rows ?? []).find((row) => row.is_me)?.employee_id ?? null,
+        })
+      })
+      .catch(() => {})
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
     if (!showBranch) return
     workflowApi.branchOverview().then((rows) => setBranches(rows ?? [])).catch(() => setBranches([]))
   }, [showBranch])
@@ -295,7 +332,7 @@ export default function RequestsBoard({ role, kinds = ['cash_advance', 'leave'],
     ]
     return all
       .filter(({ kind: itemKind, request }) => {
-        const actionable = itemKind === 'leave' ? leaveActionFor(role, request) : cashAdvanceActionFor(role, request)
+        const actionable = itemKind === 'leave' ? leaveActionFor(role, request, managers) : cashAdvanceActionFor(role, request, managers)
         if (kind === 'action' && !actionable) return false
         if (kind !== 'action' && kind !== 'all' && itemKind !== kind) return false
         if (statusFilter !== 'all') {
@@ -306,12 +343,12 @@ export default function RequestsBoard({ role, kinds = ['cash_advance', 'leave'],
         return true
       })
       .sort((a, b) => new Date(b.at) - new Date(a.at))
-  }, [data, kind, statusFilter, search, role])
+  }, [data, kind, statusFilter, search, role, managers])
 
   const actionCount = useMemo(() => (
-    data.cashAdvances.filter((r) => cashAdvanceActionFor(role, r)).length
-    + data.leaves.filter((r) => leaveActionFor(role, r)).length
-  ), [data, role])
+    data.cashAdvances.filter((r) => cashAdvanceActionFor(role, r, managers)).length
+    + data.leaves.filter((r) => leaveActionFor(role, r, managers)).length
+  ), [data, role, managers])
 
   const tabs = [
     { id: 'action', label: 'Needs my action', count: actionCount },
@@ -403,6 +440,7 @@ export default function RequestsBoard({ role, kinds = ['cash_advance', 'leave'],
               role={role}
               showBranch={showBranch}
               onAction={setPending}
+              managers={managers}
             />
           ))}
         </div>

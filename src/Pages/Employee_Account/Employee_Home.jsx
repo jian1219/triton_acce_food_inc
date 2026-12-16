@@ -19,10 +19,10 @@ export default function EmployeeHome({ profile, onNavigate }) {
   const requests = useLoad(async () => {
     const [cashAdvances, leaves] = await Promise.all([workflowApi.listCashAdvances(), workflowApi.listLeaves()])
     return [
-      ...(cashAdvances ?? []).map((request) => ({ kind: 'ca', request, at: request.submitted_at })),
-      ...(leaves ?? []).map((request) => ({ kind: 'leave', request, at: request.created_at })),
+      ...(cashAdvances ?? []).filter((request) => request.employee_id === profile.id).map((request) => ({ kind: 'ca', request, at: request.submitted_at })),
+      ...(leaves ?? []).filter((request) => request.employee_id === profile.id).map((request) => ({ kind: 'leave', request, at: request.created_at })),
     ].sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 4)
-  }, [])
+  }, [profile.id])
 
   const balance = (loans.data ?? []).reduce((sum, loan) => sum + Number(loan.balance), 0)
   const records = attendance.data ?? []

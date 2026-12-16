@@ -25,6 +25,8 @@ export const workflowApi = {
 
   // Overview numbers per branch (own branch for Branch Admin / Store Manager).
   branchOverview: (branchId = null) => call('wf_branch_overview', { p_branch_id: branchId }),
+  // Employees who are Store Managers (the Owner approves their own requests) and the caller's own.
+  storeManagerEmployees: () => call('wf_store_manager_employees'),
 }
 
 export const employeeApi = {

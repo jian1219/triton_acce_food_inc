@@ -15,9 +15,10 @@ export const controlApi = {
     call('sa_create_account', {
       p_role: role, p_full_name: fullName, p_email: email, p_password: password,
       p_branch_id: role === 'employee' ? null : branchId || null,
-      p_employee_id: role === 'employee' ? employeeId || null : null,
+      p_employee_id: role === 'employee' || role === 'store_manager' ? employeeId || null : null,
     }),
   listEmployees: () => call('sa_list_employees'),
+  linkEmployee: (userId, employeeId) => call('sa_link_account_employee', { p_user: userId, p_employee_id: employeeId }),
   updateAccount: ({ userId, fullName, email, branchId }) =>
     call('sa_update_account', { p_user: userId, p_full_name: fullName, p_email: email, p_branch_id: branchId || null }),
   setActive: (userId, active) => call('sa_set_account_active', { p_user: userId, p_active: active }),

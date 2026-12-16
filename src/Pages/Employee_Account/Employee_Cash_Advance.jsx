@@ -54,7 +54,7 @@ function RequestForm({ profile, onDone, onCancel }) {
 export default function EmployeeCashAdvance({ profile }) {
   const [showForm, setShowForm] = useState(false)
   const loans = useLoad(() => employeeApi.cashAdvances(), [])
-  const requests = useLoad(() => workflowApi.listCashAdvances(), [])
+  const requests = useLoad(async () => (await workflowApi.listCashAdvances() ?? []).filter((row) => row.employee_id === profile.id), [profile.id])
   const [actionError, setActionError] = useState('')
   const [busyId, setBusyId] = useState('')
 

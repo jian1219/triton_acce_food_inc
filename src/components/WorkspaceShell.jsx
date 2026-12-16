@@ -57,6 +57,7 @@ function NavItem({ item, hint, activeName, collapsed, onSelect }) {
   - overview: { name, label, icon }
   - groups: [{ id, label, icon, sections?: [{ id, label, items }], items }]
   - items: { name, label, icon }
+  - signOutInHeader: show the person and the Sign out button in the top bar instead of the sidebar footer
 */
 export default function WorkspaceShell({
   workspaceLabel,
@@ -70,6 +71,7 @@ export default function WorkspaceShell({
   quickLinks = [],
   helpNote,
   onSignOut,
+  signOutInHeader = false,
   children,
 }) {
   useWorkspaceTheme()
@@ -208,9 +210,11 @@ export default function WorkspaceShell({
             <p className="truncate text-sm font-medium text-white">{person.name}</p>
             <p className="truncate text-xs text-slate-400">{person.detail}</p>
           </div>
-          <button type="button" onClick={onSignOut} className="rounded-lg p-2 text-slate-400 hover:bg-white/5 hover:text-white" aria-label="Sign out" title="Sign out">
-            <LogOut className="size-4" />
-          </button>
+          {!signOutInHeader && (
+            <button type="button" onClick={onSignOut} className="rounded-lg p-2 text-slate-400 hover:bg-white/5 hover:text-white" aria-label="Sign out" title="Sign out">
+              <LogOut className="size-4" />
+            </button>
+          )}
         </div>
       </aside>
       {mobileOpen && <div className="fixed inset-0 z-30 bg-slate-950/50 backdrop-blur-sm lg:hidden" onClick={() => setMobileOpen(false)} />}
@@ -241,6 +245,23 @@ export default function WorkspaceShell({
               </a>
             ))}
             <LiveClock />
+            {signOutInHeader && (
+              <div className="flex shrink-0 items-center gap-2 border-l border-slate-200 pl-3">
+                <div className="hidden text-right leading-tight sm:block">
+                  <p className="max-w-[12rem] truncate text-sm font-semibold text-slate-900">{person.name}</p>
+                  <p className="max-w-[12rem] truncate text-xs text-slate-500">{person.detail}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onSignOut}
+                  className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-700"
+                  title="Sign out"
+                >
+                  <LogOut className="size-4" aria-hidden="true" />
+                  <span>Sign out</span>
+                </button>
+              </div>
+            )}
           </div>
         </header>
 

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
-import { CalendarDays, ClipboardCheck, Fish, Home, Users } from 'lucide-react'
+import { CalendarCheck, CalendarDays, CircleDollarSign, ClipboardCheck, Fish, Home, IdCard, LayoutGrid, UserRound, Users, Wallet } from 'lucide-react'
 import WorkspaceShell from '../../components/WorkspaceShell'
 import RequestsBoard from '../../components/RequestsBoard'
 import { useAuth } from '../../lib/auth'
@@ -12,6 +12,7 @@ import BranchAdminEmployee from '../Branch_admin/Branch_admin_employee'
 import BranchTunaConsumption from '../Branch_admin/Branch_Tuna_Consumption'
 import StoreManagerOverview from './Store_Manager_Overview'
 import StoreManagerAttendance from './Store_Manager_Attendance'
+import { MyCashAdvance, MyLeave, MyPayslip, MyProfile, MySummary } from './Store_Manager_My_Info'
 
 function StoreManagerRequests() {
   return (
@@ -32,6 +33,18 @@ function StoreManagerTuna(props) {
 
 const overviewTab = { name: 'Overview', label: 'Overview', component: StoreManagerOverview, icon: Home }
 const navigationGroups = [
+  {
+    id: 'my-info',
+    label: 'My Info',
+    icon: IdCard,
+    items: [
+      { name: 'My Summary', label: 'My Summary', component: MySummary, icon: LayoutGrid },
+      { name: 'My Profile', label: 'My Profile', component: MyProfile, icon: UserRound },
+      { name: 'My Payslip', label: 'My Payslip', component: MyPayslip, icon: Wallet },
+      { name: 'My Cash Advance', label: 'My Cash Advance', component: MyCashAdvance, icon: CircleDollarSign },
+      { name: 'My Leave', label: 'My Leave', component: MyLeave, icon: CalendarCheck },
+    ],
+  },
   {
     id: 'approvals',
     label: 'Approvals',
@@ -83,6 +96,7 @@ export default function StoreManagerDashboard() {
       onSelect={setActiveTab}
       helpNote={<>Install this page as an app: open the browser menu and choose <strong className="text-slate-200">Install app</strong> or <strong className="text-slate-200">Add to Home screen</strong>.</>}
       onSignOut={signOut}
+      signOutInHeader
     >
       <ActiveComponent key={activeTab} branchName={branchName} branchAdmin={profile} onNavigate={setActiveTab} />
     </WorkspaceShell>

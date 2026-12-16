@@ -73,7 +73,7 @@ function LeaveForm({ isRegular, available, onDone, onCancel }) {
 export default function EmployeeLeave({ profile }) {
   const [showForm, setShowForm] = useState(false)
   const summary = useLoad(() => employeeApi.leaveSummary(), [])
-  const requests = useLoad(() => workflowApi.listLeaves(), [])
+  const requests = useLoad(async () => (await workflowApi.listLeaves() ?? []).filter((row) => row.employee_id === profile.id), [profile.id])
   const [busyId, setBusyId] = useState('')
   const [actionError, setActionError] = useState('')
   const isRegular = profile.employment_classification === 'Regular'
