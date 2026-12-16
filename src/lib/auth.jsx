@@ -68,9 +68,21 @@ export function AuthProvider({ children }) {
     if (state.status !== 'ready') return undefined
     const check = async () => {
       const { data } = await supabase.auth.getSession()
-      if (!data.session || isSignInTooOld(data.session.user) || !readWorkspace()) {
+      if (!data.session || isSignInTooOld(data.session.user)) {
         await signOutWorkspace()
         finishSignedOut('Your session ended. Please sign in again.')
+        return
+      }
+      if (!readWorkspace()) {
+        // The workspace session ran out but the sign-in is still valid (e.g. a branch tablet
+        // after 30 days): start a new one instead of signing out.
+        const { workspace, error } = await startWorkspace(data.session.user.id)
+        if (error || !workspace) {
+          await signOutWorkspace()
+          finishSignedOut('Your session ended. Please sign in again.')
+          return
+        }
+        setState({ status: 'ready', workspace, error: '' })
       }
     }
     const timer = window.setInterval(check, 60_000)

@@ -72,7 +72,12 @@ export function getWorkspaceProfile() {
   return readWorkspace()?.profile ?? null
 }
 
+// Branch devices run unattended all day; they are not forced to sign in again every 12 hours.
+// Their server session lasts 30 days and is renewed by the app; the Super Admin can end it anytime.
+export const DEVICE_ROLES = ['attendance_device', 'scanner_device']
+
 export function isSignInTooOld(user) {
+  if (DEVICE_ROLES.includes(user?.app_metadata?.app_role)) return false
   const signedInAt = Date.parse(user?.last_sign_in_at ?? '')
   return !Number.isFinite(signedInAt) || Date.now() - signedInAt > MAX_SIGN_IN_AGE_MS
 }

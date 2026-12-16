@@ -53,6 +53,37 @@ export function useFaceCamera() {
 
   useEffect(() => () => streamRef.current?.getTracks().forEach((track) => track.stop()), [])
 
+  // Watchdog for all-day use: if the camera stops, freezes or failed to start, try again on its own.
+  const statusRef = useRef(state.status)
+  useEffect(() => { statusRef.current = state.status }, [state.status])
+  useEffect(() => {
+    let lastTime = -1
+    let frozenChecks = 0
+    const timer = window.setInterval(() => {
+      const status = statusRef.current
+      if (document.hidden || status === 'starting' || status === 'model') return
+      if (status === 'off' || status === 'error') {
+        start()
+        return
+      }
+      const video = videoRef.current
+      const track = streamRef.current?.getVideoTracks()[0]
+      const ended = !track || track.readyState === 'ended' || track.muted
+      // A frozen picture: the video time stops moving while the camera claims to be on.
+      frozenChecks = video && video.currentTime === lastTime ? frozenChecks + 1 : 0
+      lastTime = video?.currentTime ?? -1
+      if (ended || frozenChecks >= 2) {
+        frozenChecks = 0
+        streamRef.current?.getTracks().forEach((t) => t.stop())
+        streamRef.current = null
+        start()
+      } else if (video?.paused) {
+        video.play().catch(() => {})
+      }
+    }, 15_000)
+    return () => window.clearInterval(timer)
+  }, [start])
+
   const read = useCallback(async () => {
     const video = videoRef.current
     if (!humanRef.current || !video || video.readyState < 2) return null

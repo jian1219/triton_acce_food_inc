@@ -6,6 +6,7 @@ import {
 import DeviceGate from '../../components/DeviceGate'
 import { BrandMark, Button, cx } from '../../components/ui'
 import { useAuth } from '../../lib/auth'
+import { writeWorkspace } from '../../lib/session'
 import { findFaceMatch } from '../../lib/localFaceRecognition'
 import ManagerDrawer from './attendance/ManagerDrawer'
 import { ENROLL_STEPS, captureEnrollment, useFaceCamera } from './attendance/faceCapture'
@@ -29,6 +30,20 @@ function loadSettings() {
   } catch {
     return { autoScan: true, sound: true }
   }
+}
+
+const SESSION_ERROR = /session is invalid or expired|invalid or expired/i
+const RECOVER_KEY = 'tafi-kiosk-last-recover'
+
+// The tablet's session ended on the server: drop it and reload, so the app starts a fresh one
+// (the device sign-in itself stays). At most once every 2 minutes, so it cannot loop.
+function recoverSession() {
+  const last = Number(window.sessionStorage.getItem(RECOVER_KEY) || 0)
+  if (Date.now() - last < 120_000) return false
+  window.sessionStorage.setItem(RECOVER_KEY, String(Date.now()))
+  writeWorkspace(null)
+  window.location.reload()
+  return true
 }
 
 const initialsOf = (name = '') => name.replace(/,/g, ' ').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase()
@@ -286,7 +301,22 @@ function AttendanceKiosk({ workspace }) {
   const busyRef = useRef(false)
   const lastMatch = useRef({ code: null, count: 0, misses: 0 })
 
+  const idleRef = useRef(true)
+  useEffect(() => { idleRef.current = !busy && !result && !enroll && !managerOpen }, [busy, result, enroll, managerOpen])
+
   useWakeLock(cameraStatus === 'ready')
+
+  // All-day kiosk: restart once a night (about 3 AM Manila, when nobody is scanning) so the tablet
+  // picks up new versions and starts fresh; also after 26 hours open, whatever the time.
+  useEffect(() => {
+    const openedAt = Date.now()
+    const timer = window.setInterval(() => {
+      const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', hour: 'numeric', hourCycle: 'h23' }).format(new Date()))
+      const openHours = (Date.now() - openedAt) / 3_600_000
+      if (idleRef.current && ((hour === 3 && openHours > 1) || openHours > 26)) window.location.reload()
+    }, 5 * 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   // ---- data ---------------------------------------------------------------------------------
   const refreshDay = useCallback(async () => {
@@ -313,6 +343,7 @@ function AttendanceKiosk({ workspace }) {
           setLoadError('')
         }
       } catch (error) {
+        if (SESSION_ERROR.test(error.message) && recoverSession()) return
         if (!cancelled) setLoadError(error.message)
       } finally {
         if (!cancelled) setLoading(false)
@@ -321,15 +352,27 @@ function AttendanceKiosk({ workspace }) {
     return () => { cancelled = true }
   }, [token, date, refreshDay, refreshFaces])
 
-  // Day list every 30 s, faces every 2 min, new day at midnight (Manila).
+  // Day list every 30 s, faces every 2 min, new day at midnight (Manila), and right away when the
+  // tablet wakes up or comes back online.
   useEffect(() => {
-    const day = window.setInterval(() => refreshDay().catch(() => {}), 30_000)
-    const faces = window.setInterval(() => refreshFaces().catch(() => {}), 120_000)
+    const onError = (error) => { if (SESSION_ERROR.test(error?.message ?? '')) recoverSession() }
+    const refreshAll = () => {
+      setDate(manilaToday())
+      refreshDay().then(() => setLoadError('')).catch(onError)
+      refreshFaces().catch(onError)
+    }
+    const onVisible = () => { if (document.visibilityState === 'visible') refreshAll() }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('online', refreshAll)
+    const day = window.setInterval(() => refreshDay().catch(onError), 30_000)
+    const faces = window.setInterval(() => refreshFaces().catch(onError), 120_000)
     const midnight = window.setInterval(() => {
       const today = manilaToday()
       setDate((current) => (current === today ? current : today))
     }, 30_000)
     return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('online', refreshAll)
       window.clearInterval(day)
       window.clearInterval(faces)
       window.clearInterval(midnight)
@@ -397,6 +440,7 @@ function AttendanceKiosk({ workspace }) {
         setRecent((list) => [{ code, name, title: text.title, tone: text.tone, at: new Date().toISOString() }, ...list].slice(0, 6))
       }
     } catch (error) {
+      if (SESSION_ERROR.test(error.message) && recoverSession()) return
       cooldown.current.set(code, Date.now() + ERROR_COOLDOWN_MS)
       if (settings.sound) beep('error')
       setResult({ tone: 'red', title: 'Not recorded', name, note: error.message })
