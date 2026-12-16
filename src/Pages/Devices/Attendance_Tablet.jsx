@@ -95,15 +95,15 @@ function useWakeLock(active) {
   }, [active])
 }
 
-function ClockFace() {
+function ClockFace({ compact = false }) {
   const now = useClock()
   const time = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' }).format(now)
   const seconds = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', second: '2-digit' }).format(now).padStart(2, '0')
   const date = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', weekday: 'long', month: 'long', day: 'numeric' }).format(now)
   return (
     <div>
-      <p className="text-5xl font-semibold tracking-tight text-white tabular-nums drop-shadow sm:text-6xl">
-        {time}<span className="ml-1 text-2xl text-white/60">{seconds}</span>
+      <p className={cx('font-semibold tracking-tight text-white tabular-nums drop-shadow', compact ? 'text-4xl lg:text-5xl' : 'text-5xl sm:text-6xl')}>
+        {time}<span className={cx('ml-1 text-white/60', compact ? 'text-lg' : 'text-2xl')}>{seconds}</span>
       </p>
       <p className="mt-1 text-sm font-medium text-white/80 drop-shadow">{date}</p>
     </div>
@@ -581,10 +581,50 @@ function AttendanceKiosk({ workspace }) {
     return rank(a) - rank(b) || a.employee_name.localeCompare(b.employee_name)
   })
 
+  const stats = (
+    <div className="grid grid-cols-3 gap-2 md:landscape:grid-cols-1">
+      <div className="rounded-2xl bg-emerald-500/10 p-3 md:landscape:flex md:landscape:items-center md:landscape:justify-between">
+        <p className="text-2xl font-semibold tabular-nums text-emerald-300">{onDuty}</p>
+        <p className="text-[11px] text-emerald-200/70">On duty now</p>
+      </div>
+      <div className="rounded-2xl bg-sky-500/10 p-3 md:landscape:flex md:landscape:items-center md:landscape:justify-between">
+        <p className="text-2xl font-semibold tabular-nums text-sky-300">{scannedToday}</p>
+        <p className="text-[11px] text-sky-200/70">Came in today</p>
+      </div>
+      <div className="rounded-2xl bg-white/5 p-3 md:landscape:flex md:landscape:items-center md:landscape:justify-between">
+        <p className="text-2xl font-semibold tabular-nums">{enrolledCount}<span className="text-sm text-slate-500">/{roster.length}</span></p>
+        <p className="text-[11px] text-slate-400">Faces enrolled</p>
+      </div>
+    </div>
+  )
+
+  const recentList = recent.length > 0 && (
+    <div>
+      <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Just now</p>
+      <ul className="space-y-1.5">
+        {recent.slice(0, 4).map((item) => (
+          <li key={`${item.code}-${item.at}`} className="flex items-center gap-2 rounded-xl bg-white/5 px-3 py-2 text-xs">
+            <span className={cx('size-2 shrink-0 rounded-full', TONES[item.tone]?.bg)} />
+            <span className="min-w-0 flex-1 truncate font-medium">{item.name}</span>
+            <span className="shrink-0 tabular-nums text-slate-300">{manilaTime(item.at)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+
+  const banners = (
+    <>
+      {!online && <p className="rounded-xl bg-rose-600 px-4 py-2 text-center text-sm font-medium">No internet. Scans cannot be saved until the tablet is back online.</p>}
+      {locked && <p className="rounded-xl bg-amber-500 px-4 py-2 text-center text-sm font-semibold text-slate-950">This payroll period is locked. Scanning is off — contact TAFI Admin.</p>}
+      {loadError && <p className="rounded-xl bg-rose-600 px-4 py-2 text-center text-sm font-medium">{loadError}</p>}
+    </>
+  )
+
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-slate-950 text-white md:landscape:h-[100dvh]">
-      {/* Top bar */}
-      <header className="flex items-center gap-3 border-b border-white/5 px-4 py-3 sm:px-6">
+    <div className="flex min-h-[100dvh] flex-col bg-slate-950 text-white md:landscape:h-[100dvh] md:landscape:overflow-hidden">
+      {/* Top bar (portrait only; on a landscape tablet these sit in the left column) */}
+      <header className="flex items-center gap-3 border-b border-white/5 px-4 py-3 sm:px-6 md:landscape:hidden">
         <BrandMark size="sm" />
         <span className="hidden h-6 w-px bg-white/10 sm:block" />
         <div className="min-w-0">
@@ -608,14 +648,44 @@ function AttendanceKiosk({ workspace }) {
         </div>
       </header>
 
-      {!online && <p className="bg-rose-600 px-4 py-2 text-center text-sm font-medium">No internet. Scans cannot be saved until the tablet is back online.</p>}
-      {locked && <p className="bg-amber-500 px-4 py-2 text-center text-sm font-semibold text-slate-950">This payroll period is locked. Scanning is off — contact TAFI Admin.</p>}
-      {loadError && <p className="bg-rose-600 px-4 py-2 text-center text-sm font-medium">{loadError}</p>}
+      <div className="space-y-2 px-4 pt-3 empty:hidden sm:px-6 md:landscape:hidden">{banners}</div>
 
-      {/* Landscape tablet: a tall (portrait) camera on the left, today's DTR filling the rest. */}
-      <div className={cx('flex flex-1 flex-col gap-4 p-4 sm:p-6 md:landscape:min-h-0 md:landscape:flex-row', !showList && 'md:landscape:justify-center')}>
+      {/* Landscape tablet: clock and controls | tall camera in the middle, from the top edge
+          (right under the tablet's front camera) | today's DTR. */}
+      <div className={cx('flex flex-1 flex-col gap-4 p-4 sm:p-6 md:landscape:min-h-0 md:landscape:flex-row md:landscape:gap-0 md:landscape:p-0', !showList && 'md:landscape:justify-center')}>
+        <aside className="hidden w-64 shrink-0 flex-col gap-4 overflow-y-auto p-4 md:landscape:flex lg:w-72">
+          <div className="flex items-center gap-2">
+            <BrandMark size="sm" />
+          </div>
+          <div>
+            <p className="truncate text-sm font-semibold">{branchName}</p>
+            <p className="text-[11px] text-slate-400">Face attendance · DTR</p>
+          </div>
+          <ClockFace compact />
+          {banners}
+          {stats}
+          {recentList}
+          <div className="mt-auto space-y-2 pt-2">
+            <span className={cx('flex items-center justify-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium',
+              online ? 'bg-emerald-500/10 text-emerald-300' : 'bg-rose-500/15 text-rose-300')}>
+              {online ? <Wifi className="size-3.5" /> : <WifiOff className="size-3.5" />} {online ? 'Online' : 'Offline'}
+            </span>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setShowList((v) => !v)} className="rounded-xl bg-white/5 p-2.5 text-slate-300 hover:bg-white/10" aria-label={showList ? 'Hide today list' : 'Show today list'} title="Today list">
+                <Users className="size-5" />
+              </button>
+              <button type="button" onClick={toggleFullscreen} className="rounded-xl bg-white/5 p-2.5 text-slate-300 hover:bg-white/10" aria-label={fullscreen ? 'Exit full screen' : 'Full screen'} title="Full screen">
+                {fullscreen ? <Shrink className="size-5" /> : <Expand className="size-5" />}
+              </button>
+              <button type="button" onClick={() => setManagerOpen(true)} className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-amber-400 px-3 py-2.5 text-sm font-semibold text-slate-950 hover:bg-amber-300">
+                <ShieldCheck className="size-5" /> Manager
+              </button>
+            </div>
+          </div>
+        </aside>
+
         {/* Camera */}
-        <section ref={frameRef} className="relative min-h-[60vh] overflow-hidden rounded-[2rem] bg-slate-900 ring-1 ring-white/10 md:landscape:aspect-[3/4] md:landscape:h-full md:landscape:max-w-[62%] md:landscape:min-h-0 md:landscape:shrink-0">
+        <section ref={frameRef} className="relative min-h-[60vh] overflow-hidden rounded-[2rem] bg-slate-900 ring-1 ring-white/10 md:landscape:aspect-[3/4] md:landscape:h-full md:landscape:max-w-[55%] md:landscape:min-h-0 md:landscape:shrink-0 md:landscape:rounded-none md:landscape:ring-0">
           <div className="absolute inset-0 -scale-x-100">
             <video ref={videoRef} autoPlay muted playsInline className={cx('size-full object-cover', cameraStatus !== 'ready' && cameraStatus !== 'model' && 'opacity-0')} aria-label="Camera" />
             {overlay && (
@@ -662,7 +732,7 @@ function AttendanceKiosk({ workspace }) {
 
           {!enroll && (
             <>
-              <div className="pointer-events-none absolute left-5 top-5 sm:left-7 sm:top-6"><ClockFace /></div>
+              <div className="pointer-events-none absolute left-5 top-5 sm:left-7 sm:top-6 md:landscape:hidden"><ClockFace /></div>
               <div className="absolute inset-x-0 bottom-0 flex flex-col gap-3 bg-gradient-to-t from-slate-950/95 via-slate-950/60 to-transparent p-5 pt-16 text-center sm:p-6 sm:pt-20">
                 <div>
                   <p className="text-xl font-semibold leading-snug sm:text-2xl">{settings.autoScan ? 'Look at the camera to time in or out' : 'Stand in front of the camera, then tap Scan'}</p>
@@ -686,7 +756,7 @@ function AttendanceKiosk({ workspace }) {
           {result && <ResultCard result={result} onClose={() => setResult(null)} />}
 
           {request && !enroll && (
-            <div className="absolute inset-x-4 top-32 z-10 rounded-3xl bg-white p-4 text-slate-900 shadow-2xl">
+            <div className="absolute inset-x-4 top-32 z-10 rounded-3xl md:landscape:top-4 bg-white p-4 text-slate-900 shadow-2xl">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-600">TAFI Admin request</p>
               <p className="mt-1 font-semibold">Enroll {request.employee_name}</p>
               <p className="text-xs text-slate-500">{request.profile_slot === 2 ? 'Second look' : 'Everyday look'} · {request.employee_code}</p>
@@ -700,39 +770,13 @@ function AttendanceKiosk({ workspace }) {
 
         {/* Today */}
         {showList && (
-          <aside className="flex min-h-[50vh] flex-col overflow-hidden rounded-[2rem] bg-slate-900 ring-1 ring-white/10 md:landscape:min-h-0 md:landscape:min-w-0 md:landscape:flex-1">
-            <div className="grid grid-cols-3 gap-2 p-4">
-              <div className="rounded-2xl bg-emerald-500/10 p-3">
-                <p className="text-2xl font-semibold tabular-nums text-emerald-300">{onDuty}</p>
-                <p className="text-[11px] text-emerald-200/70">On duty now</p>
-              </div>
-              <div className="rounded-2xl bg-sky-500/10 p-3">
-                <p className="text-2xl font-semibold tabular-nums text-sky-300">{scannedToday}</p>
-                <p className="text-[11px] text-sky-200/70">Came in today</p>
-              </div>
-              <div className="rounded-2xl bg-white/5 p-3">
-                <p className="text-2xl font-semibold tabular-nums">{enrolledCount}<span className="text-sm text-slate-500">/{roster.length}</span></p>
-                <p className="text-[11px] text-slate-400">Faces enrolled</p>
-              </div>
+          <aside className="flex min-h-[50vh] flex-col overflow-hidden rounded-[2rem] bg-slate-900 ring-1 ring-white/10 md:landscape:m-3 md:landscape:min-h-0 md:landscape:min-w-0 md:landscape:flex-1">
+            <div className="space-y-3 p-4 md:landscape:hidden">
+              {stats}
+              {recentList}
             </div>
 
-            {recent.length > 0 && (
-              <div className="px-4 pb-2">
-                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Just now</p>
-                <ul className="space-y-1.5">
-                  {recent.slice(0, 3).map((item) => (
-                    <li key={`${item.code}-${item.at}`} className="flex items-center gap-2 rounded-xl bg-white/5 px-3 py-2 text-xs">
-                      <span className={cx('size-2 rounded-full', TONES[item.tone]?.bg)} />
-                      <span className="min-w-0 flex-1 truncate font-medium">{item.name}</span>
-                      <span className="text-slate-400">{item.title}</span>
-                      <span className="tabular-nums text-slate-300">{manilaTime(item.at)}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            <div className="flex items-center gap-2 border-t border-white/5 px-4 pt-3">
+            <div className="flex items-center gap-2 border-t border-white/5 px-4 pt-3 md:landscape:border-t-0 md:landscape:pt-4">
               <p className="text-sm font-semibold">Today’s DTR</p>
               <div className="relative ml-auto w-44">
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-slate-500" />
