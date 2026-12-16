@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { CalendarCheck, CalendarDays, CircleDollarSign, ClipboardCheck, Fish, Home, IdCard, LayoutGrid, UserRound, Users, Wallet } from 'lucide-react'
 import WorkspaceShell from '../../components/WorkspaceShell'
@@ -13,6 +13,10 @@ import BranchTunaConsumption from '../Branch_admin/Branch_Tuna_Consumption'
 import StoreManagerOverview from './Store_Manager_Overview'
 import StoreManagerAttendance from './Store_Manager_Attendance'
 import { MyCashAdvance, MyLeave, MyPayslip, MyProfile, MySummary } from './Store_Manager_My_Info'
+
+// On a phone screen the app uses the same layout as the Branch Admin phone app.
+const StoreManagerPhoneApp = lazy(() => import('./Store_Manager_App'))
+const isPhoneScreen = () => typeof window !== 'undefined' && window.matchMedia?.('(max-width: 767px)').matches
 
 function StoreManagerRequests() {
   return (
@@ -109,14 +113,16 @@ export default function StoreManagerApp() {
       roles={['store_manager']}
       icon={ClipboardCheck}
       title="Store Manager"
-      description="Approve requests and see your branch's employees, attendance and tuna consumption."
+      description="Approve requests and see your branch's employees and today's attendance."
       manifest="/store-manager.webmanifest"
       appTitle="Triton Store Manager"
       submitLabel="Sign in"
       footnote="Your account is created by the Super Admin. Forgot your password? Ask the Super Admin to reset it."
       wrongAccountLabel="Sign out and use a Store Manager account"
     >
-      {() => <StoreManagerDashboard />}
+      {() => (isPhoneScreen()
+        ? <Suspense fallback={<p className="p-6 text-sm text-slate-500">Loading…</p>}><StoreManagerPhoneApp /></Suspense>
+        : <StoreManagerDashboard />)}
     </DeviceGate>
   )
 }
