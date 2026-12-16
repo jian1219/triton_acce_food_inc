@@ -1,6 +1,9 @@
 import { getWorkspaceProfile } from '../../lib/session'
 import { lazy, Suspense, useState } from 'react'
 import { Navigate } from 'react-router-dom'
+// On a phone the dashboard shows the TAFI phone app (requests, royalty receipts, My Info).
+const TafiPhoneApp = lazy(() => import('../TAFI_Admin_App/TAFI_Admin_App').then((module) => ({ default: module.TafiAppShell })))
+const isPhoneScreen = () => typeof window !== 'undefined' && window.matchMedia?.('(max-width: 767px)').matches
 import {
 	Boxes,
 	Building2,
@@ -292,7 +295,9 @@ export default function TafiAdminApp() {
 			footnote="Your account is created by the Super Admin. Forgot your password? Ask the Super Admin to reset it."
 			wrongAccountLabel="Sign out and use a TAFI Admin account"
 		>
-			{() => <TafiDashboard />}
+			{() => (isPhoneScreen()
+				? <Suspense fallback={<p className="p-6 text-sm text-slate-500">Loading…</p>}><TafiPhoneApp /></Suspense>
+				: <TafiDashboard />)}
 		</DeviceGate>
 	)
 }

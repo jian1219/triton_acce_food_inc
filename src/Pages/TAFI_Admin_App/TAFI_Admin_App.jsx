@@ -132,7 +132,8 @@ function TafiProfile({ profile, onSignOut }) {
   )
 }
 
-function TafiAppShell() {
+// Also shown by the installed /tafi-dashboard app on phone screens.
+export function TafiAppShell() {
   const { signOut } = useAuth()
   const [profile] = useState(() => getWorkspaceProfile())
   const token = profile?.session_token
