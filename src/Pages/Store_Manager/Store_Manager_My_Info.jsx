@@ -1,6 +1,5 @@
 import { UserRound } from 'lucide-react'
 import { Alert } from '../../components/ui'
-import { useAuth } from '../../lib/auth'
 import { employeeApi } from '../../lib/workflowApi'
 import EmployeeHome from '../Employee_Account/Employee_Home'
 import EmployeePayslip from '../Employee_Account/Employee_Payslip'
@@ -14,7 +13,6 @@ const TAB_FOR = { home: 'My Summary', payslip: 'My Payslip', cash: 'My Cash Adva
 
 // The Store Manager's own employee record: the same pages as the employee phone app.
 function MyInfo({ page, onNavigate }) {
-  const { signOut } = useAuth()
   const profile = useLoad(() => employeeApi.profile(), [])
   const photo = useLoad(() => employeeApi.photo(), [])
 
@@ -51,7 +49,7 @@ function MyInfo({ page, onNavigate }) {
       {page === 'payslip' && <EmployeePayslip profile={data} />}
       {page === 'cash' && <EmployeeCashAdvance profile={data} />}
       {page === 'leave' && <EmployeeLeave profile={data} />}
-      {page === 'profile' && <EmployeeProfile profile={data} onSignOut={signOut} />}
+      {page === 'profile' && <EmployeeProfile profile={data} />}
     </div>
   )
 }

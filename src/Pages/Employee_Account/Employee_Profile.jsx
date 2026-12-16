@@ -100,7 +100,8 @@ export default function EmployeeProfile({ profile, onSignOut }) {
         <ChangePassword />
       </Panel>
 
-      <Button tone="subtle" icon={LogOut} className="w-full" onClick={onSignOut}>Sign out</Button>
+      {/* The Store Manager dashboard has Sign out in its top bar, so it passes no onSignOut. */}
+      {onSignOut && <Button tone="subtle" icon={LogOut} className="w-full" onClick={onSignOut}>Sign out</Button>}
     </div>
   )
 }

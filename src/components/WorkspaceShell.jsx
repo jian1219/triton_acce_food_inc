@@ -265,7 +265,8 @@ export default function WorkspaceShell({
           </div>
         </header>
 
-        <main className="px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
+        {/* signOutInHeader workspaces also leave room at the bottom so a corner badge covers nothing. */}
+        <main className={cx('px-4 py-5 sm:px-6 lg:px-8 lg:py-7', signOutInHeader && 'pb-20 lg:pb-20')}>
           <div className="ws-page tab-content">{children}</div>
         </main>
       </div>
