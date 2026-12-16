@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Activity, BadgeCheck, Building2, Calculator, Check, Copy, Crown, History, IdCard, KeyRound, LayoutDashboard, LogOut,
   Menu, MonitorSmartphone, Pencil, Plus, Power, RefreshCw, ScanBarcode, ScanFace, Search, ShieldCheck, Store,
-  UserRound, Users, Wand2, X,
+  Trash2, UserRound, Users, Wand2, X,
 } from 'lucide-react'
 import {
   Alert, Badge, BrandMark, Button, Card, EmptyState, Field, Input, Modal, PasswordInput, Select, cx,
@@ -42,7 +42,7 @@ const AUDIT_LABEL = {
   sign_in: 'Signed in', sign_out: 'Signed out', account_created: 'Account created', account_updated: 'Account updated',
   account_disabled: 'Account disabled', account_enabled: 'Account enabled', password_reset: 'Password reset',
   password_changed: 'Password changed', sessions_revoked: 'Signed out everywhere', branch_created: 'Branch created',
-  branch_updated: 'Branch updated',
+  branch_updated: 'Branch updated', account_deleted: 'Account deleted',
 }
 
 function RoleBadge({ role }) {
@@ -382,8 +382,11 @@ function BranchModal({ open, branch, onClose, onSaved }) {
 function ConfirmModal({ request, onClose }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  useEffect(() => setError(''), [request])
+  const [typed, setTyped] = useState('')
+  useEffect(() => { setError(''); setTyped('') }, [request])
   if (!request) return null
+  // Some actions (like delete) ask the Super Admin to type a word first.
+  const blocked = Boolean(request.confirmText) && typed.trim().toUpperCase() !== request.confirmText
   const run = async () => {
     setBusy(true)
     setError('')
@@ -398,9 +401,16 @@ function ConfirmModal({ request, onClose }) {
   }
   return (
     <Modal open title={request.title} description={request.description} onClose={onClose}
-      footer={<><Button tone="ghost" onClick={onClose}>Cancel</Button><Button tone={request.tone ?? 'danger'} loading={busy} onClick={run}>{request.confirmLabel}</Button></>}>
+      footer={<><Button tone="ghost" onClick={onClose}>Cancel</Button><Button tone={request.tone ?? 'danger'} loading={busy} disabled={blocked} onClick={run}>{request.confirmLabel}</Button></>}>
       <Alert>{error}</Alert>
       {!error && <p className="text-sm text-slate-600">{request.body}</p>}
+      {request.confirmText && (
+        <div className="mt-4">
+          <Field label={`Type ${request.confirmText} to confirm`} htmlFor="confirm-text">
+            <Input id="confirm-text" value={typed} onChange={(event) => setTyped(event.target.value)} autoComplete="off" autoFocus />
+          </Field>
+        </div>
+      )}
     </Modal>
   )
 }
@@ -495,7 +505,7 @@ function MyInfoStatus({ account, linkedEmployee, onEdit }) {
   )
 }
 
-function AccountsTable({ accounts, currentUserId, onEdit, onReset, onToggle, onRevoke, showBranch = true, employeeByUser = {} }) {
+function AccountsTable({ accounts, currentUserId, onEdit, onReset, onToggle, onRevoke, onDelete, showBranch = true, employeeByUser = {} }) {
   if (accounts.length === 0) return <EmptyState icon={Users} title="No accounts here yet" />
   return (
     <div className="overflow-x-auto">
@@ -532,6 +542,10 @@ function AccountsTable({ accounts, currentUserId, onEdit, onReset, onToggle, onR
                     {!self && (
                       <Button tone="ghost" className={cx('px-2', a.is_active ? 'text-rose-600 hover:bg-rose-50 hover:text-rose-700' : 'text-emerald-600 hover:bg-emerald-50')}
                         icon={Power} title={a.is_active ? 'Disable' : 'Enable'} aria-label={`${a.is_active ? 'Disable' : 'Enable'} ${a.full_name}`} onClick={() => onToggle(a)} />
+                    )}
+                    {!self && (
+                      <Button tone="ghost" className="px-2 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                        icon={Trash2} title="Delete account" aria-label={`Delete ${a.full_name}`} onClick={() => onDelete(a)} />
                     )}
                   </div>
                 </td>
@@ -629,6 +643,18 @@ export default function ControlCenter() {
       action: async () => {
         await controlApi.revokeSessions(account.auth_user_id)
         onSaved('Signed out everywhere.')
+      },
+    }),
+    onDelete: (account) => setConfirm({
+      title: `Delete ${account.full_name}?`,
+      body: `The sign-in ${account.email} is removed for good and they are signed out on every device. `
+        + 'Past records stay (approvals keep their names, the employee record is not touched). '
+        + 'To stop access only for a while, use Disable instead.',
+      confirmLabel: 'Delete account',
+      confirmText: 'DELETE',
+      action: async () => {
+        await controlApi.deleteAccount(account.auth_user_id)
+        onSaved('Account deleted.')
       },
     }),
   }

@@ -15,7 +15,7 @@ export const controlApi = {
     call('sa_create_account', {
       p_role: role, p_full_name: fullName, p_email: email, p_password: password,
       p_branch_id: role === 'employee' ? null : branchId || null,
-      p_employee_id: role === 'employee' || role === 'store_manager' ? employeeId || null : null,
+      p_employee_id: ['employee', 'store_manager', 'branch_admin'].includes(role) ? employeeId || null : null,
     }),
   listEmployees: () => call('sa_list_employees'),
   linkEmployee: (userId, employeeId) => call('sa_link_account_employee', { p_user: userId, p_employee_id: employeeId }),
@@ -24,6 +24,7 @@ export const controlApi = {
   setActive: (userId, active) => call('sa_set_account_active', { p_user: userId, p_active: active }),
   resetPassword: (userId, password) => call('sa_reset_password', { p_user: userId, p_new_password: password }),
   revokeSessions: (userId) => call('sa_revoke_sessions', { p_user: userId }),
+  deleteAccount: (userId) => call('sa_delete_account', { p_user: userId }),
   listSessions: () => call('sa_list_sessions'),
   listBranches: () => call('sa_list_branches'),
   saveBranch: ({ branchId, name, location }) =>
