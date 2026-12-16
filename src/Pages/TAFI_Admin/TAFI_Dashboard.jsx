@@ -7,9 +7,11 @@ import {
 	CalendarDays,
 	CalendarRange,
 	Camera,
+	ChefHat,
 	CircleDollarSign,
 	ClipboardList,
 	Activity,
+	BarChart3,
 	Compass,
 	FileSignature,
 	Fish,
@@ -57,6 +59,8 @@ const TafiAPSubsidiaryLedger = lazy(() => import('./TAFI_AP_Subsidiary_Ledger'))
 const TafiSales = lazy(() => import('./TAFI_Sales'))
 const TafiBranchStockRecords = lazy(() => import('./TAFI_Branch_Stock_Records'))
 const TafiTunaConsumption = lazy(() => import('./TAFI_Tuna_Consumption'))
+const TafiMenuRecipes = lazy(() => import('./TAFI_Menu_Recipes'))
+const TafiMenuSalesUsage = lazy(() => import('./TAFI_Menu_Sales_Usage'))
 const TafiRoyaltyFeeBilling = lazy(() => import('./TAFI_Royalty_Fee_Billing'))
 const TafiConnectEmployeeAccount = lazy(() => import('./TAFI_Connect_Employee_Account'))
 const TafiConnect = lazy(() => import('./TAFI_Connect'))
@@ -157,6 +161,10 @@ const navigationGroups = [
 			page('inventory', 'Inventory Information', Package),
 			page('stock-inventory', 'TAFI Stock Inventory', Package)
 		] },
+		{ id: 'menu-sales', label: 'Menu & Sales', items: [
+			page('menu-recipes', 'Menu & Recipes', ChefHat),
+			page('menu-sales-usage', 'Sales vs Usage', BarChart3)
+		] },
 		{ id: 'branch-operations', label: 'Branch Operations', items: [
 			page('branch-inventory-stock', 'Branch Inventory Stock', Package),
 			page('branch-stock-records', 'Branch Stock Records', Boxes),
@@ -202,6 +210,8 @@ const simplePages = {
 	'ap-subsidiary-ledger': TafiAPSubsidiaryLedger,
 	'branch-stock-records': TafiBranchStockRecords,
 	'tuna-consumption': TafiTunaConsumption,
+	'menu-recipes': TafiMenuRecipes,
+	'menu-sales-usage': TafiMenuSalesUsage,
 	'royalty-fee': TafiRoyaltyFeeBilling,
 	'other-additions': TafiOtherAdditionPay,
 	'other-deductions': TafiOtherDeductionPay,
