@@ -1,0 +1,112 @@
+import { getSupabaseClient } from '../../../lib/supabase'
+
+// Attendance tablet calls. Every call carries the tablet session token; the database checks the
+// branch and (for enrollment) the manager unlock.
+async function call(fn, args) {
+  const client = await getSupabaseClient()
+  const { data, error } = await client.rpc(fn, args)
+  if (error) throw new Error(error.message)
+  return data
+}
+
+export const tabletApi = {
+  roster: (token) => call('attendance_tablet_roster', { p_session_token: token }),
+  templates: (token) => call('branch_admin_list_face_templates', { p_session_token: token }),
+  progress: (token, date) => call('branch_admin_get_facial_attendance_progress', { p_session_token: token, p_attendance_date: date }),
+  attendance: (token, date) => call('branch_admin_list_attendance', { p_session_token: token, p_start_date: date, p_end_date: date }),
+  mode: (token, date) => call('branch_admin_get_attendance_mode', { p_session_token: token, p_attendance_date: date }),
+  setFacialMode: (token, date) => call('branch_admin_set_attendance_mode', { p_session_token: token, p_attendance_date: date, p_mode: 'facial' }),
+  periodLocked: async (token, date) => {
+    const rows = await call('branch_admin_get_attendance_period_control', { p_session_token: token, p_attendance_date: date })
+    return rows?.[0]?.is_locked === true
+  },
+  mark: (token, date, employeeCode) =>
+    call('branch_admin_mark_facial_attendance', { p_session_token: token, p_attendance_date: date, p_employee_code: employeeCode }),
+
+  // Manager unlock and enrollment on the tablet
+  unlock: async (token, email, password) => {
+    const result = await call('attendance_tablet_unlock', { p_session_token: token, p_email: email, p_password: password })
+    if (!result?.ok) throw new Error(result?.error || 'Could not unlock the tablet.')
+    return result
+  },
+  lock: (token, unlock) => call('attendance_tablet_lock', { p_session_token: token, p_unlock: unlock }),
+  saveFace: (token, unlock, employeeCode, slot, embedding) =>
+    call('attendance_tablet_save_face', {
+      p_session_token: token, p_unlock: unlock, p_employee_code: employeeCode, p_profile_slot: slot, p_embedding: embedding,
+    }),
+  deleteFace: (token, unlock, employeeCode, slot = null) =>
+    call('attendance_tablet_delete_face', { p_session_token: token, p_unlock: unlock, p_employee_code: employeeCode, p_profile_slot: slot }),
+
+  // Enrollment requests sent from the TAFI Admin dashboard
+  pollRequest: async (token) => (await call('branch_admin_poll_facial_enrollment_request', { p_session_token: token }))?.[0] ?? null,
+  cancelRequest: (token, requestId) => call('branch_admin_cancel_facial_enrollment_request', { p_session_token: token, p_request_id: requestId }),
+  saveForRequest: (token, requestId, embedding) =>
+    call('branch_admin_save_face_template_for_request', { p_session_token: token, p_request_id: requestId, p_embedding: embedding, p_consent: true }),
+}
+
+export function manilaToday() {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(new Date()).map(({ type, value }) => [type, value]))
+  return `${parts.year}-${parts.month}-${parts.day}`
+}
+
+export function manilaTime(value, withSeconds = false) {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return new Intl.DateTimeFormat('en-PH', {
+    timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit', ...(withSeconds ? { second: '2-digit' } : {}),
+  }).format(date)
+}
+
+export const RESULT_TEXT = {
+  scan_in_recorded: { title: 'Time in', tone: 'green' },
+  scan_in_recorded_late: { title: 'Time in · Late', tone: 'amber' },
+  half_day: { title: 'Time out · Half day', tone: 'green' },
+  present: { title: 'Time out · Present', tone: 'green' },
+  present_late: { title: 'Time out · Present (Late)', tone: 'amber' },
+  invalid: { title: 'Needs review', tone: 'red', note: 'This day needs TAFI Admin review.' },
+  already_recorded: { title: 'Already complete', tone: 'slate', note: 'All scans for today are done.' },
+}
+
+export const NEXT_TEXT = {
+  IN_SHIFT_1: 'Next: time in',
+  OUT_SHIFT_1: 'Next: time out',
+  IN_SHIFT_2: 'Next: time in (2nd shift)',
+  OUT_SHIFT_2: 'Next: time out (2nd shift)',
+  COMPLETE: 'Done for today',
+  INVALID: 'Needs review',
+}
+
+export const STATUS_TEXT = {
+  not_marked: 'Not yet', present: 'Present', present_late: 'Present · Late', half_day: 'Half day', absent: 'Absent',
+  maternity_leave: 'Maternity leave', paternity_leave: 'Paternity leave', authorized_leave: 'Authorized leave',
+  birthday_leave: 'Birthday leave', sick_leave: 'Sick leave', emergency_leave: 'Emergency leave',
+  vl_with_pay: 'Leave with pay', vl_without_pay: 'VL without pay', day_off: 'Day off',
+}
+
+// Short, friendly beep for scan feedback (no audio files needed).
+export function beep(kind = 'ok') {
+  try {
+    const AudioContext = window.AudioContext || window.webkitAudioContext
+    if (!AudioContext) return
+    const ctx = beep.ctx ?? (beep.ctx = new AudioContext())
+    const notes = kind === 'ok' ? [880, 1320] : [330, 247]
+    notes.forEach((frequency, index) => {
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.frequency.value = frequency
+      osc.type = 'sine'
+      const start = ctx.currentTime + index * 0.13
+      gain.gain.setValueAtTime(0.0001, start)
+      gain.gain.exponentialRampToValueAtTime(0.25, start + 0.02)
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.12)
+      osc.connect(gain).connect(ctx.destination)
+      osc.start(start)
+      osc.stop(start + 0.13)
+    })
+  } catch {
+    // sound is optional
+  }
+}

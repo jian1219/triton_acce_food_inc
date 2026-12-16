@@ -1,31 +1,782 @@
-import { ScanFace } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  AlertTriangle, ArrowLeftRight, Camera, CheckCircle2, Clock3, Expand, Loader2, ScanFace, Search, ShieldCheck,
+  Shrink, UserRoundX, Users, Wifi, WifiOff, X,
+} from 'lucide-react'
 import DeviceGate from '../../components/DeviceGate'
+import { BrandMark, Button, cx } from '../../components/ui'
 import { useAuth } from '../../lib/auth'
-import BranchAutomaticFacialAttendance from '../Branch_admin/Branch_automatic_facial_attendance'
+import { findFaceMatch } from '../../lib/localFaceRecognition'
+import ManagerDrawer from './attendance/ManagerDrawer'
+import { ENROLL_STEPS, captureEnrollment, useFaceCamera } from './attendance/faceCapture'
+import { NEXT_TEXT, RESULT_TEXT, STATUS_TEXT, beep, manilaTime, manilaToday, tabletApi } from './attendance/tabletApi'
 
-// Separate link for the branch tablet: /attendance
+const SCAN_COOLDOWN_MS = 60_000 // the same person is not scanned twice within a minute
+const ERROR_COOLDOWN_MS = 20_000
+const MIN_FACE_WIDTH = 0.16 // face must fill this much of the frame (walking past far away is ignored)
+const SETTINGS_KEY = 'tafi-attendance-tablet-settings'
+
+const TONES = {
+  green: { ring: 'ring-emerald-400', bg: 'bg-emerald-500', soft: 'bg-emerald-500/15 text-emerald-300', icon: CheckCircle2 },
+  amber: { ring: 'ring-amber-400', bg: 'bg-amber-500', soft: 'bg-amber-500/15 text-amber-300', icon: Clock3 },
+  red: { ring: 'ring-rose-400', bg: 'bg-rose-500', soft: 'bg-rose-500/15 text-rose-300', icon: AlertTriangle },
+  slate: { ring: 'ring-slate-400', bg: 'bg-slate-600', soft: 'bg-white/10 text-slate-300', icon: CheckCircle2 },
+}
+
+function loadSettings() {
+  try {
+    return { autoScan: true, sound: true, ...JSON.parse(window.localStorage.getItem(SETTINGS_KEY) || '{}') }
+  } catch {
+    return { autoScan: true, sound: true }
+  }
+}
+
+const initialsOf = (name = '') => name.replace(/,/g, ' ').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase()
+
+// The SVG view box that matches a video shown with object-fit: cover.
+function coverViewBox(sourceWidth, sourceHeight, frameWidth, frameHeight) {
+  if (!sourceWidth || !sourceHeight || !frameWidth || !frameHeight) return `0 0 ${sourceWidth || 1} ${sourceHeight || 1}`
+  const sourceAspect = sourceWidth / sourceHeight
+  const frameAspect = frameWidth / frameHeight
+  if (frameAspect > sourceAspect) {
+    const visible = sourceWidth / frameAspect
+    return `0 ${(sourceHeight - visible) / 2} ${sourceWidth} ${visible}`
+  }
+  const visible = sourceHeight * frameAspect
+  return `${(sourceWidth - visible) / 2} 0 ${visible} ${sourceHeight}`
+}
+
+function useClock() {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+  return now
+}
+
+function useOnline() {
+  const [online, setOnline] = useState(() => navigator.onLine)
+  useEffect(() => {
+    const on = () => setOnline(true)
+    const off = () => setOnline(false)
+    window.addEventListener('online', on)
+    window.addEventListener('offline', off)
+    return () => {
+      window.removeEventListener('online', on)
+      window.removeEventListener('offline', off)
+    }
+  }, [])
+  return online
+}
+
+// Keep the tablet screen on while the kiosk is open.
+function useWakeLock(active) {
+  useEffect(() => {
+    if (!active || !('wakeLock' in navigator)) return undefined
+    let lock = null
+    let cancelled = false
+    const request = async () => {
+      try {
+        lock = await navigator.wakeLock.request('screen')
+      } catch {
+        lock = null
+      }
+      if (cancelled) lock?.release().catch(() => {})
+    }
+    const onVisible = () => { if (document.visibilityState === 'visible') request() }
+    request()
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      cancelled = true
+      document.removeEventListener('visibilitychange', onVisible)
+      lock?.release().catch(() => {})
+    }
+  }, [active])
+}
+
+function ClockFace() {
+  const now = useClock()
+  const time = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' }).format(now)
+  const seconds = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', second: '2-digit' }).format(now).padStart(2, '0')
+  const date = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', weekday: 'long', month: 'long', day: 'numeric' }).format(now)
+  return (
+    <div>
+      <p className="text-5xl font-semibold tracking-tight text-white tabular-nums drop-shadow sm:text-6xl">
+        {time}<span className="ml-1 text-2xl text-white/60">{seconds}</span>
+      </p>
+      <p className="mt-1 text-sm font-medium text-white/80 drop-shadow">{date}</p>
+    </div>
+  )
+}
+
+function ResultCard({ result, onClose }) {
+  const tone = TONES[result.tone] ?? TONES.slate
+  const Icon = tone.icon
+  return (
+    <div className="absolute inset-0 z-20 grid place-items-center bg-slate-950/70 p-6 backdrop-blur-sm" role="status" aria-live="assertive">
+      <div className={cx('w-full max-w-md rounded-[2rem] bg-slate-900 p-8 text-center text-white shadow-2xl ring-4', tone.ring)}>
+        <span className={cx('mx-auto grid size-24 place-items-center rounded-full text-3xl font-bold text-white', tone.bg)}>
+          {result.name ? initialsOf(result.name) : <Icon className="size-12" />}
+        </span>
+        {result.name && <p className="mt-5 text-2xl font-semibold">{result.name}</p>}
+        <p className={cx('mx-auto mt-3 inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-base font-semibold', tone.soft)}>
+          <Icon className="size-5" /> {result.title}
+        </p>
+        {result.time && <p className="mt-4 text-5xl font-semibold tabular-nums">{result.time}</p>}
+        {result.note && <p className="mt-4 text-sm text-slate-300">{result.note}</p>}
+        {result.next && <p className="mt-2 text-xs uppercase tracking-wider text-slate-400">{result.next}</p>}
+        <button type="button" onClick={onClose} className="mt-6 text-xs text-slate-500 underline-offset-2 hover:underline">Close</button>
+      </div>
+    </div>
+  )
+}
+
+function EnrollOverlay({ target, phase, step, hint, error, onStart, onCancel, onRetry }) {
+  const [agreed, setAgreed] = useState(false)
+  return (
+    <div className="absolute inset-0 z-20 flex flex-col justify-between p-5 sm:p-8">
+      <div className="flex items-start justify-between gap-4">
+        <div className="rounded-2xl bg-slate-950/70 px-4 py-3 text-white backdrop-blur">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-400">
+            {target.requestId ? 'Enrollment from TAFI Admin' : 'Face enrollment'} · {target.slot === 2 ? 'Look 2' : 'Everyday look'}
+          </p>
+          <p className="text-lg font-semibold">{target.name}</p>
+          <p className="text-xs text-slate-300">{target.code}</p>
+        </div>
+        <Button tone="subtle" icon={X} onClick={onCancel}>Cancel</Button>
+      </div>
+
+      {phase === 'consent' && (
+        <div className="mx-auto w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
+          <h3 className="text-lg font-semibold text-slate-900">Before we start</h3>
+          <ul className="mt-3 space-y-2 text-sm text-slate-600">
+            <li>• Only <strong>{target.name}</strong> in front of the camera.</li>
+            <li>• Good light on the face, hair away from the eyes, no mask or cap.</li>
+            <li>• Follow the 5 steps: look straight, turn a little, look straight…</li>
+          </ul>
+          <label className="mt-4 flex items-start gap-3 rounded-2xl bg-slate-50 p-3 text-sm text-slate-700 ring-1 ring-slate-200">
+            <input type="checkbox" className="mt-0.5 size-5 accent-amber-500" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+            <span>The employee is here and agrees to face enrollment for attendance. Only a face template is saved, not a photo.</span>
+          </label>
+          <Button className="mt-4 w-full py-3" icon={ScanFace} disabled={!agreed} onClick={onStart}>Start capture</Button>
+        </div>
+      )}
+
+      {phase === 'capturing' && (
+        <div className="mx-auto w-full max-w-lg rounded-3xl bg-slate-950/75 p-5 text-center text-white backdrop-blur">
+          <div className="flex justify-center gap-2">
+            {ENROLL_STEPS.map((item, index) => (
+              <span key={item.id} className={cx('h-2 w-10 rounded-full transition',
+                index < step ? 'bg-emerald-400' : index === step ? 'bg-amber-400' : 'bg-white/20')} />
+            ))}
+          </div>
+          <p className="mt-4 flex items-center justify-center gap-2 text-2xl font-semibold">
+            {ENROLL_STEPS[step]?.pose !== 'center' && <ArrowLeftRight className="size-6 text-amber-400" />}
+            {hint}
+          </p>
+          <p className="mt-1 text-xs text-slate-400">Step {step + 1} of {ENROLL_STEPS.length}</p>
+        </div>
+      )}
+
+      {phase === 'saving' && (
+        <div className="mx-auto flex items-center gap-3 rounded-3xl bg-slate-950/75 px-6 py-4 text-white backdrop-blur">
+          <Loader2 className="size-5 animate-spin" /> Saving face…
+        </div>
+      )}
+
+      {phase === 'done' && (
+        <div className="mx-auto w-full max-w-md rounded-3xl bg-white p-6 text-center shadow-2xl">
+          <span className="mx-auto grid size-16 place-items-center rounded-full bg-emerald-500 text-white"><CheckCircle2 className="size-9" /></span>
+          <h3 className="mt-3 text-lg font-semibold text-slate-900">{target.name} is enrolled</h3>
+          <p className="mt-1 text-sm text-slate-600">They can now time in and out by looking at the camera.</p>
+          <Button className="mt-4 w-full py-3" onClick={onCancel}>Done</Button>
+        </div>
+      )}
+
+      {phase === 'error' && (
+        <div className="mx-auto w-full max-w-md rounded-3xl bg-white p-6 text-center shadow-2xl">
+          <span className="mx-auto grid size-14 place-items-center rounded-full bg-amber-100 text-amber-600"><AlertTriangle className="size-7" /></span>
+          <p className="mt-3 text-sm text-slate-700">{error}</p>
+          <div className="mt-4 flex gap-2">
+            <Button tone="subtle" className="flex-1" onClick={onCancel}>Close</Button>
+            <Button className="flex-1" icon={ScanFace} onClick={onRetry}>Try again</Button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function DtrRow({ employee, progress, record }) {
+  const status = progress?.attendance_status ?? record?.status ?? 'not_marked'
+  const invalid = progress?.is_invalid
+  const times = [
+    ['In', progress?.shift_1_in_at], ['Out', progress?.shift_1_out_at],
+    ['In', progress?.shift_2_in_at], ['Out', progress?.shift_2_out_at],
+  ].filter(([, at]) => at)
+  const inside = times.length % 2 === 1
+  return (
+    <li className="flex items-center gap-3 px-4 py-3">
+      <span className={cx('relative grid size-10 shrink-0 place-items-center rounded-2xl text-xs font-bold',
+        inside ? 'bg-emerald-500/20 text-emerald-300' : times.length ? 'bg-sky-500/15 text-sky-300' : 'bg-white/5 text-slate-400')}>
+        {initialsOf(employee.employee_name)}
+        {inside && <span className="absolute -right-0.5 -top-0.5 size-3 rounded-full bg-emerald-400 ring-2 ring-slate-900" />}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-medium text-white">{employee.employee_name}</p>
+        {times.length ? (
+          <p className="truncate text-xs text-slate-400">
+            {times.map(([label, at], index) => <span key={index} className="mr-2">{label} <span className="text-slate-200">{manilaTime(at)}</span></span>)}
+          </p>
+        ) : (
+          <p className="text-xs text-slate-500">{employee.profile_count ? 'No scan yet' : 'Face not enrolled'}</p>
+        )}
+      </div>
+      <span className={cx('shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold',
+        invalid ? 'bg-rose-500/15 text-rose-300'
+          : inside ? 'bg-emerald-500/15 text-emerald-300'
+            : status !== 'not_marked' ? 'bg-sky-500/15 text-sky-300' : 'bg-white/5 text-slate-500')}>
+        {invalid ? 'Review' : inside ? 'On duty' : STATUS_TEXT[status] ?? status}
+      </span>
+    </li>
+  )
+}
+
+function AttendanceKiosk({ workspace }) {
+  const { signOut } = useAuth()
+  const token = workspace.profile?.session_token
+  const branchName = workspace.profile?.branch_name || workspace.branch_name || 'Branch'
+  const online = useOnline()
+  const camera = useFaceCamera()
+  const { videoRef, status: cameraStatus, read } = camera
+  const frameRef = useRef(null)
+
+  const [date, setDate] = useState(manilaToday)
+  const [roster, setRoster] = useState([])
+  const [templates, setTemplates] = useState([])
+  const [progress, setProgress] = useState([])
+  const [records, setRecords] = useState([])
+  const [locked, setLocked] = useState(false)
+  const [loadError, setLoadError] = useState('')
+  const [loading, setLoading] = useState(true)
+
+  const [settings, setSettingsState] = useState(loadSettings)
+  const setSettings = (next) => {
+    setSettingsState(next)
+    window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(next))
+  }
+
+  const [overlay, setOverlay] = useState(null) // live face box
+  const [hint, setHint] = useState('')
+  const [result, setResult] = useState(null)
+  const [recent, setRecent] = useState([])
+  const [busy, setBusy] = useState(false)
+  const [query, setQuery] = useState('')
+  const [showList, setShowList] = useState(true)
+  const [fullscreen, setFullscreen] = useState(() => Boolean(document.fullscreenElement))
+
+  const [managerOpen, setManagerOpen] = useState(false)
+  const [unlock, setUnlock] = useState(null)
+  const [enroll, setEnroll] = useState(null) // { target, phase, step, hint, error }
+  const [request, setRequest] = useState(null) // enrollment sent by TAFI Admin
+  const enrollAbort = useRef(null)
+
+  const cooldown = useRef(new Map())
+  const busyRef = useRef(false)
+  const lastMatch = useRef({ code: null, count: 0, misses: 0 })
+
+  useWakeLock(cameraStatus === 'ready')
+
+  // ---- data ---------------------------------------------------------------------------------
+  const refreshDay = useCallback(async () => {
+    const [nextProgress, nextRecords] = await Promise.all([tabletApi.progress(token, date), tabletApi.attendance(token, date)])
+    setProgress(nextProgress ?? [])
+    setRecords(nextRecords ?? [])
+  }, [token, date])
+
+  const refreshFaces = useCallback(async () => {
+    const [nextRoster, nextTemplates] = await Promise.all([tabletApi.roster(token), tabletApi.templates(token)])
+    setRoster(nextRoster ?? [])
+    setTemplates(nextTemplates ?? [])
+  }, [token])
+
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      try {
+        const [mode, isLocked] = await Promise.all([tabletApi.mode(token, date), tabletApi.periodLocked(token, date)])
+        if (!isLocked && mode !== 'facial') await tabletApi.setFacialMode(token, date)
+        await Promise.all([refreshFaces(), refreshDay()])
+        if (!cancelled) {
+          setLocked(isLocked)
+          setLoadError('')
+        }
+      } catch (error) {
+        if (!cancelled) setLoadError(error.message)
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    })()
+    return () => { cancelled = true }
+  }, [token, date, refreshDay, refreshFaces])
+
+  // Day list every 30 s, faces every 2 min, new day at midnight (Manila).
+  useEffect(() => {
+    const day = window.setInterval(() => refreshDay().catch(() => {}), 30_000)
+    const faces = window.setInterval(() => refreshFaces().catch(() => {}), 120_000)
+    const midnight = window.setInterval(() => {
+      const today = manilaToday()
+      setDate((current) => (current === today ? current : today))
+    }, 30_000)
+    return () => {
+      window.clearInterval(day)
+      window.clearInterval(faces)
+      window.clearInterval(midnight)
+    }
+  }, [refreshDay, refreshFaces])
+
+  // Start the camera straight away (works when permission was given before).
+  const startCamera = camera.start
+  useEffect(() => { startCamera() }, [startCamera])
+
+  useEffect(() => {
+    const onChange = () => setFullscreen(Boolean(document.fullscreenElement))
+    document.addEventListener('fullscreenchange', onChange)
+    return () => document.removeEventListener('fullscreenchange', onChange)
+  }, [])
+
+  // Enrollment requests sent from the TAFI Admin dashboard.
+  useEffect(() => {
+    if (enroll) return undefined
+    let cancelled = false
+    const poll = async () => {
+      try {
+        const next = await tabletApi.pollRequest(token)
+        if (!cancelled) setRequest(next)
+      } catch {
+        // ignore; tried again on the next tick
+      }
+    }
+    poll()
+    const timer = window.setInterval(poll, 10_000)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+    }
+  }, [token, enroll])
+
+  const rosterByCode = useMemo(() => new Map(roster.map((e) => [e.employee_code, e])), [roster])
+  const progressByCode = useMemo(() => new Map(progress.map((p) => [p.employee_code, p])), [progress])
+  const recordByCode = useMemo(() => new Map(records.map((r) => [r.employee_code, r])), [records])
+
+  // ---- scanning -------------------------------------------------------------------------------
+  const punch = useCallback(async (code) => {
+    const employee = rosterByCode.get(code)
+    const name = employee?.employee_name ?? code
+    busyRef.current = true
+    setBusy(true)
+    try {
+      const outcome = await tabletApi.mark(token, date, code)
+      cooldown.current.set(code, Date.now() + SCAN_COOLDOWN_MS)
+      const text = RESULT_TEXT[outcome] ?? { title: 'Saved', tone: 'green' }
+      let after = null
+      try {
+        const nextProgress = await tabletApi.progress(token, date)
+        setProgress(nextProgress ?? [])
+        after = (nextProgress ?? []).find((p) => p.employee_code === code)
+        tabletApi.attendance(token, date).then((rows) => setRecords(rows ?? [])).catch(() => {})
+      } catch {
+        // the punch is saved; the list refreshes on the next tick
+      }
+      const late = after?.late_minutes > 0 && /late/.test(outcome) ? `Late by ${after.late_minutes} min` : ''
+      const time = manilaTime(new Date())
+      if (settings.sound) beep(text.tone === 'red' ? 'error' : 'ok')
+      setResult({ tone: text.tone, title: text.title, name, time, note: text.note || late, next: NEXT_TEXT[after?.next_action] ?? '' })
+      if (outcome !== 'already_recorded') {
+        setRecent((list) => [{ code, name, title: text.title, tone: text.tone, at: new Date().toISOString() }, ...list].slice(0, 6))
+      }
+    } catch (error) {
+      cooldown.current.set(code, Date.now() + ERROR_COOLDOWN_MS)
+      if (settings.sound) beep('error')
+      setResult({ tone: 'red', title: 'Not recorded', name, note: error.message })
+    } finally {
+      busyRef.current = false
+      setBusy(false)
+    }
+  }, [date, rosterByCode, settings.sound, token])
+
+  // Close the result card on its own.
+  useEffect(() => {
+    if (!result) return undefined
+    const timer = window.setTimeout(() => setResult(null), result.tone === 'red' ? 6000 : 3500)
+    return () => window.clearTimeout(timer)
+  }, [result])
+
+  const matchFrame = useCallback((frame) => {
+    if (!frame?.embedding || !camera.humanRef.current) return null
+    return findFaceMatch(camera.humanRef.current, frame.embedding, templates)
+  }, [camera.humanRef, templates])
+
+  // Live loop: face box overlay + hands-free scan.
+  const scanning = cameraStatus === 'ready' && !enroll
+  useEffect(() => {
+    if (!scanning) {
+      setOverlay(null)
+      return undefined
+    }
+    let alive = true
+    let timer
+    const tick = async () => {
+      if (!alive) return
+      try {
+        const frame = await read()
+        if (!alive) return
+        const video = videoRef.current
+        const rect = frameRef.current?.getBoundingClientRect()
+        setOverlay(frame?.box && video ? {
+          box: frame.box, w: video.videoWidth, h: video.videoHeight,
+          viewBox: coverViewBox(video.videoWidth, video.videoHeight, rect?.width, rect?.height),
+        } : null)
+
+        if (!frame || frame.count === 0) {
+          lastMatch.current = { code: null, count: 0, misses: 0 }
+          setHint('')
+        } else if (frame.count > 1) {
+          setHint('One person at a time, please')
+        } else if ((frame.box?.width ?? 0) < MIN_FACE_WIDTH) {
+          setHint('Come a little closer')
+        } else if (settings.autoScan && !busyRef.current && !result && !locked && templates.length) {
+          const match = matchFrame(frame)
+          if (!match) {
+            lastMatch.current = { code: null, count: 0, misses: lastMatch.current.misses + 1 }
+            setHint(lastMatch.current.misses >= 4 ? 'Face not recognized — ask the manager to enroll you' : 'Hold still…')
+          } else if ((cooldown.current.get(match.employeeCode) ?? 0) > Date.now()) {
+            const name = rosterByCode.get(match.employeeCode)?.employee_name ?? ''
+            setHint(`${name} — already scanned just now`)
+          } else {
+            const same = lastMatch.current.code === match.employeeCode
+            lastMatch.current = { code: match.employeeCode, count: same ? lastMatch.current.count + 1 : 1, misses: 0 }
+            setHint('Hold still…')
+            // Two matching frames in a row before saving, so a passing glance is not a punch.
+            if (lastMatch.current.count >= 2) {
+              lastMatch.current = { code: null, count: 0, misses: 0 }
+              setHint('')
+              await punch(match.employeeCode)
+            }
+          }
+        } else if (!settings.autoScan) {
+          setHint('Tap “Scan” to time in or out')
+        }
+      } catch {
+        if (alive) setOverlay(null)
+      } finally {
+        if (alive) timer = window.setTimeout(tick, 350)
+      }
+    }
+    tick()
+    return () => {
+      alive = false
+      window.clearTimeout(timer)
+    }
+  }, [scanning, read, videoRef, settings.autoScan, result, locked, templates.length, matchFrame, punch, rosterByCode])
+
+  const scanNow = async () => {
+    if (busyRef.current) return
+    const frame = await read()
+    if (!frame || frame.count !== 1) {
+      setResult({ tone: 'red', title: frame?.count > 1 ? 'More than one face' : 'No face found', note: 'Stand in front of the camera, one person at a time.' })
+      return
+    }
+    const match = matchFrame(frame)
+    if (!match) {
+      if (settings.sound) beep('error')
+      setResult({ tone: 'red', title: 'Face not recognized', note: 'Try better light, or ask the manager to enroll your face.' })
+      return
+    }
+    await punch(match.employeeCode)
+  }
+
+  // ---- enrollment -----------------------------------------------------------------------------
+  const openEnroll = (employee, slot) => {
+    setManagerOpen(false)
+    setEnroll({ target: { code: employee.employee_code, name: employee.employee_name, slot }, phase: 'consent', step: 0, hint: '' })
+  }
+
+  const openRequest = () => {
+    if (!request) return
+    setEnroll({
+      target: { code: request.employee_code, name: request.employee_name, slot: request.profile_slot ?? 1, requestId: request.request_id },
+      phase: 'consent', step: 0, hint: '',
+    })
+  }
+
+  const runEnroll = async () => {
+    if (cameraStatus !== 'ready') {
+      setEnroll((current) => ({ ...current, phase: 'error', error: 'Start the camera first.' }))
+      return
+    }
+    const controller = { aborted: false }
+    enrollAbort.current = controller
+    setEnroll((current) => ({ ...current, phase: 'capturing', step: 0, hint: ENROLL_STEPS[0].label, error: '' }))
+    try {
+      const embedding = await captureEnrollment(read, ({ step, hint: nextHint }) => {
+        if (!controller.aborted) setEnroll((current) => current && ({ ...current, step, hint: nextHint }))
+      }, controller)
+      if (controller.aborted) return
+      setEnroll((current) => ({ ...current, phase: 'saving' }))
+      const target = enroll.target
+      if (target.requestId) {
+        await tabletApi.saveForRequest(token, target.requestId, embedding)
+        setRequest(null)
+      } else {
+        await tabletApi.saveFace(token, unlock?.token, target.code, target.slot, embedding)
+        setUnlock((current) => current && ({ ...current, expires_at: new Date(Date.now() + 10 * 60000).toISOString() }))
+      }
+      if (settings.sound) beep('ok')
+      await refreshFaces().catch(() => {})
+      setEnroll((current) => current && ({ ...current, phase: 'done' }))
+    } catch (error) {
+      if (controller.aborted) return
+      if (/unlock/i.test(error.message)) setUnlock(null)
+      setEnroll((current) => current && ({ ...current, phase: 'error', error: error.message }))
+    }
+  }
+
+  const closeEnroll = async () => {
+    if (enrollAbort.current) enrollAbort.current.aborted = true
+    const wasRequest = enroll?.target.requestId && enroll.phase !== 'done'
+    const fromManager = enroll && !enroll.target.requestId
+    if (wasRequest) {
+      await tabletApi.cancelRequest(token, enroll.target.requestId).catch(() => {})
+      setRequest(null)
+    }
+    setEnroll(null)
+    if (fromManager && unlock) setManagerOpen(true)
+  }
+
+  const lockManager = useCallback(() => {
+    setUnlock((current) => {
+      if (current) tabletApi.lock(token, current.token).catch(() => {})
+      return null
+    })
+  }, [token])
+
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) document.exitFullscreen?.()
+    else document.documentElement.requestFullscreen?.().catch(() => {})
+  }
+
+  // ---- view -----------------------------------------------------------------------------------
+  const enrolledCount = roster.filter((e) => e.profile_count > 0).length
+  const onDuty = progress.filter((p) => [p.shift_1_in_at, p.shift_1_out_at, p.shift_2_in_at, p.shift_2_out_at].filter(Boolean).length % 2 === 1).length
+  const scannedToday = progress.filter((p) => p.shift_1_in_at).length
+  const filteredRoster = roster.filter((e) => !query.trim() || `${e.employee_name} ${e.employee_code}`.toLowerCase().includes(query.trim().toLowerCase()))
+  const sortedRoster = [...filteredRoster].sort((a, b) => {
+    const rank = (e) => {
+      const p = progressByCode.get(e.employee_code)
+      const count = [p?.shift_1_in_at, p?.shift_1_out_at, p?.shift_2_in_at, p?.shift_2_out_at].filter(Boolean).length
+      return count % 2 === 1 ? 0 : count ? 1 : 2
+    }
+    return rank(a) - rank(b) || a.employee_name.localeCompare(b.employee_name)
+  })
+
+  return (
+    <div className="flex min-h-[100dvh] flex-col bg-slate-950 text-white lg:h-[100dvh]">
+      {/* Top bar */}
+      <header className="flex items-center gap-3 border-b border-white/5 px-4 py-3 sm:px-6">
+        <BrandMark size="sm" />
+        <span className="hidden h-6 w-px bg-white/10 sm:block" />
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold">{branchName}</p>
+          <p className="text-[11px] text-slate-400">Face attendance · DTR</p>
+        </div>
+        <div className="ml-auto flex items-center gap-2">
+          <span className={cx('hidden items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium sm:inline-flex',
+            online ? 'bg-emerald-500/10 text-emerald-300' : 'bg-rose-500/15 text-rose-300')}>
+            {online ? <Wifi className="size-3.5" /> : <WifiOff className="size-3.5" />} {online ? 'Online' : 'Offline'}
+          </span>
+          <button type="button" onClick={() => setShowList((v) => !v)} className="hidden rounded-xl bg-white/5 p-2.5 text-slate-300 hover:bg-white/10 lg:block" aria-label={showList ? 'Hide today list' : 'Show today list'} title="Today list">
+            <Users className="size-5" />
+          </button>
+          <button type="button" onClick={toggleFullscreen} className="rounded-xl bg-white/5 p-2.5 text-slate-300 hover:bg-white/10" aria-label={fullscreen ? 'Exit full screen' : 'Full screen'} title="Full screen">
+            {fullscreen ? <Shrink className="size-5" /> : <Expand className="size-5" />}
+          </button>
+          <button type="button" onClick={() => setManagerOpen(true)} className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-3.5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-amber-300">
+            <ShieldCheck className="size-5" /> <span className="hidden sm:inline">Manager</span>
+          </button>
+        </div>
+      </header>
+
+      {!online && <p className="bg-rose-600 px-4 py-2 text-center text-sm font-medium">No internet. Scans cannot be saved until the tablet is back online.</p>}
+      {locked && <p className="bg-amber-500 px-4 py-2 text-center text-sm font-semibold text-slate-950">This payroll period is locked. Scanning is off — contact TAFI Admin.</p>}
+      {loadError && <p className="bg-rose-600 px-4 py-2 text-center text-sm font-medium">{loadError}</p>}
+
+      <div className={cx('grid flex-1 gap-4 p-4 sm:p-6 lg:min-h-0', showList ? 'lg:grid-cols-[minmax(0,1fr)_400px]' : '')}>
+        {/* Camera */}
+        <section ref={frameRef} className="relative min-h-[60vh] overflow-hidden rounded-[2rem] bg-slate-900 ring-1 ring-white/10 lg:min-h-0">
+          <div className="absolute inset-0 -scale-x-100">
+            <video ref={videoRef} autoPlay muted playsInline className={cx('size-full object-cover', cameraStatus !== 'ready' && 'opacity-0')} aria-label="Camera" />
+            {overlay && (
+              <svg className="pointer-events-none absolute inset-0 size-full" viewBox={overlay.viewBox} preserveAspectRatio="none" aria-hidden="true">
+                <rect x={overlay.box.x * overlay.w} y={overlay.box.y * overlay.h} width={overlay.box.width * overlay.w} height={overlay.box.height * overlay.h}
+                  rx={overlay.w * 0.03} fill="none" stroke={enroll ? '#fbbf24' : '#34d399'} strokeWidth={Math.max(3, overlay.w * 0.005)} />
+              </svg>
+            )}
+          </div>
+
+          {/* Face guide */}
+          {cameraStatus === 'ready' && !overlay && !result && (
+            <div className="pointer-events-none absolute left-1/2 top-1/2 h-[58%] w-auto -translate-x-1/2 -translate-y-1/2 aspect-[3/4] rounded-[50%] border-4 border-dashed border-white/25" />
+          )}
+
+          {cameraStatus !== 'ready' && (
+            <div className="absolute inset-0 grid place-items-center p-6 text-center">
+              <div className="max-w-sm">
+                {cameraStatus === 'starting' ? (
+                  <>
+                    <Loader2 className="mx-auto size-10 animate-spin text-amber-400" />
+                    <p className="mt-4 font-semibold">Starting camera and face model…</p>
+                    <p className="mt-1 text-sm text-slate-400">The first start can take a little while.</p>
+                  </>
+                ) : (
+                  <>
+                    <span className="mx-auto grid size-16 place-items-center rounded-3xl bg-white/5"><Camera className="size-8 text-slate-300" /></span>
+                    <p className="mt-4 font-semibold">Camera is off</p>
+                    {camera.error && <p className="mt-1 text-sm text-rose-300">{camera.error}</p>}
+                    <Button className="mt-5 px-6 py-3" icon={Camera} onClick={camera.start}>Start camera</Button>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+
+          {!enroll && (
+            <>
+              <div className="pointer-events-none absolute left-5 top-5 sm:left-7 sm:top-6"><ClockFace /></div>
+              <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-3 bg-gradient-to-t from-slate-950/90 via-slate-950/40 to-transparent p-5 sm:p-7">
+                <div>
+                  <p className="text-xl font-semibold sm:text-2xl">{settings.autoScan ? 'Look at the camera to time in or out' : 'Stand in front of the camera, then tap Scan'}</p>
+                  <p className={cx('mt-1 min-h-5 text-sm', hint.startsWith('Face not') ? 'text-amber-300' : 'text-slate-300')}>
+                    {loading ? 'Loading employees…' : templates.length === 0 ? 'No faces are enrolled yet — tap Manager to enroll employees.' : hint || (settings.autoScan ? 'Hands-free scanning is on' : '')}
+                  </p>
+                </div>
+                <Button className="px-6 py-4 text-base" icon={busy ? undefined : ScanFace} loading={busy}
+                  disabled={cameraStatus !== 'ready' || locked || !templates.length} onClick={scanNow}>
+                  Scan
+                </Button>
+              </div>
+            </>
+          )}
+
+          {enroll && (
+            <EnrollOverlay target={enroll.target} phase={enroll.phase} step={enroll.step} hint={enroll.hint} error={enroll.error}
+              onStart={runEnroll} onRetry={runEnroll} onCancel={closeEnroll} />
+          )}
+
+          {result && <ResultCard result={result} onClose={() => setResult(null)} />}
+
+          {request && !enroll && (
+            <div className="absolute right-4 top-4 z-10 w-72 rounded-3xl bg-white p-4 text-slate-900 shadow-2xl">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-600">TAFI Admin request</p>
+              <p className="mt-1 font-semibold">Enroll {request.employee_name}</p>
+              <p className="text-xs text-slate-500">{request.profile_slot === 2 ? 'Second look' : 'Everyday look'} · {request.employee_code}</p>
+              <div className="mt-3 flex gap-2">
+                <Button className="flex-1 py-2 text-xs" icon={ScanFace} onClick={openRequest}>Start</Button>
+                <Button tone="subtle" className="py-2 text-xs" onClick={() => tabletApi.cancelRequest(token, request.request_id).finally(() => setRequest(null))}>Dismiss</Button>
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* Today */}
+        {showList && (
+          <aside className="flex min-h-0 flex-col overflow-hidden rounded-[2rem] bg-slate-900 ring-1 ring-white/10">
+            <div className="grid grid-cols-3 gap-2 p-4">
+              <div className="rounded-2xl bg-emerald-500/10 p-3">
+                <p className="text-2xl font-semibold tabular-nums text-emerald-300">{onDuty}</p>
+                <p className="text-[11px] text-emerald-200/70">On duty now</p>
+              </div>
+              <div className="rounded-2xl bg-sky-500/10 p-3">
+                <p className="text-2xl font-semibold tabular-nums text-sky-300">{scannedToday}</p>
+                <p className="text-[11px] text-sky-200/70">Came in today</p>
+              </div>
+              <div className="rounded-2xl bg-white/5 p-3">
+                <p className="text-2xl font-semibold tabular-nums">{enrolledCount}<span className="text-sm text-slate-500">/{roster.length}</span></p>
+                <p className="text-[11px] text-slate-400">Faces enrolled</p>
+              </div>
+            </div>
+
+            {recent.length > 0 && (
+              <div className="px-4 pb-2">
+                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Just now</p>
+                <ul className="space-y-1.5">
+                  {recent.slice(0, 3).map((item) => (
+                    <li key={`${item.code}-${item.at}`} className="flex items-center gap-2 rounded-xl bg-white/5 px-3 py-2 text-xs">
+                      <span className={cx('size-2 rounded-full', TONES[item.tone]?.bg)} />
+                      <span className="min-w-0 flex-1 truncate font-medium">{item.name}</span>
+                      <span className="text-slate-400">{item.title}</span>
+                      <span className="tabular-nums text-slate-300">{manilaTime(item.at)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <div className="flex items-center gap-2 border-t border-white/5 px-4 pt-3">
+              <p className="text-sm font-semibold">Today’s DTR</p>
+              <div className="relative ml-auto w-44">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-slate-500" />
+                <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search"
+                  className="w-full rounded-xl bg-white/5 py-1.5 pl-8 pr-2 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-400" aria-label="Search employees" />
+              </div>
+            </div>
+            <ul className="min-h-0 flex-1 divide-y divide-white/5 overflow-y-auto pb-2">
+              {loading ? (
+                <li className="p-6 text-center text-sm text-slate-500">Loading…</li>
+              ) : sortedRoster.length === 0 ? (
+                <li className="flex flex-col items-center gap-2 p-8 text-center text-sm text-slate-500"><UserRoundX className="size-6" /> No employees</li>
+              ) : sortedRoster.map((employee) => (
+                <DtrRow key={employee.employee_code} employee={employee}
+                  progress={progressByCode.get(employee.employee_code)} record={recordByCode.get(employee.employee_code)} />
+              ))}
+            </ul>
+          </aside>
+        )}
+      </div>
+
+      <ManagerDrawer
+        open={managerOpen}
+        token={token}
+        unlock={unlock}
+        roster={roster}
+        settings={settings}
+        onSettings={setSettings}
+        onUnlocked={setUnlock}
+        onLock={lockManager}
+        onClose={() => setManagerOpen(false)}
+        onEnroll={openEnroll}
+        onRosterChanged={refreshFaces}
+        onSignOut={signOut}
+      />
+    </div>
+  )
+}
+
+// Separate link for the branch tablet: /attendance (installable as its own app).
 // Signed in with an attendance-device account, the session can only reach the attendance
 // functions of its own branch (enforced in the database). Branch Admins may also open it.
 export default function AttendanceTablet() {
-  const { signOut } = useAuth()
   return (
     <DeviceGate
       roles={['attendance_device', 'branch_admin']}
       icon={ScanFace}
       title="Face attendance"
-      description="Sign in with this branch's tablet account to start automatic face recognition time-in and time-out."
+      description="Sign in with this branch's tablet account. Employees then time in and out by looking at the camera."
       manifest="/attendance.webmanifest"
+      appTitle="Triton Attendance"
     >
-      {(workspace) => (
-        <main className="branch-attendance-tablet-page">
-          <BranchAutomaticFacialAttendance
-            key={workspace.profile.session_token}
-            branchAdmin={workspace.profile}
-            tabletLayout
-            onTabletLogout={signOut}
-          />
-        </main>
-      )}
+      {(workspace) => <AttendanceKiosk key={workspace.profile?.session_token} workspace={workspace} />}
     </DeviceGate>
   )
 }

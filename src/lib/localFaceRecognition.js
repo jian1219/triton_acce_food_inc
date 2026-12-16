@@ -128,6 +128,27 @@ export async function readFaceBoundingBox(human, imageSource) {
   }
 }
 
+// One camera frame: how many faces, and for a single face its box (0..1), head turn and template.
+// Used by the hands-free kiosk so one detection gives both the overlay and the match.
+export async function readFaceFrame(human, imageSource) {
+  const result = await detectWithHuman(human, imageSource)
+  const faces = result.face ?? []
+  if (faces.length !== 1) return { count: faces.length, box: null, embedding: null, yaw: null }
+  const face = faces[0]
+  const [x, y, width, height] = Array.from(face.boxRaw ?? [], Number)
+  const box = [x, y, width, height].every(Number.isFinite) && width > 0 && height > 0
+    ? { x: Math.max(0, x), y: Math.max(0, y), width: Math.min(1, x + width) - Math.max(0, x), height: Math.min(1, y + height) - Math.max(0, y) }
+    : null
+  let embedding = null
+  try {
+    embedding = face.embedding?.length ? normalizeEmbedding(Array.from(face.embedding, Number)) : null
+  } catch {
+    embedding = null
+  }
+  const yaw = face.rotation?.angle?.yaw
+  return { count: 1, box, embedding, yaw: Number.isFinite(yaw) ? yaw : null, score: face.faceScore ?? face.score ?? null }
+}
+
 export function combineFaceEmbeddings(embeddings) {
   if (!embeddings.length) throw new Error('Capture the employee face before enrolling.')
   const dimension = embeddings[0].length
