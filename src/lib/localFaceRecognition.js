@@ -82,7 +82,9 @@ export function loadLocalFaceRecognizer() {
         hand: { enabled: false },
         object: { enabled: false },
         gesture: { enabled: false },
-        segmentation: { enabled: false }
+        segmentation: { enabled: false },
+        // No image adjustments: skips an extra GPU pass on every frame.
+        filter: { enabled: false }
       })
       await human.load()
       // The first detection compiles the GPU programs (slow); do it now instead of on the first scan.
@@ -227,7 +229,24 @@ function getFaceEmbedding(face) {
   return normalizeEmbedding(Array.from(face.embedding, Number))
 }
 
-async function detectWithHuman(human, imageSource) {
+// Human keeps the config passed to detect(), so every call states which parts it wants.
+const FULL_DETECT = { face: { mesh: { enabled: true }, description: { enabled: true } } }
+const PRESENCE_DETECT = { face: { mesh: { enabled: false }, description: { enabled: false } } }
+
+// Fast check (face finder only, no mesh or template): is there a face, and where. Used for the
+// live box and to decide when the full (heavier) read is worth running.
+export async function readFacePresence(human, imageSource) {
+  const result = await detectWithHuman(human, imageSource, PRESENCE_DETECT)
+  const faces = result.face ?? []
+  if (faces.length !== 1) return { count: faces.length, box: null, embedding: null, yaw: null }
+  const [x, y, width, height] = Array.from(faces[0].boxRaw ?? [], Number)
+  const box = [x, y, width, height].every(Number.isFinite) && width > 0 && height > 0
+    ? { x: Math.max(0, x), y: Math.max(0, y), width: Math.min(1, x + width) - Math.max(0, x), height: Math.min(1, y + height) - Math.max(0, y) }
+    : null
+  return { count: 1, box, embedding: null, yaw: null }
+}
+
+async function detectWithHuman(human, imageSource, config = FULL_DETECT) {
   while (faceDetectionLocks.has(human)) {
     await faceDetectionLocks.get(human)
   }
@@ -239,7 +258,7 @@ async function detectWithHuman(human, imageSource) {
   faceDetectionLocks.set(human, lock)
 
   try {
-    return await human.detect(imageSource)
+    return await human.detect(imageSource, config)
   } finally {
     releaseLock()
     if (faceDetectionLocks.get(human) === lock) faceDetectionLocks.delete(human)

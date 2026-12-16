@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { combineFaceEmbeddings, loadLocalFaceRecognizer, readFaceFrame } from '../../../lib/localFaceRecognition'
+import { combineFaceEmbeddings, loadLocalFaceRecognizer, readFaceFrame, readFacePresence } from '../../../lib/localFaceRecognition'
 
 // Front camera + on-device face model for the attendance tablet.
 export function useFaceCamera() {
@@ -7,6 +7,7 @@ export function useFaceCamera() {
   const streamRef = useRef(null)
   const humanRef = useRef(null)
   // off | starting (asking for the camera) | model (camera on, face model still loading) | ready | error
+  // | paused (app in the background, e.g. the tablet switched to the POS)
   const [state, setState] = useState({ status: 'off', error: '' })
 
   // Start downloading the face model at once, in parallel with the camera permission.
@@ -28,7 +29,9 @@ export function useFaceCamera() {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
-        video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
+        // 4:3 at a modest size: enough for the face model, light to process, and less is cut off
+        // when shown in the tall (portrait) camera panel.
+        video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } },
       })
       streamRef.current = stream
       if (videoRef.current) {
@@ -53,16 +56,36 @@ export function useFaceCamera() {
 
   useEffect(() => () => streamRef.current?.getTracks().forEach((track) => track.stop()), [])
 
-  // Watchdog for all-day use: if the camera stops, freezes or failed to start, try again on its own.
   const statusRef = useRef(state.status)
   useEffect(() => { statusRef.current = state.status }, [state.status])
+
+  // Shared tablet (POS): free the camera when the app goes to the background and turn it back on
+  // the moment the app is opened again. The face model stays loaded, so it is ready right away.
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.hidden) {
+        if (streamRef.current) {
+          streamRef.current.getTracks().forEach((track) => track.stop())
+          streamRef.current = null
+          if (videoRef.current) videoRef.current.srcObject = null
+          setState({ status: 'paused', error: '' })
+        }
+      } else if (['paused', 'off', 'error'].includes(statusRef.current)) {
+        start()
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [start])
+
+  // Watchdog for all-day use: if the camera stops, freezes or failed to start, try again on its own.
   useEffect(() => {
     let lastTime = -1
     let frozenChecks = 0
     const timer = window.setInterval(() => {
       const status = statusRef.current
       if (document.hidden || status === 'starting' || status === 'model') return
-      if (status === 'off' || status === 'error') {
+      if (status === 'off' || status === 'error' || status === 'paused') {
         start()
         return
       }
@@ -90,7 +113,13 @@ export function useFaceCamera() {
     return readFaceFrame(humanRef.current, video)
   }, [])
 
-  return { videoRef, humanRef, status: state.status, error: state.error, start, stop, read }
+  const readPresence = useCallback(async () => {
+    const video = videoRef.current
+    if (!humanRef.current || !video || video.readyState < 2) return null
+    return readFacePresence(humanRef.current, video)
+  }, [])
+
+  return { videoRef, humanRef, status: state.status, error: state.error, start, stop, read, readPresence }
 }
 
 const CENTER_MAX_YAW = 0.18
@@ -136,16 +165,17 @@ export async function captureEnrollment(read, onProgress, signal) {
       const frame = await read()
       if (!frame || frame.count === 0) {
         steady = 0
-        onProgress({ step: index, hint: 'No face found — step into the oval' })
+        onProgress({ step: index, hint: 'No face found — step into the oval', box: null })
       } else if (frame.count > 1) {
         steady = 0
         onProgress({ step: index, hint: 'Only one person in front of the camera, please' })
       } else if (!frame.embedding) {
         steady = 0
+        onProgress({ step: index, box: frame.box })
       } else if (valid(frame.yaw) && (previousYaw === null || Math.abs(frame.yaw - previousYaw) <= 0.12)) {
         steady += 1
         previousYaw = frame.yaw
-        onProgress({ step: index, hint: steady >= 2 ? 'Got it' : 'Hold still…' })
+        onProgress({ step: index, hint: steady >= 2 ? 'Got it' : 'Hold still…', box: frame.box })
         if (steady >= 2) {
           embeddings.push(frame.embedding)
           if (step.pose === 'side') firstSideYaw = frame.yaw
@@ -154,7 +184,7 @@ export async function captureEnrollment(read, onProgress, signal) {
       } else {
         steady = 0
         previousYaw = null
-        onProgress({ step: index, hint: step.label })
+        onProgress({ step: index, hint: step.label, box: frame.box })
       }
       await wait(220)
     }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle, ArrowLeftRight, Camera, CheckCircle2, Clock3, Expand, Loader2, ScanFace, Search, ShieldCheck,
   Shrink, UserRoundX, Users, Wifi, WifiOff, X,
@@ -47,19 +47,6 @@ function recoverSession() {
 }
 
 const initialsOf = (name = '') => name.replace(/,/g, ' ').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase()
-
-// The SVG view box that matches a video shown with object-fit: cover.
-function coverViewBox(sourceWidth, sourceHeight, frameWidth, frameHeight) {
-  if (!sourceWidth || !sourceHeight || !frameWidth || !frameHeight) return `0 0 ${sourceWidth || 1} ${sourceHeight || 1}`
-  const sourceAspect = sourceWidth / sourceHeight
-  const frameAspect = frameWidth / frameHeight
-  if (frameAspect > sourceAspect) {
-    const visible = sourceWidth / frameAspect
-    return `0 ${(sourceHeight - visible) / 2} ${sourceWidth} ${visible}`
-  }
-  const visible = sourceHeight * frameAspect
-  return `${(sourceWidth - visible) / 2} 0 ${visible} ${sourceHeight}`
-}
 
 function useClock() {
   const [now, setNow] = useState(() => new Date())
@@ -223,7 +210,7 @@ function EnrollOverlay({ target, phase, step, hint, error, onStart, onCancel, on
   )
 }
 
-function DtrRow({ employee, progress, record }) {
+const DtrRow = memo(function DtrRow({ employee, progress, record }) {
   const status = progress?.attendance_status ?? record?.status ?? 'not_marked'
   const invalid = progress?.is_invalid
   const times = [
@@ -256,7 +243,7 @@ function DtrRow({ employee, progress, record }) {
       </span>
     </li>
   )
-}
+})
 
 function AttendanceKiosk({ workspace }) {
   const { signOut } = useAuth()
@@ -264,7 +251,7 @@ function AttendanceKiosk({ workspace }) {
   const branchName = workspace.profile?.branch_name || workspace.branch_name || 'Branch'
   const online = useOnline()
   const camera = useFaceCamera()
-  const { videoRef, status: cameraStatus, read } = camera
+  const { videoRef, status: cameraStatus, read, readPresence } = camera
   const frameRef = useRef(null)
 
   const [date, setDate] = useState(manilaToday)
@@ -282,7 +269,9 @@ function AttendanceKiosk({ workspace }) {
     window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(next))
   }
 
-  const [overlay, setOverlay] = useState(null) // live face box
+  // Live face box: moved directly on the page (no re-render), with a CSS glide for smoothness.
+  const boxRef = useRef(null)
+  const [faceSeen, setFaceSeen] = useState(false)
   const [hint, setHint] = useState('')
   const [result, setResult] = useState(null)
   const [recent, setRecent] = useState([])
@@ -462,26 +451,49 @@ function AttendanceKiosk({ workspace }) {
     return findFaceMatch(camera.humanRef.current, frame.embedding, templates)
   }, [camera.humanRef, templates])
 
-  // Live loop: face box overlay + hands-free scan.
+  // Place the face box over the video (object-fit: cover), in the video's own mirrored layer.
+  const placeBox = useCallback((box) => {
+    const el = boxRef.current
+    const video = videoRef.current
+    const frame = frameRef.current
+    setFaceSeen(Boolean(box))
+    if (!el) return
+    if (!box || !video?.videoWidth || !frame) {
+      el.style.opacity = '0'
+      return
+    }
+    const fw = frame.clientWidth
+    const fh = frame.clientHeight
+    const scale = Math.max(fw / video.videoWidth, fh / video.videoHeight)
+    const dw = video.videoWidth * scale
+    const dh = video.videoHeight * scale
+    el.style.opacity = '1'
+    el.style.transform = `translate(${(fw - dw) / 2 + box.x * dw}px, ${(fh - dh) / 2 + box.y * dh}px)`
+    el.style.width = `${box.width * dw}px`
+    el.style.height = `${box.height * dh}px`
+  }, [videoRef])
+
+  // Live loop. Most frames only run the quick face finder (smooth preview, light on the tablet);
+  // the full read (mesh + face template) runs only when one face is close enough to match.
   const scanning = cameraStatus === 'ready' && !enroll
   useEffect(() => {
     if (!scanning) {
-      setOverlay(null)
+      if (!enroll) placeBox(null)
       return undefined
     }
     let alive = true
     let timer
+    let closeFace = false
     const tick = async () => {
       if (!alive) return
+      let delay = 300
       try {
-        const frame = await read()
+        const canMatch = settings.autoScan && !busyRef.current && !result && !locked && templates.length > 0
+        const frame = closeFace && canMatch ? await read() : await readPresence()
         if (!alive) return
-        const video = videoRef.current
-        const rect = frameRef.current?.getBoundingClientRect()
-        setOverlay(frame?.box && video ? {
-          box: frame.box, w: video.videoWidth, h: video.videoHeight,
-          viewBox: coverViewBox(video.videoWidth, video.videoHeight, rect?.width, rect?.height),
-        } : null)
+        placeBox(frame?.box ?? null)
+        closeFace = frame?.count === 1 && (frame.box?.width ?? 0) >= MIN_FACE_WIDTH
+        if (frame?.count) delay = 120
 
         if (!frame || frame.count === 0) {
           lastMatch.current = { code: null, count: 0, misses: 0 }
@@ -490,7 +502,9 @@ function AttendanceKiosk({ workspace }) {
           setHint('One person at a time, please')
         } else if ((frame.box?.width ?? 0) < MIN_FACE_WIDTH) {
           setHint('Come a little closer')
-        } else if (settings.autoScan && !busyRef.current && !result && !locked && templates.length) {
+        } else if (!frame.embedding) {
+          // quick check only: the full read follows on the next tick
+        } else if (canMatch) {
           const match = matchFrame(frame)
           if (!match) {
             lastMatch.current = { code: null, count: 0, misses: lastMatch.current.misses + 1 }
@@ -513,9 +527,9 @@ function AttendanceKiosk({ workspace }) {
           setHint('Tap “Scan” to time in or out')
         }
       } catch {
-        if (alive) setOverlay(null)
+        if (alive) placeBox(null)
       } finally {
-        if (alive) timer = window.setTimeout(tick, 350)
+        if (alive) timer = window.setTimeout(tick, delay)
       }
     }
     tick()
@@ -523,7 +537,7 @@ function AttendanceKiosk({ workspace }) {
       alive = false
       window.clearTimeout(timer)
     }
-  }, [scanning, read, videoRef, settings.autoScan, result, locked, templates.length, matchFrame, punch, rosterByCode])
+  }, [scanning, enroll, read, readPresence, placeBox, settings.autoScan, result, locked, templates.length, matchFrame, punch, rosterByCode])
 
   const scanNow = async () => {
     if (busyRef.current) return
@@ -564,8 +578,10 @@ function AttendanceKiosk({ workspace }) {
     enrollAbort.current = controller
     setEnroll((current) => ({ ...current, phase: 'capturing', step: 0, hint: ENROLL_STEPS[0].label, error: '' }))
     try {
-      const embedding = await captureEnrollment(read, ({ step, hint: nextHint }) => {
-        if (!controller.aborted) setEnroll((current) => current && ({ ...current, step, hint: nextHint }))
+      const embedding = await captureEnrollment(read, ({ step, hint: nextHint, box }) => {
+        if (controller.aborted) return
+        placeBox(box ?? null)
+        setEnroll((current) => current && ({ ...current, step, hint: nextHint ?? current.hint }))
       }, controller)
       if (controller.aborted) return
       setEnroll((current) => ({ ...current, phase: 'saving' }))
@@ -615,15 +631,16 @@ function AttendanceKiosk({ workspace }) {
   const enrolledCount = roster.filter((e) => e.profile_count > 0).length
   const onDuty = progress.filter((p) => [p.shift_1_in_at, p.shift_1_out_at, p.shift_2_in_at, p.shift_2_out_at].filter(Boolean).length % 2 === 1).length
   const scannedToday = progress.filter((p) => p.shift_1_in_at).length
-  const filteredRoster = roster.filter((e) => !query.trim() || `${e.employee_name} ${e.employee_code}`.toLowerCase().includes(query.trim().toLowerCase()))
-  const sortedRoster = [...filteredRoster].sort((a, b) => {
+  const sortedRoster = useMemo(() => roster
+    .filter((e) => !query.trim() || `${e.employee_name} ${e.employee_code}`.toLowerCase().includes(query.trim().toLowerCase()))
+    .sort((a, b) => {
     const rank = (e) => {
       const p = progressByCode.get(e.employee_code)
       const count = [p?.shift_1_in_at, p?.shift_1_out_at, p?.shift_2_in_at, p?.shift_2_out_at].filter(Boolean).length
       return count % 2 === 1 ? 0 : count ? 1 : 2
     }
     return rank(a) - rank(b) || a.employee_name.localeCompare(b.employee_name)
-  })
+  }), [roster, query, progressByCode])
 
   const stats = (
     <div className="grid grid-cols-3 gap-2 md:landscape:grid-cols-1">
@@ -732,16 +749,13 @@ function AttendanceKiosk({ workspace }) {
         <section ref={frameRef} className="relative min-h-[60vh] overflow-hidden rounded-[2rem] bg-slate-900 ring-1 ring-white/10 md:landscape:aspect-[3/4] md:landscape:h-full md:landscape:max-w-[55%] md:landscape:min-h-0 md:landscape:shrink-0 md:landscape:rounded-none md:landscape:ring-0">
           <div className="absolute inset-0 -scale-x-100">
             <video ref={videoRef} autoPlay muted playsInline className={cx('size-full object-cover', cameraStatus !== 'ready' && cameraStatus !== 'model' && 'opacity-0')} aria-label="Camera" />
-            {overlay && (
-              <svg className="pointer-events-none absolute inset-0 size-full" viewBox={overlay.viewBox} preserveAspectRatio="none" aria-hidden="true">
-                <rect x={overlay.box.x * overlay.w} y={overlay.box.y * overlay.h} width={overlay.box.width * overlay.w} height={overlay.box.height * overlay.h}
-                  rx={overlay.w * 0.03} fill="none" stroke={enroll ? '#fbbf24' : '#34d399'} strokeWidth={Math.max(3, overlay.w * 0.005)} />
-              </svg>
-            )}
+            <div ref={boxRef} aria-hidden="true"
+              className={cx('pointer-events-none absolute left-0 top-0 rounded-[28%] border-4 opacity-0 transition-[transform,width,height,opacity] duration-200 ease-out will-change-transform',
+                enroll ? 'border-amber-400' : 'border-emerald-400 shadow-[0_0_0_9999px_rgba(2,6,23,0.25)]')} />
           </div>
 
           {/* Face guide */}
-          {cameraStatus === 'ready' && !overlay && !result && (
+          {cameraStatus === 'ready' && !faceSeen && !result && (
             <div className="pointer-events-none absolute left-1/2 top-1/2 h-[58%] w-auto -translate-x-1/2 -translate-y-1/2 aspect-[3/4] rounded-[50%] border-4 border-dashed border-white/25" />
           )}
 
