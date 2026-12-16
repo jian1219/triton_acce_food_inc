@@ -7,11 +7,11 @@ import useInstallableApp from '../lib/useInstallableApp'
 
 // Shows a device sign-in screen until an allowed account is signed in, then renders children.
 export default function DeviceGate({
-  roles, icon: Icon, title, description, manifest, children,
+  roles, icon: Icon, title, description, manifest, appTitle, children,
   submitLabel = 'Unlock device', footnote = 'Device accounts are created by the Super Admin.', wrongAccountLabel = 'Sign out and use a device account',
 }) {
   const { status, workspace } = useAuth()
-  useInstallableApp(manifest, '#020617')
+  useInstallableApp(manifest, '#020617', appTitle)
 
   if (status === 'loading') return <FullScreenLoader label="Checking this device…" />
   if (status === 'ready' && workspace && roles.includes(workspace.role)) return children(workspace)

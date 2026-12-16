@@ -54,7 +54,7 @@ function EmployeeShell() {
   }[current.id]
 
   return (
-    <div className="min-h-screen bg-slate-100 pb-28">
+    <div className="min-h-screen bg-slate-100 pb-20">
       <header className="bg-slate-950 px-5 pb-16 pt-[max(1.25rem,env(safe-area-inset-top))] text-white">
         <div className="mx-auto flex max-w-xl items-center justify-between">
           <BrandMark size="sm" />
@@ -72,29 +72,31 @@ function EmployeeShell() {
         </div>
       </header>
 
-      <main className="mx-auto -mt-10 max-w-xl px-4">{page}</main>
-
+      {/* Navigation sits at the top so nothing in a screen corner (like a host badge) can cover it. */}
       <nav
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
+        className="sticky top-0 z-30 -mt-12 px-4 pt-[max(0.5rem,env(safe-area-inset-top))]"
         aria-label="Employee app"
       >
-        <div className="mx-auto grid max-w-xl grid-cols-5">
+        <div className="mx-auto grid max-w-xl grid-cols-5 gap-1 rounded-3xl bg-white/95 p-1.5 shadow-lg ring-1 ring-slate-200/70 backdrop-blur">
           {TABS.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
               type="button"
               onClick={() => navigate(id)}
               aria-current={tab === id ? 'page' : undefined}
-              className={cx('flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium', tab === id ? 'text-amber-600' : 'text-slate-500')}
+              className={cx(
+                'flex flex-col items-center gap-1 rounded-2xl py-2 text-[11px] font-medium transition',
+                tab === id ? 'bg-amber-100 text-amber-700' : 'text-slate-500 hover:bg-slate-50',
+              )}
             >
-              <span className={cx('grid h-7 w-12 place-items-center rounded-full transition', tab === id && 'bg-amber-100')}>
-                <Icon className="size-5" aria-hidden="true" />
-              </span>
+              <Icon className="size-5" aria-hidden="true" />
               {label}
             </button>
           ))}
         </div>
       </nav>
+
+      <main className="mx-auto mt-4 max-w-xl px-4">{page}</main>
     </div>
   )
 }
@@ -107,6 +109,7 @@ export default function EmployeeApp() {
       title="Employee app"
       description="See your profile, create your payslip, and request cash advances and leave."
       manifest="/employee.webmanifest"
+      appTitle="Triton Employee"
       submitLabel="Sign in"
       footnote="Your account is created by the Super Admin. Forgot your password? Ask the Super Admin to reset it."
       wrongAccountLabel="Sign out and use an employee account"

@@ -4,7 +4,7 @@
   "short_name": "Store Manager",
   "description": "Branch employees, attendance, approvals and tuna consumption for Triton ACCE Food Inc. store managers.",
   "start_url": "/store-manager",
-  "scope": "/",
+  "scope": "/store-manager",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#020617",

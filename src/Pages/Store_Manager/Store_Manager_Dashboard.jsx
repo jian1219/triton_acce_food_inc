@@ -5,7 +5,7 @@ import WorkspaceShell from '../../components/WorkspaceShell'
 import RequestsBoard from '../../components/RequestsBoard'
 import { useAuth } from '../../lib/auth'
 import { getWorkspaceProfile } from '../../lib/session'
-import useInstallableApp from '../../lib/useInstallableApp'
+import DeviceGate from '../../components/DeviceGate'
 import useRoleSessionExpiry from '../../lib/useRoleSessionExpiry'
 import useSessionStorageState from '../../lib/useSessionStorageState'
 import BranchAdminEmployee from '../Branch_admin/Branch_admin_employee'
@@ -73,8 +73,7 @@ const navigationGroups = [
 ]
 const tabs = [overviewTab, ...navigationGroups.flatMap((group) => group.items)]
 
-export default function StoreManagerDashboard() {
-  useInstallableApp('/store-manager.webmanifest')
+function StoreManagerDashboard() {
   const { signOut } = useAuth()
   const [profile] = useState(() => getWorkspaceProfile())
   const isSessionActive = useRoleSessionExpiry(profile, '/login')
@@ -100,5 +99,24 @@ export default function StoreManagerDashboard() {
     >
       <ActiveComponent key={activeTab} branchName={branchName} branchAdmin={profile} onNavigate={setActiveTab} />
     </WorkspaceShell>
+  )
+}
+
+// Signs in inside /store-manager so the installed Store Manager app never leaves its own scope.
+export default function StoreManagerApp() {
+  return (
+    <DeviceGate
+      roles={['store_manager']}
+      icon={ClipboardCheck}
+      title="Store Manager"
+      description="Approve requests and see your branch's employees, attendance and tuna consumption."
+      manifest="/store-manager.webmanifest"
+      appTitle="Triton Store Manager"
+      submitLabel="Sign in"
+      footnote="Your account is created by the Super Admin. Forgot your password? Ask the Super Admin to reset it."
+      wrongAccountLabel="Sign out and use a Store Manager account"
+    >
+      {() => <StoreManagerDashboard />}
+    </DeviceGate>
   )
 }

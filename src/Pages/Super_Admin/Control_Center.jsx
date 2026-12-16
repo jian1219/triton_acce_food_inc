@@ -474,7 +474,21 @@ function Overview({ overview, accounts, audit, onNavigate }) {
   )
 }
 
-function AccountsTable({ accounts, currentUserId, onEdit, onReset, onToggle, onRevoke, showBranch = true }) {
+// Store Manager "My Info" (own profile, payslip, cash advance, leave) is on when the account is linked to an employee.
+function MyInfoStatus({ account, linkedEmployee, onEdit }) {
+  if (account.role !== 'store_manager') return null
+  return linkedEmployee ? (
+    <p className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
+      <Check className="size-3" aria-hidden="true" /> My Info on · {linkedEmployee.employee_name}
+    </p>
+  ) : (
+    <button type="button" onClick={() => onEdit(account)} className="mt-1 inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200 hover:bg-amber-100">
+      <IdCard className="size-3" aria-hidden="true" /> My Info off · Link employee
+    </button>
+  )
+}
+
+function AccountsTable({ accounts, currentUserId, onEdit, onReset, onToggle, onRevoke, showBranch = true, employeeByUser = {} }) {
   if (accounts.length === 0) return <EmptyState icon={Users} title="No accounts here yet" />
   return (
     <div className="overflow-x-auto">
@@ -497,6 +511,7 @@ function AccountsTable({ accounts, currentUserId, onEdit, onReset, onToggle, onR
                 <td className="px-5 py-3">
                   <p className="font-medium text-slate-900">{a.full_name}{self && <span className="ml-2 text-xs text-slate-400">(you)</span>}</p>
                   <p className="text-xs text-slate-500">{a.email}</p>
+                  <MyInfoStatus account={a} linkedEmployee={employeeByUser[a.auth_user_id]} onEdit={onEdit} />
                 </td>
                 <td className="px-5 py-3"><RoleBadge role={a.role} /></td>
                 {showBranch && <td className="px-5 py-3 text-slate-600">{a.branch_name ?? <span className="text-slate-400">All branches</span>}</td>}
@@ -530,7 +545,7 @@ export default function ControlCenter() {
   const { workspace, signOut } = useAuth()
   const [section, setSection] = useState(() => window.sessionStorage.getItem('triton-control-section') || 'overview')
   const [navOpen, setNavOpen] = useState(false)
-  const [data, setData] = useState({ overview: null, accounts: [], branches: [], sessions: [], audit: [] })
+  const [data, setData] = useState({ overview: null, accounts: [], branches: [], sessions: [], audit: [], employees: [] })
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [notice, setNotice] = useState('')
@@ -547,10 +562,11 @@ export default function ControlCenter() {
     setLoading(true)
     setLoadError('')
     try {
-      const [overview, accounts, branches, sessions, audit] = await Promise.all([
+      const [overview, accounts, branches, sessions, audit, employees] = await Promise.all([
         controlApi.overview(), controlApi.listAccounts(), controlApi.listBranches(), controlApi.listSessions(), controlApi.auditLog(),
+        controlApi.listEmployees().catch(() => []),
       ])
-      setData({ overview, accounts: accounts ?? [], branches: branches ?? [], sessions: sessions ?? [], audit: audit ?? [] })
+      setData({ overview, accounts: accounts ?? [], branches: branches ?? [], sessions: sessions ?? [], audit: audit ?? [], employees: employees ?? [] })
     } catch (err) {
       setLoadError(err.message)
     } finally {
@@ -580,6 +596,9 @@ export default function ControlCenter() {
   }, [data.accounts, query, roleFilter])
 
   const devices = data.accounts.filter((a) => DEVICE_ROLES.includes(a.role))
+  const employeeByUser = useMemo(() => Object.fromEntries(
+    data.employees.filter((e) => e.account_user_id).map((e) => [e.account_user_id, e])
+  ), [data.employees])
 
   const actions = {
     onEdit: (account) => setAccountModal({ mode: 'edit', account }),
@@ -699,7 +718,7 @@ export default function ControlCenter() {
                   ))}
                 </div>
               </div>
-              <AccountsTable accounts={people} currentUserId={currentUserId} {...actions} />
+              <AccountsTable accounts={people} currentUserId={currentUserId} employeeByUser={employeeByUser} {...actions} />
             </Card>
           )}
 

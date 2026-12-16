@@ -36,7 +36,7 @@ function App() {
               <Route path="/branch-admin-dashboard" element={<RequireRole roles={['branch_admin']}><BranchAdminDashboard /></RequireRole>} />
               <Route path="/accountant-dashboard" element={<RequireRole roles={['accountant']}><AccountantDashboard /></RequireRole>} />
               <Route path="/guest-dashboard" element={<RequireRole roles={['owner']}><GuestDashboard /></RequireRole>} />
-              <Route path="/store-manager" element={<RequireRole roles={['store_manager']}><StoreManagerDashboard /></RequireRole>} />
+              <Route path="/store-manager" element={<StoreManagerDashboard />} />
 
               {/* Device links: each has its own sign-in screen. */}
               <Route path="/attendance" element={<AttendanceTablet />} />

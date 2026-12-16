@@ -1,8 +1,11 @@
 import { useEffect } from 'react'
 
 // Lets the current page be installed as its own app (home-screen icon) on phones, tablets and PCs.
-export default function useInstallableApp(manifestHref, themeColor = '#020617') {
+// appTitle names the window / app switcher entry while this app is open.
+export default function useInstallableApp(manifestHref, themeColor = '#020617', appTitle) {
   useEffect(() => {
+    const previousTitle = document.title
+    if (appTitle) document.title = appTitle
     const link = document.createElement('link')
     link.rel = 'manifest'
     link.href = manifestHref
@@ -23,10 +26,11 @@ export default function useInstallableApp(manifestHref, themeColor = '#020617') 
       navigator.serviceWorker.register('/sw.js').catch((error) => console.error('Service worker registration failed.', error))
     }
     return () => {
+      document.title = previousTitle
       link.remove()
       meta.remove()
       appleCapable.remove()
       appleIcon.remove()
     }
-  }, [manifestHref, themeColor])
+  }, [manifestHref, themeColor, appTitle])
 }

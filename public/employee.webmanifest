@@ -1,10 +1,10 @@
 {
   "id": "/employee",
   "name": "Triton Employee",
-  "short_name": "TAFI Employee",
+  "short_name": "Triton Employee",
   "description": "Your profile, payslip, cash advance and leave at Triton ACCE Food Inc.",
   "start_url": "/employee",
-  "scope": "/",
+  "scope": "/employee",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#020617",
