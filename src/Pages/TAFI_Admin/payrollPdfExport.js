@@ -1,8 +1,9 @@
-// Printable payroll PDF: landscape, every column fits on one bond paper width.
-// Amounts are whole pesos, the same rounding as the payroll XLSX. jsPDF loads only on download.
+// Printable payroll PDF in the same format as the payroll workbook (payroll example.xlsx):
+// logo and branch header, green two-row column headings, peso amounts in whole pesos,
+// a green TOTAL row and the four signatories. Landscape, every column on the paper width.
+// jsPDF loads only on download.
+import logoUrl from './xlsl_format/payroll-logo.png'
 import { getBranchPayrollDetails, roundPayrollRow } from './payrollXlsxExport'
-
-const COMPANY = 'TRITON ACCE FOOD INC.'
 
 export const PAPER_SIZES = [
   { value: 'short', label: 'Short bond (8.5 × 11 in)', format: 'letter' },
@@ -28,332 +29,419 @@ export const rememberPaperSize = (value) => {
   }
 }
 
-const MARGIN = 8
-const INK = [30, 41, 59]
-const MUTED = [100, 116, 139]
-const LINE = [203, 213, 225]
-const BAND = [241, 245, 249]
-const ZEBRA = [248, 250, 252]
+const MARGIN = 7
+const GREEN = [56, 118, 29] // 38761D, heading row
+const GREEN_MID = [106, 168, 79] // 6AA84F, sub-headings
+const GREEN_LIGHT = [146, 208, 80] // 92D050, contributions and TOTAL row
+const BLACK = [0, 0, 0]
+const LINK = [17, 85, 204]
+const MIN_ROWS = 22 // the workbook has 22 employee rows
 
-const peso = (value) => (typeof value === 'number' && Number.isFinite(value)
-  ? (Math.round(value) === 0 ? '-' : Math.round(value).toLocaleString('en-PH'))
-  : '')
+const ADDRESS = 'P-7, Brgy. Bancasi, Butuan City, Agusan del Norte'
+const PHONE = 'Tel. No.: 085-817-3917/09121834990'
+const ACKNOWLEDGEMENT = 'We acknowledge receipt of the sum shown opposite our names as full compensation for services rendered for the period stated.'
+const REVIEWED_BY = ['RELYN C. BIHAG', 'Administrative Officer II']
+const APPROVED_BY = ['MARICRIS L. MACLANG', 'Corporate Secretary']
+
+const isNumber = (value) => typeof value === 'number' && Number.isFinite(value)
 const count = (value) => (value === null || value === undefined ? '' : String(Math.round(value * 100) / 100))
 
-// [header, relative width, value, align, group]
+// Columns A–Z of the workbook with their Excel widths. `money` cells print as ₱ amounts.
+// Grouped headings: [group label, sub-label, sub-heading fill].
 const COLUMNS = [
-  ['No.', 5, (row, index) => String(index + 1), 'center', 'Employee'],
-  ['Employee\nID', 13, (row) => row.id, 'left', 'Employee'],
-  ['Employee name', 38, (row) => row.name, 'left', 'Employee'],
-  ['Status', 15, (row) => row.employmentClassification || '', 'left', 'Employee'],
-  ['Monthly\nrate', 13, (row) => peso(row.monthlyRate), 'right', 'Rate'],
-  ['Daily\nrate', 10, (row) => peso(row.dailyRate), 'right', 'Rate'],
-  ['Present', 9, (row) => (row.hasAttendance ? count(row.presentDays) : ''), 'center', 'Days'],
-  ['Leave\nw/ pay', 9, (row) => (row.hasAttendance ? count(row.leaveWithPayDays) : ''), 'center', 'Days'],
-  ['Total\ndays', 9, (row) => count(row.totalDays), 'center', 'Days'],
-  ['Basic\nsalary', 13, (row) => peso(row.basicSalary), 'right', 'Earnings'],
-  ['Regular\nholiday', 11, (row) => peso(row.holiday_regular_pay), 'right', 'Earnings'],
-  ['Overtime', 11, (row) => peso(row.overtime_pay), 'right', 'Earnings'],
-  ['Special\nholiday', 11, (row) => peso(row.special_nonworking_holiday), 'right', 'Earnings'],
-  ['Salary\ncredit', 13, (row) => peso(row.salaryCredit), 'right', 'Earnings'],
-  ['SSS', 10, (row) => (row.hasContributions ? peso(row.sss) : ''), 'right', 'Deductions'],
-  ['Phil-\nHealth', 10, (row) => (row.hasContributions ? peso(row.philhealth) : ''), 'right', 'Deductions'],
-  ['Pag-IBIG', 10, (row) => (row.hasContributions ? peso(row.pagibig) : ''), 'right', 'Deductions'],
-  ['HDMF\nloan', 10, (row) => peso(row.hdmfLoanDeduction), 'right', 'Deductions'],
-  ['Cash\nadvance', 10, (row) => peso(row.cashAdvanceDeduction), 'right', 'Deductions'],
-  ['Late', 9, (row) => peso(row.lateDeduction), 'right', 'Deductions'],
-  ['Und', 9, (row) => peso(row.undertimeDeduction), 'right', 'Deductions'],
-  ['Others', 10, (row) => peso(row.otherDeduction), 'right', 'Deductions'],
-  ['Total\ndeduction', 13, (row) => (row.hasContributions ? peso(row.totalDeductions) : ''), 'right', 'Deductions'],
-  ['Net pay', 14, (row) => peso(row.weeklyNet), 'right', 'Net'],
-  ['Signature', 15, () => '', 'left', 'Net'],
+  { label: 'No.', width: 5, align: 'center', value: (row, index) => String(index + 1) },
+  { label: 'EMPLOYEE ID NO.', width: 23, value: (row) => row.id },
+  { label: 'EMPLOYEE NAME', width: 33, wrap: true, value: (row) => row.name },
+  { label: 'EMPLOYMENT STATUS', width: 15.5, value: (row) => row.employmentClassification || '' },
+  { label: 'POSITION', width: 24, wrap: true, value: (row) => row.position || '' },
+  { label: 'MONTHLY RATE', width: 12, money: (row) => row.monthlyRate },
+  { label: 'DAILY RATE', width: 10, money: (row) => row.dailyRate },
+  { group: 'NO. OF DAYS', label: 'Working Days', fill: GREEN_MID, width: 8.5, align: 'center', value: (row) => (row.hasAttendance ? count(row.presentDays) : '') },
+  { group: 'NO. OF DAYS', label: 'Leave w/ Pay', fill: GREEN_MID, width: 8.5, align: 'center', value: (row) => (row.hasAttendance ? count(row.leaveWithPayDays) : '') },
+  { label: 'TOTAL NO. OF DAYS', width: 9, align: 'center', value: (row) => count(row.totalDays) },
+  { label: 'BASIC SALARY', width: 12.63, money: (row) => row.basicSalary, total: 'basicSalary' },
+  { label: 'REGULAR HOLIDAY', width: 11, money: (row) => row.holiday_regular_pay },
+  { label: 'OVERTIME', width: 11, money: (row) => row.overtime_pay },
+  { label: 'SPECIAL NON-WORKING HOLIDAY', width: 12, money: (row) => row.special_nonworking_holiday },
+  { label: 'MONTHLY SALARY CREDIT', width: 12.5, money: (row) => row.salaryCredit, total: 'salaryCredit' },
+  { group: 'MANDATORY CONTRIBUTION', label: 'SSS', fill: GREEN_LIGHT, width: 10.5, money: (row) => (row.hasContributions ? row.sss : null) },
+  { group: 'MANDATORY CONTRIBUTION', label: 'PhilHealth', fill: GREEN_LIGHT, width: 10.5, money: (row) => (row.hasContributions ? row.philhealth : null) },
+  { group: 'MANDATORY CONTRIBUTION', label: 'Pag-Ibig', fill: GREEN_LIGHT, width: 10.5, money: (row) => (row.hasContributions ? row.pagibig : null) },
+  { group: 'DEDUCTIONS', label: 'HDMF Loan', fill: GREEN_MID, width: 10.5, money: (row) => row.hdmfLoanDeduction },
+  { group: 'DEDUCTIONS', label: 'CA', fill: GREEN_MID, width: 10.5, money: (row) => row.cashAdvanceDeduction },
+  { group: 'DEDUCTIONS', label: 'Late', fill: GREEN_MID, width: 10, money: (row) => row.lateDeduction },
+  { group: 'DEDUCTIONS', label: 'Und', fill: GREEN_MID, width: 10, money: (row) => row.undertimeDeduction },
+  { label: 'OTHERS', width: 10.5, money: (row) => row.otherDeduction },
+  { label: 'TOTAL DEDUCTIONS', width: 12, money: (row) => (row.hasContributions ? row.totalDeductions : null), total: 'totalDeductions' },
+  { label: 'TOTAL NET PAY', width: 13, money: (row) => row.weeklyNet, total: 'weeklyNet' },
+  { label: 'SIGNATURE', width: 20, value: () => '' },
 ]
 
-const total = (rows, key, only = () => true) => rows.reduce((sum, row) => {
-  const value = row[key]
-  return sum + (only(row) && typeof value === 'number' && Number.isFinite(value) ? value : 0)
+const totalOf = (rows, key) => rows.reduce((sum, row) => {
+  const value = key === 'totalDeductions' && !row.hasContributions ? null : row[key]
+  return sum + (isNumber(value) ? value : 0)
 }, 0)
 
-const TOTALS = {
-  'Basic salary': (rows) => total(rows, 'basicSalary'),
-  'Regular holiday': (rows) => total(rows, 'holiday_regular_pay'),
-  Overtime: (rows) => total(rows, 'overtime_pay'),
-  'Special holiday': (rows) => total(rows, 'special_nonworking_holiday'),
-  'Salary credit': (rows) => total(rows, 'salaryCredit'),
-  SSS: (rows) => total(rows, 'sss', (row) => row.hasContributions),
-  PhilHealth: (rows) => total(rows, 'philhealth', (row) => row.hasContributions),
-  'Pag-IBIG': (rows) => total(rows, 'pagibig', (row) => row.hasContributions),
-  'HDMF loan': (rows) => total(rows, 'hdmfLoanDeduction'),
-  'Cash advance': (rows) => total(rows, 'cashAdvanceDeduction'),
-  Late: (rows) => total(rows, 'lateDeduction'),
-  Und: (rows) => total(rows, 'undertimeDeduction'),
-  Others: (rows) => total(rows, 'otherDeduction'),
-  'Total deduction': (rows) => total(rows, 'totalDeductions', (row) => row.hasContributions),
-  'Net pay': (rows) => total(rows, 'weeklyNet'),
+async function loadLogo() {
+  try {
+    const response = await fetch(logoUrl)
+    if (!response.ok) return null
+    const blob = await response.blob()
+    return await new Promise((resolve) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(reader.result)
+      reader.onerror = () => resolve(null)
+      reader.readAsDataURL(blob)
+    })
+  } catch {
+    return null
+  }
 }
 
-// Writes text inside a cell, shrinking then cutting it so it never spills into the next column.
-function cellText(doc, text, x, y, width, align, size) {
-  if (!text) return
+// jsPDF's built-in fonts have no ₱, so the peso sign is a P with its two bars drawn in.
+function pesoSign(doc, x, y, size) {
+  doc.text('P', x, y)
+  const width = doc.getTextWidth('P')
+  const cap = size * 0.3528 * 0.72
+  doc.setLineWidth(size * 0.012)
+  doc.line(x - width * 0.18, y - cap * 0.74, x + width * 0.92, y - cap * 0.74)
+  doc.line(x - width * 0.18, y - cap * 0.56, x + width * 0.92, y - cap * 0.56)
+  return width
+}
+
+// "₱10,769" right-aligned in the cell, "₱ -" for zero, nothing for an empty value.
+function pesoCell(doc, value, x, y, width, size) {
+  if (!isNumber(value)) return
+  const rounded = Math.round(value)
+  const text = rounded === 0 ? ' -' : `${rounded < 0 ? '-' : ''}${Math.abs(rounded).toLocaleString('en-PH')}`
   let fontSize = size
   doc.setFontSize(fontSize)
-  const minimum = /^[\d,.\s-]+$/.test(text) ? size - 1.5 : size - 0.6
-  while (doc.getTextWidth(text) > width - 1.6 && fontSize > minimum) {
-    fontSize -= 0.25
+  while (doc.getTextWidth(`P${text}`) > width - 1.4 && fontSize > size - 1.6) {
+    fontSize -= 0.2
     doc.setFontSize(fontSize)
   }
-  let shown = text
-  while (shown.length > 1 && doc.getTextWidth(shown) > width - 1.6) shown = shown.slice(0, -2) + '…'
-  const tx = align === 'right' ? x + width - 0.8 : align === 'center' ? x + width / 2 : x + 0.8
-  doc.text(shown, tx, y, { align: align === 'left' ? 'left' : align })
+  const right = x + width - 0.8
+  doc.text(text, right, y, { align: 'right' })
+  pesoSign(doc, right - doc.getTextWidth(text) - doc.getTextWidth('P') - 0.15, y, fontSize)
   doc.setFontSize(size)
 }
 
-function pageHeader(doc, { title, subtitle, note }) {
-  const width = doc.internal.pageSize.getWidth()
-  doc.setTextColor(...INK)
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(13)
-  doc.text(COMPANY, MARGIN, MARGIN + 5)
-  doc.setFontSize(10.5)
-  doc.text(title, MARGIN, MARGIN + 10.5)
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(8.5)
-  doc.setTextColor(...MUTED)
-  doc.text(subtitle, MARGIN, MARGIN + 15)
-  if (note) doc.text(note, width - MARGIN, MARGIN + 5, { align: 'right' })
-  doc.setDrawColor(...INK)
-  doc.setLineWidth(0.4)
-  doc.line(MARGIN, MARGIN + 17.5, width - MARGIN, MARGIN + 17.5)
-  doc.setLineWidth(0.15)
-  doc.setTextColor(...INK)
-  return MARGIN + 21
+// Plain text in a cell, shrunk a little and then cut so it never spills into the next column.
+// With `wrap`, text that still does not fit goes on two smaller lines.
+function textCell(doc, text, x, y, width, align, size, wrap = false) {
+  if (!text) return
+  let fontSize = size
+  doc.setFontSize(fontSize)
+  while (doc.getTextWidth(text) > width - 1.4 && fontSize > size - 1.6) {
+    fontSize -= 0.2
+    doc.setFontSize(fontSize)
+  }
+  if (wrap && doc.getTextWidth(text) > width - 1.4) {
+    doc.setFontSize(size - 1.4)
+    const lines = doc.splitTextToSize(text, width - 1.4).slice(0, 2)
+    doc.text(lines, x + 0.8, y - 1.05, { lineHeightFactor: 1.05 })
+    doc.setFontSize(size)
+    return
+  }
+  let shown = text
+  while (shown.length > 1 && doc.getTextWidth(shown) > width - 1.4) shown = `${shown.slice(0, -2)}…`
+  const tx = align === 'right' ? x + width - 0.8 : align === 'center' ? x + width / 2 : x + 0.8
+  doc.text(shown, tx, y, { align })
+  doc.setFontSize(size)
 }
 
-function tableHeader(doc, columns, y) {
-  // Group band (Employee / Rate / Days / Earnings / Deductions / Net)
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(6.5)
-  let start = 0
-  while (start < columns.length) {
-    let end = start
-    while (end + 1 < columns.length && columns[end + 1].group === columns[start].group) end += 1
-    const x = columns[start].x
-    const width = columns[end].x + columns[end].width - x
-    doc.setFillColor(...INK)
-    doc.rect(x, y, width, 4.2, 'F')
-    doc.setTextColor(255, 255, 255)
-    doc.text(columns[start].group.toUpperCase(), x + width / 2, y + 2.9, { align: 'center' })
-    doc.setDrawColor(255, 255, 255)
-    doc.line(x, y, x, y + 4.2)
-    start = end + 1
+// Wrapped white heading text, shrinking until every line fits the cell.
+function wrapWords(doc, text, width) {
+  const lines = []
+  for (const word of text.split(' ')) {
+    const last = lines[lines.length - 1]
+    if (last && doc.getTextWidth(`${last} ${word}`) <= width) lines[lines.length - 1] = `${last} ${word}`
+    else lines.push(word)
   }
-  y += 4.2
-  doc.setFillColor(...BAND)
-  const last = columns[columns.length - 1]
-  doc.rect(columns[0].x, y, last.x + last.width - columns[0].x, 7.5, 'F')
-  doc.setTextColor(...INK)
-  doc.setFontSize(5.8)
-  doc.setDrawColor(...LINE)
-  columns.forEach((column) => {
-    const lines = column.lines
-    let size = 5.8
-    while (size > 4.4 && lines.some((line) => doc.getTextWidth(line) * (size / doc.getFontSize()) > column.width - 1.2)) size -= 0.2
+  return lines
+}
+
+function headingText(doc, text, x, y, width, height) {
+  let size = 5.6
+  let lines
+  for (;;) {
     doc.setFontSize(size)
-    const ty = lines.length === 1 ? y + 4.6 : y + 3.1
-    const tx = column.align === 'right' ? column.x + column.width - 0.8 : column.align === 'center' ? column.x + column.width / 2 : column.x + 0.8
-    doc.text(lines, tx, ty, { align: column.align === 'left' ? 'left' : column.align, lineHeightFactor: 1.15 })
-    doc.line(column.x, y, column.x, y + 7.5)
-    doc.setFontSize(5.8)
-  })
-  doc.line(last.x + last.width, y, last.x + last.width, y + 7.5)
-  doc.line(columns[0].x, y + 7.5, last.x + last.width, y + 7.5)
-  doc.setFont('helvetica', 'normal')
-  return y + 7.5
+    lines = wrapWords(doc, text, width - 1)
+    const tooWide = lines.some((line) => doc.getTextWidth(line) > width - 1)
+    if ((!tooWide && lines.length * size * 0.3528 * 1.15 <= height - 0.6) || size <= 3.6) break
+    size -= 0.1
+  }
+  const lineHeight = size * 0.3528 * 1.15
+  const top = y + height / 2 - (lines.length * lineHeight) / 2 + lineHeight * 0.78
+  doc.text(lines, x + width / 2, top, { align: 'center', lineHeightFactor: 1.15 })
 }
 
 function layoutColumns(doc) {
   const available = doc.internal.pageSize.getWidth() - MARGIN * 2
-  const units = COLUMNS.reduce((sum, column) => sum + column[1], 0)
+  const units = COLUMNS.reduce((sum, column) => sum + column.width, 0)
   let x = MARGIN
-  return COLUMNS.map(([label, units_, value, align, group]) => {
-    const width = (units_ / units) * available
-    const column = { header: label.replace('-\n', '').replace(/\n/g, ' '), lines: label.split('\n'), width, value, align, group, x }
+  return COLUMNS.map((column) => {
+    const width = (column.width / units) * available
+    const placed = { ...column, x, w: width }
     x += width
-    return column
+    return placed
   })
 }
 
-function signatures(doc, y, details) {
+// Logo, address, branch email, branch name, payroll title and the covered period, centered.
+function drawHeader(doc, section, logo, details) {
+  const center = doc.internal.pageSize.getWidth() / 2
+  let y = MARGIN
+  if (logo) {
+    doc.addImage(logo, 'PNG', center - 15, y, 30, 17.2)
+    y += 19.5
+  } else {
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(13)
+    doc.text('TRITON ACCE FOOD INC.', center, y + 6, { align: 'center' })
+    y += 9
+  }
+  doc.setTextColor(...BLACK)
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(7.5)
+  doc.text(ADDRESS, center, y, { align: 'center' })
+  doc.text(PHONE, center, y + 3.3, { align: 'center' })
+  y += 6.6
+  if (details?.email) {
+    doc.setTextColor(...LINK)
+    doc.text(details.email, center, y, { align: 'center' })
+    const width = doc.getTextWidth(details.email)
+    doc.setDrawColor(...LINK)
+    doc.setLineWidth(0.15)
+    doc.line(center - width / 2, y + 0.5, center + width / 2, y + 0.5)
+    doc.setDrawColor(...BLACK)
+    doc.setTextColor(...BLACK)
+    y += 3.6
+  }
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(8)
+  doc.text(details?.branchLabel ?? section.branchName, center, y, { align: 'center' })
+  doc.setFontSize(9.5)
+  doc.text(section.payrollTitle, center, y + 4, { align: 'center' })
+  doc.setFontSize(7.8)
+  doc.text(section.coveredText, center, y + 8, { align: 'center' })
+  y += 12
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(7)
+  doc.text(ACKNOWLEDGEMENT, MARGIN + 2, y)
+  return y + 2
+}
+
+// Two heading rows: green labels, with grouped columns split into lighter sub-headings.
+function drawTableHeading(doc, columns, y) {
+  const top = 7.2
+  const bottom = 5.4
+  doc.setLineWidth(0.2)
+  doc.setDrawColor(...BLACK)
+  doc.setFont('helvetica', 'bold')
+  doc.setTextColor(255, 255, 255)
+  let index = 0
+  while (index < columns.length) {
+    const column = columns[index]
+    if (column.group) {
+      let end = index
+      while (end + 1 < columns.length && columns[end + 1].group === column.group) end += 1
+      const width = columns[end].x + columns[end].w - column.x
+      doc.setFillColor(...GREEN)
+      doc.rect(column.x, y, width, top, 'FD')
+      headingText(doc, column.group, column.x, y, width, top)
+      for (let sub = index; sub <= end; sub += 1) {
+        doc.setFillColor(...columns[sub].fill)
+        doc.rect(columns[sub].x, y + top, columns[sub].w, bottom, 'FD')
+        headingText(doc, columns[sub].label, columns[sub].x, y + top, columns[sub].w, bottom)
+      }
+      index = end + 1
+    } else {
+      doc.setFillColor(...GREEN)
+      doc.rect(column.x, y, column.w, top + bottom, 'FD')
+      headingText(doc, column.label, column.x, y, column.w, top + bottom)
+      index += 1
+    }
+  }
+  doc.setTextColor(...BLACK)
+  doc.setFont('helvetica', 'normal')
+  return y + top + bottom
+}
+
+function drawRow(doc, columns, row, index, y, height) {
+  doc.setLineWidth(0.2)
+  columns.forEach((column) => {
+    doc.rect(column.x, y, column.w, height)
+    if (!row) return
+    const baseline = y + height / 2 + 1.1
+    if (column.money) pesoCell(doc, column.money(row), column.x, baseline, column.w, 6.4)
+    else textCell(doc, String(column.value(row, index) ?? ''), column.x, baseline, column.w, column.align ?? 'left', 6.4, column.wrap)
+  })
+}
+
+function drawTotalRow(doc, columns, rows, y, height) {
+  const last = columns[columns.length - 1]
+  doc.setFillColor(...GREEN_LIGHT)
+  doc.rect(MARGIN, y, last.x + last.w - MARGIN, height, 'F')
+  doc.setLineWidth(0.2)
+  doc.setFont('helvetica', 'bold')
+  const baseline = y + height / 2 + 1.2
+  columns.forEach((column, index) => {
+    doc.rect(column.x, y, column.w, height)
+    if (index === 2) textCell(doc, 'TOTAL', column.x, baseline + 0.2, column.w, 'right', 8)
+    if (column.total) pesoCell(doc, totalOf(rows, column.total), column.x, baseline, column.w, 6.6)
+  })
+  doc.setFont('helvetica', 'normal')
+}
+
+// Prepared by / Checked by / Reviewed by / Approved by.
+function drawSignatories(doc, y, details) {
   const width = doc.internal.pageSize.getWidth() - MARGIN * 2
-  const slot = width / 3
+  const slot = width / 4
   const people = [
-    ['Prepared by', details?.administrativeOfficer ?? '', 'Administrative Officer'],
-    ['Checked by', details?.branchManager ?? '', 'Branch Manager'],
-    ['Approved by', '', 'TAFI Admin'],
+    ['Prepared by:', details?.administrativeOfficer ?? '', 'Administrative Officer I'],
+    ['Checked by:', details?.branchManager ?? '', 'Branch Manager'],
+    ['Reviewed by:', ...REVIEWED_BY],
+    ['Approved by:', ...APPROVED_BY],
   ]
-  people.forEach(([label, name, role], index) => {
-    const x = MARGIN + slot * index + 4
+  people.forEach(([label, name, title], index) => {
+    const x = MARGIN + slot * index
+    const center = x + slot / 2 + 4
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(8)
+    doc.text(label, x + 6, y)
+    doc.setLineWidth(0.2)
+    doc.line(center - 25, y + 10.5, center + 25, y + 10.5)
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(8)
+    if (name) doc.text(name, center, y + 9.8, { align: 'center' })
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(7.5)
-    doc.setTextColor(...MUTED)
-    doc.text(`${label}:`, x, y)
-    doc.setTextColor(...INK)
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(8.5)
-    if (name) doc.text(name, x + (slot - 12) / 2, y + 9, { align: 'center' })
-    doc.setDrawColor(...INK)
-    doc.line(x, y + 10, x + slot - 12, y + 10)
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(7)
-    doc.setTextColor(...MUTED)
-    doc.text(role, x + (slot - 12) / 2, y + 13.5, { align: 'center' })
+    doc.text(title, center, y + 14, { align: 'center' })
   })
-  doc.setTextColor(...INK)
 }
 
 // One branch, starting on a new page (except the first).
-function drawBranch(doc, section, { first, generated }) {
+function drawBranch(doc, section, { first, logo }) {
   if (!first) doc.addPage()
-  const height = doc.internal.pageSize.getHeight()
+  const pageHeight = doc.internal.pageSize.getHeight()
+  const details = getBranchPayrollDetails(section.branchName)
   const columns = layoutColumns(doc)
   const rows = section.rows.map(roundPayrollRow)
-  const head = {
-    title: `${section.payrollTitle} — ${section.branchName}`,
-    subtitle: section.coveredText,
-    note: `${rows.length} employee${rows.length === 1 ? '' : 's'} · Printed ${generated}`,
-  }
-  const rowHeight = 5.6
-  const bottom = height - MARGIN - 6
-  let y = tableHeader(doc, columns, pageHeader(doc, head))
+  const footer = 22
+  const totalHeight = 6.2
 
-  rows.forEach((row, index) => {
-    if (y + rowHeight > bottom) {
+  let y = drawTableHeading(doc, columns, drawHeader(doc, section, logo, details))
+  // Row height: fit the workbook's 22 rows on the first page when the paper allows it.
+  const room = pageHeight - MARGIN - footer - totalHeight - y
+  const rowHeight = Math.floor(Math.max(4.6, Math.min(6, room / Math.max(MIN_ROWS, Math.min(rows.length, 30)))) * 100) / 100
+  const slots = Math.max(MIN_ROWS, rows.length)
+
+  for (let index = 0; index < slots; index += 1) {
+    const isLast = index === slots - 1
+    const needed = rowHeight + (isLast ? totalHeight + footer : 0)
+    if (y + needed > pageHeight - MARGIN + 0.01) {
       doc.addPage()
-      y = tableHeader(doc, columns, pageHeader(doc, { ...head, title: `${head.title} (continued)` }))
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(8)
+      doc.text(`${details?.branchLabel ?? section.branchName} · ${section.payrollTitle} · ${section.coveredText} (continued)`, MARGIN, MARGIN + 3)
+      doc.setFont('helvetica', 'normal')
+      y = drawTableHeading(doc, columns, MARGIN + 6)
     }
-    if (index % 2 === 1) {
-      doc.setFillColor(...ZEBRA)
-      doc.rect(MARGIN, y, columns.at(-1).x + columns.at(-1).width - MARGIN, rowHeight, 'F')
-    }
-    columns.forEach((column) => {
-      doc.setFont('helvetica', column.header === 'Employee name' || column.header === 'Net pay' ? 'bold' : 'normal')
-      cellText(doc, String(column.value(row, index) ?? ''), column.x, y + 3.8, column.width, column.align, 6.6)
-    })
-    doc.setDrawColor(...LINE)
-    doc.line(MARGIN, y + rowHeight, columns.at(-1).x + columns.at(-1).width, y + rowHeight)
+    drawRow(doc, columns, rows[index], index, y, rowHeight)
     y += rowHeight
-  })
-
-  if (rows.length === 0) {
-    doc.setFont('helvetica', 'italic')
-    doc.setFontSize(8)
-    doc.setTextColor(...MUTED)
-    doc.text('No active employees in this branch.', MARGIN + 2, y + 5)
-    doc.setTextColor(...INK)
-    y += 8
   }
-
-  // Totals row
-  if (y + 7 > bottom) {
-    doc.addPage()
-    y = tableHeader(doc, columns, pageHeader(doc, { ...head, title: `${head.title} (continued)` }))
-  }
-  doc.setFillColor(...BAND)
-  doc.rect(MARGIN, y, columns.at(-1).x + columns.at(-1).width - MARGIN, 6.5, 'F')
-  doc.setDrawColor(...INK)
-  doc.setLineWidth(0.35)
-  doc.line(MARGIN, y, columns.at(-1).x + columns.at(-1).width, y)
-  doc.setLineWidth(0.15)
-  doc.setFont('helvetica', 'bold')
-  cellText(doc, 'TOTAL', columns[2].x, y + 4.4, columns[2].width, 'left', 7)
-  columns.forEach((column) => {
-    if (TOTALS[column.header]) cellText(doc, peso(TOTALS[column.header](rows)), column.x, y + 4.4, column.width, 'right', 6.6)
-  })
-  y += 6.5
-
-  // Signatures, on a new page if there is no room.
-  if (y + 24 > bottom) {
-    doc.addPage()
-    y = pageHeader(doc, { ...head, title: `${head.title} (continued)` })
-  }
-  signatures(doc, y + 9, getBranchPayrollDetails(section.branchName))
+  drawTotalRow(doc, columns, rows, y, totalHeight)
+  drawSignatories(doc, y + totalHeight + 6, details)
 }
 
-// Summary page for the all-branches PDF.
-function drawSummary(doc, sections, { title, subtitle, generated }) {
-  let y = pageHeader(doc, { title, subtitle, note: `Printed ${generated}` })
-  const width = doc.internal.pageSize.getWidth() - MARGIN * 2
-  const cols = [
-    ['Branch', 0.2, 'left'], ['Payroll', 0.1, 'left'], ['Period', 0.26, 'left'], ['Employees', 0.08, 'center'],
-    ['Salary credit', 0.12, 'right'], ['Total deduction', 0.12, 'right'], ['Net pay', 0.12, 'right'],
-  ]
-  let x = MARGIN
-  const layout = cols.map(([header, share, align]) => {
-    const column = { header, width: width * share, align, x }
-    x += column.width
-    return column
-  })
-  doc.setFillColor(...INK)
-  doc.rect(MARGIN, y, width, 7, 'F')
-  doc.setTextColor(255, 255, 255)
+// Summary page for the all-branches PDF, in the same green style.
+function drawSummary(doc, sections, { title, subtitle, logo }) {
+  const pageWidth = doc.internal.pageSize.getWidth()
+  const center = pageWidth / 2
+  let y = MARGIN
+  if (logo) {
+    doc.addImage(logo, 'PNG', center - 15, y, 30, 17.2)
+    y += 19.5
+  }
+  doc.setTextColor(...BLACK)
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(7.5)
+  doc.text(ADDRESS, center, y, { align: 'center' })
+  doc.text(PHONE, center, y + 3.3, { align: 'center' })
   doc.setFont('helvetica', 'bold')
-  layout.forEach((column) => cellText(doc, column.header.toUpperCase(), column.x + 1, y + 4.7, column.width - 2, column.align, 7.5))
-  doc.setTextColor(...INK)
-  y += 7
+  doc.setFontSize(10)
+  doc.text(title, center, y + 8.5, { align: 'center' })
+  doc.setFontSize(7.8)
+  doc.text(subtitle, center, y + 12.5, { align: 'center' })
+  y += 18
+
+  const width = pageWidth - MARGIN * 2
+  const layout = [
+    ['BRANCH', 0.2, 'left'], ['PAYROLL', 0.1, 'left'], ['PERIOD', 0.26, 'left'], ['EMPLOYEES', 0.08, 'center'],
+    ['MONTHLY SALARY CREDIT', 0.12, 'money'], ['TOTAL DEDUCTIONS', 0.12, 'money'], ['TOTAL NET PAY', 0.12, 'money'],
+  ].reduce((list, [label, share, align]) => {
+    const x = list.length ? list[list.length - 1].x + list[list.length - 1].w : MARGIN
+    return [...list, { label, x, w: width * share, align }]
+  }, [])
+
+  doc.setLineWidth(0.2)
+  doc.setFont('helvetica', 'bold')
+  doc.setTextColor(255, 255, 255)
+  layout.forEach((column) => {
+    doc.setFillColor(...GREEN)
+    doc.rect(column.x, y, column.w, 8, 'FD')
+    headingText(doc, column.label, column.x, y, column.w, 8)
+  })
+  doc.setTextColor(...BLACK)
+  y += 8
 
   const grand = { employees: 0, salary: 0, deductions: 0, net: 0 }
-  sections.forEach((section, index) => {
+  sections.forEach((section) => {
     const rows = section.rows.map(roundPayrollRow)
     const values = {
       employees: rows.length,
-      salary: TOTALS['Salary credit'](rows),
-      deductions: TOTALS['Total deduction'](rows),
-      net: TOTALS['Net pay'](rows),
+      salary: totalOf(rows, 'salaryCredit'),
+      deductions: totalOf(rows, 'totalDeductions'),
+      net: totalOf(rows, 'weeklyNet'),
     }
     Object.keys(grand).forEach((key) => { grand[key] += values[key] })
-    if (index % 2 === 1) {
-      doc.setFillColor(...ZEBRA)
-      doc.rect(MARGIN, y, width, 7, 'F')
-    }
-    const cells = [section.branchName, section.frequencyLabel, section.periodText, String(values.employees), peso(values.salary), peso(values.deductions), peso(values.net)]
-    layout.forEach((column, i) => {
-      doc.setFont('helvetica', i === 0 || i === 6 ? 'bold' : 'normal')
-      cellText(doc, cells[i], column.x + 1, y + 4.7, column.width - 2, column.align, 8.5)
+    const cells = [section.branchName, section.frequencyLabel, section.periodText, String(values.employees), values.salary, values.deductions, values.net]
+    layout.forEach((column, index) => {
+      doc.rect(column.x, y, column.w, 7)
+      doc.setFont('helvetica', index === 0 ? 'bold' : 'normal')
+      if (column.align === 'money') pesoCell(doc, cells[index], column.x, y + 4.8, column.w, 8.5)
+      else textCell(doc, cells[index], column.x + 0.6, y + 4.8, column.w - 1.2, column.align, 8.5)
     })
-    doc.setDrawColor(...LINE)
-    doc.line(MARGIN, y + 7, MARGIN + width, y + 7)
     y += 7
   })
 
-  doc.setFillColor(...BAND)
+  doc.setFillColor(...GREEN_LIGHT)
   doc.rect(MARGIN, y, width, 8, 'F')
-  doc.setDrawColor(...INK)
-  doc.setLineWidth(0.35)
-  doc.line(MARGIN, y, MARGIN + width, y)
-  doc.setLineWidth(0.15)
   doc.setFont('helvetica', 'bold')
-  const totals = ['ALL BRANCHES', '', '', String(grand.employees), peso(grand.salary), peso(grand.deductions), peso(grand.net)]
-  layout.forEach((column, i) => cellText(doc, totals[i], column.x + 1, y + 5.3, column.width - 2, column.align, 9))
-  y += 14
+  const totals = ['TOTAL', '', '', String(grand.employees), grand.salary, grand.deductions, grand.net]
+  layout.forEach((column, index) => {
+    doc.rect(column.x, y, column.w, 8)
+    if (column.align === 'money') pesoCell(doc, totals[index], column.x, y + 5.3, column.w, 9)
+    else textCell(doc, totals[index], column.x + 0.6, y + 5.3, column.w - 1.2, column.align, 9)
+  })
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(7.5)
-  doc.setTextColor(...MUTED)
-  doc.text('Amounts are in Philippine pesos, rounded to the nearest peso. Each branch follows on its own page.', MARGIN, y)
-  doc.setTextColor(...INK)
+  doc.text('Amounts are in whole pesos. Each branch follows on its own page.', MARGIN, y + 14)
 }
 
 function pageNumbers(doc) {
   const pages = doc.getNumberOfPages()
+  if (pages < 2) return
   const width = doc.internal.pageSize.getWidth()
   const height = doc.internal.pageSize.getHeight()
   for (let page = 1; page <= pages; page += 1) {
     doc.setPage(page)
     doc.setFont('helvetica', 'normal')
-    doc.setFontSize(7)
-    doc.setTextColor(...MUTED)
-    doc.text('Amounts in PHP (whole pesos)', MARGIN, height - MARGIN + 2)
-    doc.text(`Page ${page} of ${pages}`, width - MARGIN, height - MARGIN + 2, { align: 'right' })
+    doc.setFontSize(6.5)
+    doc.setTextColor(110, 110, 110)
+    doc.text(`Page ${page} of ${pages}`, width - MARGIN, height - 3, { align: 'right' })
+    doc.setTextColor(...BLACK)
   }
 }
 
@@ -362,13 +450,11 @@ function pageNumbers(doc) {
  * summary: { title, subtitle } adds a first page with every branch's totals.
  */
 export async function downloadPayrollPdf({ sections, paper = 'short', fileName, summary }) {
-  const { jsPDF } = await import('jspdf')
+  const [{ jsPDF }, logo] = await Promise.all([import('jspdf'), loadLogo()])
   const format = PAPER_SIZES.find((size) => size.value === paper)?.format ?? 'letter'
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format })
-  const generated = new Date().toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })
-  doc.setLineWidth(0.15)
-  if (summary) drawSummary(doc, sections, { ...summary, generated })
-  sections.forEach((section, index) => drawBranch(doc, section, { first: !summary && index === 0, generated }))
+  if (summary) drawSummary(doc, sections, { ...summary, logo })
+  sections.forEach((section, index) => drawBranch(doc, section, { first: !summary && index === 0, logo }))
   pageNumbers(doc)
   doc.setProperties({ title: fileName.replace(/\.pdf$/, ''), creator: 'TAFI Admin' })
   doc.save(fileName)
@@ -382,7 +468,7 @@ const longDate = (dateKey) => {
   return new Date(year, month - 1, day).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
 }
 
-// Section fields for one branch and period.
+// Section fields for one branch and period (the covered line reads like the workbook's).
 export function payrollSection({ branchName, period, rows }) {
   const isSemiMonthly = period.frequency === 'semi_monthly'
   return {
@@ -391,7 +477,7 @@ export function payrollSection({ branchName, period, rows }) {
     payrollTitle: isSemiMonthly ? 'SEMI-MONTHLY PAYROLL' : 'WEEKLY PAYROLL',
     frequencyLabel: isSemiMonthly ? 'Semi-monthly' : 'Weekly',
     periodText: `${period.label} · ${longDate(period.startDate).replace(/, \d{4}$/, '')} – ${longDate(period.endDate)}`,
-    coveredText: `${period.label} — Covered from ${longDate(period.startDate)} to ${longDate(period.endDate)}`,
+    coveredText: `${period.label} - Covered from ${longDate(period.startDate)} - ${longDate(period.endDate)}`,
   }
 }
 
