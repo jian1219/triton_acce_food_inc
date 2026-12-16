@@ -30,6 +30,7 @@ export const controlApi = {
   saveBranch: ({ branchId, name, location }) =>
     call('sa_save_branch', { p_branch_id: branchId || null, p_name: name, p_location: location }),
   auditLog: (limit = 300) => call('sa_audit_log', { p_limit: limit }),
+  attendanceScans: (date, branchId) => call('sa_list_attendance_scans', { p_date: date, p_branch_id: branchId || null }),
 }
 
 // Strong random password that meets the server rule (10+ chars, letters and numbers).

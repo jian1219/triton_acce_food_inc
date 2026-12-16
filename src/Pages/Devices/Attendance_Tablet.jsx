@@ -49,6 +49,29 @@ function recoverSession() {
   return true
 }
 
+// Small portrait JPEG of what the camera sees right now (mirrored, like the screen), for the
+// scan log. About 240 x 320 px, ~10-20 KB.
+function snapshotOf(video) {
+  try {
+    if (!video?.videoWidth) return null
+    const width = 240
+    const height = 320
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const ctx = canvas.getContext('2d')
+    const scale = Math.max(width / video.videoWidth, height / video.videoHeight)
+    const dw = video.videoWidth * scale
+    const dh = video.videoHeight * scale
+    ctx.translate(width, 0)
+    ctx.scale(-1, 1)
+    ctx.drawImage(video, (width - dw) / 2, (height - dh) / 2, dw, dh)
+    return canvas.toDataURL('image/jpeg', 0.7)
+  } catch {
+    return null
+  }
+}
+
 const initialsOf = (name = '') => name.replace(/,/g, ' ').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase()
 
 function useClock() {
@@ -409,10 +432,14 @@ function AttendanceKiosk({ workspace }) {
   const punch = useCallback(async (code, match = null, embedding = null) => {
     const employee = rosterByCode.get(code)
     const name = employee?.employee_name ?? code
+    const photo = snapshotOf(videoRef.current) // the moment of the scan
     busyRef.current = true
     setBusy(true)
     try {
       const outcome = await tabletApi.mark(token, date, code)
+      if (photo && !['already_recorded', 'invalid'].includes(outcome)) {
+        tabletApi.savePunchPhoto(token, code, photo, match?.similarity).catch(() => {})
+      }
       cooldown.current.set(code, Date.now() + SCAN_COOLDOWN_MS)
       const text = RESULT_TEXT[outcome] ?? { title: 'Saved', tone: 'green' }
       let after = null
@@ -447,7 +474,7 @@ function AttendanceKiosk({ workspace }) {
       busyRef.current = false
       setBusy(false)
     }
-  }, [date, rosterByCode, settings.sound, token, refreshFaces])
+  }, [date, rosterByCode, settings.sound, token, refreshFaces, videoRef])
 
   // Close the result card on its own.
   useEffect(() => {
@@ -807,6 +834,7 @@ function AttendanceKiosk({ workspace }) {
                   <p className={cx('mt-1 min-h-5 text-sm', hint.startsWith('Face not') ? 'text-amber-300' : 'text-slate-300')}>
                     {loading ? 'Loading employees…' : templates.length === 0 ? 'No faces are enrolled yet — tap Manager to enroll employees.' : hint || (settings.autoScan ? 'Hands-free scanning is on' : '')}
                   </p>
+                  <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-slate-400"><Camera className="size-3" /> A photo is saved with each time in / out</p>
                 </div>
                 <Button className="w-full py-4 text-base" icon={busy ? undefined : ScanFace} loading={busy}
                   disabled={cameraStatus !== 'ready' || locked || !templates.length} onClick={scanNow}>

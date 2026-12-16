@@ -13,6 +13,11 @@ export const tabletApi = {
   roster: (token) => call('attendance_tablet_roster', { p_session_token: token }),
   // Enrolled looks plus the learned recent look of each employee
   templates: (token) => call('attendance_tablet_face_templates', { p_session_token: token }),
+  // Small photo attached to the punch just recorded (Super Admin sees it in Attendance scans)
+  savePunchPhoto: (token, employeeCode, photo, similarity) =>
+    call('attendance_tablet_save_punch_photo', {
+      p_session_token: token, p_employee_code: employeeCode, p_photo_base64: photo, p_similarity: similarity ?? null,
+    }),
   // Keep today's face as a learning sample (accepted once a day, right after a recorded scan)
   learnFace: (token, employeeCode, embedding) =>
     call('attendance_tablet_learn_face', { p_session_token: token, p_employee_code: employeeCode, p_embedding: embedding }),

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Activity, BadgeCheck, Building2, Calculator, Check, Copy, Crown, History, IdCard, KeyRound, LayoutDashboard, LogOut,
+  Activity, BadgeCheck, Building2, Calculator, Camera, Check, Copy, Crown, History, IdCard, KeyRound, LayoutDashboard, LogOut,
   Menu, MonitorSmartphone, Pencil, Plus, Power, RefreshCw, ScanBarcode, ScanFace, Search, ShieldCheck, Store,
   Trash2, UserRound, Users, Wand2, X,
 } from 'lucide-react'
@@ -11,6 +11,7 @@ import {
 import { useAuth } from '../../lib/auth'
 import { controlApi, generatePassword, passwordProblem } from '../../lib/controlApi'
 import { ROLE_LABEL } from '../../lib/session'
+import AttendanceScans from './Attendance_Scans'
 
 const ROLE_META = {
   super_admin: { icon: Crown, tone: 'violet' },
@@ -34,6 +35,7 @@ const NAV = [
   { id: 'accounts', label: 'People & access', icon: Users },
   { id: 'branches', label: 'Branches', icon: Store },
   { id: 'devices', label: 'Devices', icon: MonitorSmartphone },
+  { id: 'scans', label: 'Attendance scans', icon: Camera },
   { id: 'sessions', label: 'Active sessions', icon: Activity },
   { id: 'audit', label: 'Audit log', icon: History },
 ]
@@ -808,6 +810,8 @@ export default function ControlCenter() {
               </Card>
             </>
           )}
+
+          {section === 'scans' && <AttendanceScans branches={data.branches} />}
 
           {section === 'sessions' && (
             <Card>
