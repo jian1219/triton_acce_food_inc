@@ -16,6 +16,7 @@ import {
   ScanBarcode,
   ScanFace,
   ShoppingCart,
+  Smartphone,
   UserCog,
   MinusCircle,
   Package,
@@ -238,6 +239,7 @@ export default function BranchAdminDashboard() {
       quickLinks={[
         { href: '/attendance', label: 'Attendance tablet', icon: ScanFace },
         { href: '/scanner', label: 'Stock scanner', icon: ScanBarcode },
+        { href: '/branch-app', label: 'Phone app', icon: Smartphone },
       ]}
       helpNote={<>Have a concern or a problem with the system? Please tell <strong className="text-slate-200">Ian G.</strong></>}
       onSignOut={signOut}

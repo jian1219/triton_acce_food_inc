@@ -15,6 +15,7 @@ const AttendanceTablet = lazy(() => import('./Pages/Devices/Attendance_Tablet'))
 const PhoneScanner = lazy(() => import('./Pages/Devices/Phone_Scanner'))
 const StoreManagerDashboard = lazy(() => import('./Pages/Store_Manager/Store_Manager_Dashboard'))
 const EmployeeApp = lazy(() => import('./Pages/Employee_Account/Employee_App'))
+const BranchAdminApp = lazy(() => import('./Pages/Branch_Admin_App/Branch_Admin_App'))
 
 // Addresses used by tafi_system. They keep working and lead to the new secure sign-in.
 const retiredLoginPaths = [
@@ -42,6 +43,7 @@ function App() {
               <Route path="/attendance" element={<AttendanceTablet />} />
               <Route path="/scanner" element={<PhoneScanner />} />
               <Route path="/employee" element={<EmployeeApp />} />
+              <Route path="/branch-app" element={<BranchAdminApp />} />
 
               {retiredLoginPaths.map((path) => (
                 <Route key={path} path={path} element={<Navigate to="/login" replace />} />

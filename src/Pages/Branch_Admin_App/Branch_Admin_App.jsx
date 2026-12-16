@@ -1,0 +1,236 @@
+import { useCallback, useState } from 'react'
+import { ChevronRight, CircleDollarSign, ClipboardCheck, FileText, Home, KeyRound, LogOut, Monitor, PackageCheck, Smartphone, Store, UserRound } from 'lucide-react'
+import DeviceGate from '../../components/DeviceGate'
+import { Alert, BrandMark, Button, Field, PasswordInput, cx } from '../../components/ui'
+import { useAuth } from '../../lib/auth'
+import { supabase } from '../../lib/client'
+import { getWorkspaceProfile } from '../../lib/session'
+import useSessionStorageState from '../../lib/useSessionStorageState'
+import { formatDate, leaveTypeLabel, peso } from '../../lib/workflowApi'
+import { Panel, Row, Stat, useLoad } from '../Employee_Account/employeeUi'
+import BranchAppRequests from './Branch_App_Requests'
+import BranchAppInventory from './Branch_App_Inventory'
+import { inventoryApi, loadBranchRequests, needsBranchAdmin } from './branchAppData'
+
+const TABS = [
+  { id: 'home', label: 'Home', icon: Home, title: 'Home' },
+  { id: 'requests', label: 'Requests', icon: ClipboardCheck, title: 'Requests' },
+  { id: 'inventory', label: 'Inventory', icon: PackageCheck, title: 'Daily inventory log' },
+  { id: 'profile', label: 'Profile', icon: UserRound, title: 'Profile' },
+]
+
+function BranchHome({ requests, inventory, onNavigate }) {
+  const todo = (requests.data ?? []).filter(needsBranchAdmin)
+  const items = inventory.data?.items ?? []
+  const logged = inventory.data?.loggedIds?.size ?? 0
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3">
+        <Stat tone="amber" label="Requests to prepare" value={requests.loading ? '…' : todo.length} hint={todo.length ? 'tap to review' : 'all caught up'} onClick={() => onNavigate('requests')} />
+        <Stat tone="dark" label="Inventory logged today" value={inventory.loading ? '…' : `${logged}/${items.length}`} hint={items.length && logged >= items.length ? 'complete' : 'tap to log usage'} onClick={() => onNavigate('inventory')} />
+      </div>
+
+      <Panel title="Waiting for you" action={todo.length > 0 && (
+        <button type="button" onClick={() => onNavigate('requests')} className="text-xs font-semibold text-amber-700">See all</button>
+      )}>
+        {requests.loading ? <p className="text-sm text-slate-500">Loading…</p>
+          : requests.error ? <p className="text-sm text-rose-600">{requests.error}</p>
+            : todo.length === 0 ? <p className="text-sm text-slate-500">No cash advance or leave is waiting for you.</p>
+              : (
+                <ul className="divide-y divide-slate-100">
+                  {todo.slice(0, 4).map(({ kind, request, at }) => (
+                    <li key={`${kind}-${request.id}`}>
+                      <button type="button" onClick={() => onNavigate('requests')} className="flex w-full items-center gap-3 py-3 text-left">
+                        <span className={cx('grid size-10 shrink-0 place-items-center rounded-2xl', kind === 'leave' ? 'bg-violet-50 text-violet-600' : 'bg-amber-50 text-amber-600')}>
+                          {kind === 'leave' ? <FileText className="size-5" /> : <CircleDollarSign className="size-5" />}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold text-slate-900">{request.employee_name}</span>
+                          <span className="block truncate text-xs text-slate-500">
+                            {kind === 'leave' ? leaveTypeLabel(request.leave_type) : `Cash advance · ${peso(request.amount)}`} · {formatDate(at)}
+                          </span>
+                        </span>
+                        <ChevronRight className="size-4 text-slate-300" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+      </Panel>
+
+      <button type="button" onClick={() => onNavigate('inventory')}
+        className="flex w-full items-center gap-4 rounded-3xl bg-slate-900 p-4 text-left text-white shadow-sm active:scale-[0.99]">
+        <span className="grid size-12 place-items-center rounded-2xl bg-amber-400 text-slate-950"><PackageCheck className="size-6" /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">Log today’s usage</span>
+          <span className="block text-xs text-slate-400">{items.length - logged > 0 ? `${items.length - logged} item${items.length - logged === 1 ? '' : 's'} not logged yet` : 'Everything is logged'}</span>
+        </span>
+        <ChevronRight className="size-5 text-slate-500" />
+      </button>
+    </div>
+  )
+}
+
+function ChangePassword() {
+  const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState({ tone: 'red', text: '' })
+
+  const submit = async (event) => {
+    event.preventDefault()
+    if (password.length < 10 || !/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
+      return setMessage({ tone: 'red', text: 'Use at least 10 characters with letters and numbers.' })
+    }
+    if (password !== confirm) return setMessage({ tone: 'red', text: 'The two passwords do not match.' })
+    setBusy(true)
+    const { error } = await supabase.rpc('app_change_own_password', { p_new_password: password })
+    setBusy(false)
+    if (error) return setMessage({ tone: 'red', text: error.message })
+    setPassword('')
+    setConfirm('')
+    setMessage({ tone: 'green', text: 'Password changed. Use the new password next time you sign in.' })
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-3">
+      <Field label="New password" htmlFor="ba-new-password"><PasswordInput id="ba-new-password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" /></Field>
+      <Field label="Type it again" htmlFor="ba-confirm-password"><PasswordInput id="ba-confirm-password" value={confirm} onChange={(event) => setConfirm(event.target.value)} autoComplete="new-password" /></Field>
+      <Alert tone={message.tone}>{message.text}</Alert>
+      <Button type="submit" tone="dark" icon={KeyRound} loading={busy} className="w-full">Change password</Button>
+    </form>
+  )
+}
+
+function BranchProfile({ profile, onSignOut }) {
+  return (
+    <div className="space-y-4">
+      <Panel title="Account">
+        <dl className="divide-y divide-slate-100">
+          <Row label="Name" value={profile?.admin_name} />
+          <Row label="Email" value={profile?.admin_email} />
+          <Row label="Branch" value={profile?.branch_name} />
+          <Row label="Location" value={profile?.branch_location} />
+        </dl>
+      </Panel>
+      <Panel title="On a computer">
+        <p className="flex gap-3 text-sm text-slate-600">
+          <Monitor className="mt-0.5 size-5 shrink-0 text-amber-600" />
+          <span>Payroll, sales, inventory and everything else are on the full Branch Admin dashboard. Open <strong>{window.location.origin}/login</strong> on a laptop.</span>
+        </p>
+      </Panel>
+      <Panel title="Install the app">
+        <p className="flex gap-3 text-sm text-slate-600">
+          <Smartphone className="mt-0.5 size-5 shrink-0 text-amber-600" />
+          <span>
+            Android (Chrome): menu ⋮ → <strong>Install app</strong> or <strong>Add to Home screen</strong>.<br />
+            iPhone (Safari): Share → <strong>Add to Home Screen</strong>.
+          </span>
+        </p>
+      </Panel>
+      <Panel title="Password"><ChangePassword /></Panel>
+      <Button tone="subtle" icon={LogOut} className="w-full py-3" onClick={onSignOut}>Sign out</Button>
+    </div>
+  )
+}
+
+function BranchAppShell() {
+  const { signOut } = useAuth()
+  const [profile] = useState(() => getWorkspaceProfile())
+  const token = profile?.session_token
+  const [tab, setTab] = useSessionStorageState('tafi-branch-app-tab', 'home', TABS.map((item) => item.id))
+  const requests = useLoad(() => loadBranchRequests(), [])
+  const inventory = useLoad(async () => {
+    const items = await inventoryApi.today(token)
+    const date = items[0]?.usage_date
+    const logged = date ? await inventoryApi.history(token, date) : []
+    return { items, loggedIds: new Set(logged.map((row) => row.branch_inventory_id)) }
+  }, [token])
+  const current = TABS.find((item) => item.id === tab) ?? TABS[0]
+  const todoCount = (requests.data ?? []).filter(needsBranchAdmin).length
+
+  // Usage saved during this visit counts as logged straight away, without reloading the list.
+  const [savedUsage, setSavedUsage] = useState({})
+  const onInventorySaved = useCallback((id, usage) => setSavedUsage((map) => ({ ...map, [id]: usage })), [])
+  const inventoryView = {
+    ...inventory,
+    data: inventory.data && {
+      items: inventory.data.items.map((item) => (item.branch_inventory_id in savedUsage
+        ? { ...item, usage_quantity: savedUsage[item.branch_inventory_id], ending_stock: Number(item.beginning_stock) - savedUsage[item.branch_inventory_id] }
+        : item)),
+      loggedIds: new Set([...inventory.data.loggedIds, ...Object.keys(savedUsage)]),
+    },
+  }
+
+  const navigate = (id) => {
+    setTab(id)
+    window.scrollTo({ top: 0 })
+  }
+  const initials = (profile?.admin_name || 'B').split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
+
+  const page = {
+    home: <BranchHome requests={requests} inventory={inventoryView} onNavigate={navigate} />,
+    requests: <BranchAppRequests requests={requests} onChanged={requests.reload} />,
+    inventory: <BranchAppInventory token={token} inventory={inventoryView} onSaved={onInventorySaved} />,
+    profile: <BranchProfile profile={profile} onSignOut={signOut} />,
+  }[current.id]
+
+  return (
+    <div className="min-h-screen bg-slate-100 pb-20">
+      <header className="bg-slate-950 px-5 pb-16 pt-[max(1.25rem,env(safe-area-inset-top))] text-white">
+        <div className="mx-auto flex max-w-xl items-center justify-between">
+          <BrandMark size="sm" />
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] text-slate-300">
+            <Store className="size-3" /> {profile?.branch_name}
+          </span>
+        </div>
+        <div className="mx-auto mt-6 flex max-w-xl items-center gap-4">
+          <span className="grid size-16 shrink-0 place-items-center rounded-3xl bg-amber-400 text-xl font-bold text-slate-950 ring-4 ring-white/10">{initials}</span>
+          <div className="min-w-0">
+            <p className="text-xs text-slate-400">{current.id === 'home' ? 'Welcome back,' : current.title}</p>
+            <p className="truncate text-xl font-semibold">{profile?.admin_name || 'Branch Admin'}</p>
+            <p className="truncate text-xs text-slate-400">Branch Admin · {profile?.branch_name}</p>
+          </div>
+        </div>
+      </header>
+
+      {/* Navigation sits at the top so nothing in a screen corner (like a host badge) can cover it. */}
+      <nav className="sticky top-0 z-30 -mt-12 px-4 pt-[max(0.5rem,env(safe-area-inset-top))]" aria-label="Branch Admin app">
+        <div className="mx-auto grid max-w-xl grid-cols-4 gap-1 rounded-3xl bg-white/95 p-1.5 shadow-lg ring-1 ring-slate-200/70 backdrop-blur">
+          {TABS.map(({ id, label, icon: Icon }) => (
+            <button key={id} type="button" onClick={() => navigate(id)} aria-current={tab === id ? 'page' : undefined}
+              className={cx('relative flex flex-col items-center gap-1 rounded-2xl py-2 text-[11px] font-medium transition',
+                tab === id ? 'bg-amber-100 text-amber-700' : 'text-slate-500 hover:bg-slate-50')}>
+              <Icon className="size-5" aria-hidden="true" />
+              {label}
+              {id === 'requests' && todoCount > 0 && (
+                <span className="absolute right-3 top-1 grid min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">{todoCount}</span>
+              )}
+            </button>
+          ))}
+        </div>
+      </nav>
+
+      <main className="mx-auto mt-4 max-w-xl px-4">{page}</main>
+    </div>
+  )
+}
+
+export default function BranchAdminApp() {
+  return (
+    <DeviceGate
+      roles={['branch_admin']}
+      icon={Store}
+      title="Branch Admin"
+      description="Prepare employee requests and log the daily inventory from your phone."
+      manifest="/branch-admin.webmanifest"
+      appTitle="Triton Branch Admin"
+      submitLabel="Sign in"
+      footnote="Use your Branch Admin email and password. Forgot it? Ask the Super Admin to reset it."
+      wrongAccountLabel="Sign out and use a Branch Admin account"
+    >
+      {() => <BranchAppShell />}
+    </DeviceGate>
+  )
+}
