@@ -5,6 +5,7 @@ import { supabase } from '../../lib/client'
 import { formatDate, peso } from '../../lib/workflowApi'
 import { Panel, Row } from './employeeUi'
 import EmployeeAttendance from './Employee_Attendance'
+import { MySignature } from '../../components/SignaturePad'
 
 function ChangePassword() {
   const [password, setPassword] = useState('')
@@ -95,6 +96,7 @@ export default function EmployeeProfile({ profile, onSignOut }) {
         </p>
       </Panel>
 
+      <Panel title="My signature"><MySignature /></Panel>
       <Panel title="Password">
         <p className="mb-3 text-xs text-slate-500">Signed in as {profile.account_email}</p>
         <ChangePassword />

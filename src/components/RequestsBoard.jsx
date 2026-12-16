@@ -5,9 +5,10 @@ import {
 import { Alert, Badge, Button, Card, EmptyState, Field, Modal, Select, cx, inputClass } from './ui'
 import {
   CASH_ADVANCE_STEPS, LEAVE_STEPS, cashAdvanceStatus, dayCount, formatDate, leaveStatus, leaveTypeLabel,
-  peso, workflowApi,
+  peso, SIGNATURE_STEP, signRequest, workflowApi,
 } from '../lib/workflowApi'
 import { downloadCashAdvanceForm, downloadLeaveForm } from '../lib/requestForms'
+import SignatureField from './SignaturePad'
 
 const ROLE_NAMES = {
   branch_admin: 'Branch Admin', store_manager: 'Store Manager', tafi_admin: 'TAFI Admin', owner: 'Owner',
@@ -108,18 +109,21 @@ function ActionModal({ pending, onClose, onDone }) {
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [signature, setSignature] = useState({ image: '', save: false })
   if (!pending) return null
   const { kind, request, action, label } = pending
   const isDeny = action === 'reject'
+  const signatureStep = isDeny ? null : SIGNATURE_STEP[kind]?.[action]
 
   const submit = async () => {
     if (isDeny && !note.trim()) return setError('Write the reason for denying.')
+    if (signatureStep && !signature.image) return setError('Sign in the box first. Your signature is printed on the form.')
     setBusy(true)
     setError('')
     try {
       if (kind === 'cash_advance') await workflowApi.cashAdvanceAction(request.id, action, note.trim() || null)
       else await workflowApi.leaveAction(request.id, action, note.trim() || null)
-      onDone()
+      onDone(await signRequest(kind, request.id, signatureStep, signature))
     } catch (err) {
       setError(err.message)
     } finally {
@@ -153,6 +157,7 @@ function ActionModal({ pending, onClose, onDone }) {
             Accepting records {dayCount(request.start_date, request.end_date)} day(s) of {leaveTypeLabel(request.leave_type).toLowerCase()} in the employee’s attendance.
           </p>
         )}
+        {signatureStep && <SignatureField onChange={setSignature} />}
         <Field label={isDeny ? 'Reason for denying' : 'Note (optional)'} htmlFor="request-note">
           <textarea
             id="request-note"
@@ -282,6 +287,7 @@ export default function RequestsBoard({ role, kinds = ['cash_advance', 'leave'],
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [pending, setPending] = useState(null)
+  const [signWarning, setSignWarning] = useState('')
   const [managers, setManagers] = useState(NO_MANAGERS)
 
   const load = useCallback(async () => {
@@ -359,6 +365,7 @@ export default function RequestsBoard({ role, kinds = ['cash_advance', 'leave'],
 
   return (
     <div className="space-y-5">
+      {signWarning && <Alert tone="amber">{signWarning}</Alert>}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-sm text-slate-500">
@@ -450,7 +457,7 @@ export default function RequestsBoard({ role, kinds = ['cash_advance', 'leave'],
         key={pending ? `${pending.kind}-${pending.request.id}-${pending.action}` : 'none'}
         pending={pending}
         onClose={() => setPending(null)}
-        onDone={() => { setPending(null); load() }}
+        onDone={(warning) => { setPending(null); setSignWarning(warning || ''); load() }}
       />
     </div>
   )

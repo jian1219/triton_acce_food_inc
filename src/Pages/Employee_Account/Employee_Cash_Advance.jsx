@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Download, Plus, X } from 'lucide-react'
 import { Alert, Badge, Button, Field, Input, inputClass } from '../../components/ui'
 import { downloadCashAdvanceForm } from '../../lib/requestForms'
-import { cashAdvanceStatus, employeeApi, formatDate, peso, workflowApi } from '../../lib/workflowApi'
+import { cashAdvanceStatus, employeeApi, formatDate, peso, signRequest, workflowApi } from '../../lib/workflowApi'
+import SignatureField from '../../components/SignaturePad'
 import { Panel, Stat, useLoad } from './employeeUi'
 
 function RequestForm({ profile, onDone, onCancel }) {
@@ -11,16 +12,20 @@ function RequestForm({ profile, onDone, onCancel }) {
   const [department, setDepartment] = useState(profile.position ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [signature, setSignature] = useState({ image: '', save: false })
 
   const submit = async (event) => {
     event.preventDefault()
     const value = Number(amount)
     if (!Number.isFinite(value) || value <= 0) return setError('Enter the amount you need.')
     if (!purpose.trim()) return setError('Write the purpose of the cash advance.')
+    if (!signature.image) return setError('Sign in the box. Your signature is printed on the Cash Advance Form.')
     setBusy(true)
     setError('')
     try {
-      await employeeApi.submitCashAdvance({ amount: value, purpose: purpose.trim(), department: department.trim() })
+      const id = await employeeApi.submitCashAdvance({ amount: value, purpose: purpose.trim(), department: department.trim() })
+      const warning = await signRequest('cash_advance', id, 'applicant', signature)
+      if (warning) return setError(`Your request was sent. ${warning}`)
       onDone()
     } catch (err) {
       setError(err.message)
@@ -41,6 +46,7 @@ function RequestForm({ profile, onDone, onCancel }) {
         <Field label="Department" htmlFor="ca-department" hint="Shown on the Cash Advance Form.">
           <Input id="ca-department" value={department} maxLength={100} onChange={(event) => setDepartment(event.target.value)} />
         </Field>
+        <SignatureField onChange={setSignature} label="Your signature (employee)" />
         <p className="rounded-2xl bg-slate-50 p-3 text-xs text-slate-600">
           Your Branch Admin prepares the request, then the Store Manager approves it. Once approved, the amount is deducted from your salary.
         </p>

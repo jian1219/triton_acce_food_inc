@@ -27,6 +27,35 @@ export const workflowApi = {
   branchOverview: (branchId = null) => call('wf_branch_overview', { p_branch_id: branchId }),
   // Employees who are Store Managers (the Owner approves their own requests) and the caller's own.
   storeManagerEmployees: () => call('wf_store_manager_employees'),
+  // Signs one step of a request with a PNG data URL (only the person who did that step can).
+  sign: (kind, requestId, step, image) =>
+    call('wf_sign_request', { p_kind: kind, p_request_id: requestId, p_step: step, p_png_base64: image }),
+}
+
+// The signed-in person's saved signature.
+export const signatureApi = {
+  mine: () => call('app_get_my_signature'),
+  save: (image) => call('app_save_my_signature', { p_png_base64: image }),
+  remove: () => call('app_delete_my_signature'),
+}
+
+// Which signature an action leaves on the form.
+export const SIGNATURE_STEP = {
+  leave: { prepare: 'prepared', certify: 'certified', approve: 'manager_approved', accept: 'decided' },
+  cash_advance: { prepare: 'prepared', approve: 'approved' },
+}
+
+// Saves the signature for a step (and as the person's saved signature when asked).
+// Returns '' or a readable warning: the action itself already went through.
+export async function signRequest(kind, requestId, step, signature) {
+  if (!step || !signature?.image) return ''
+  try {
+    if (signature.save) await signatureApi.save(signature.image).catch(() => {})
+    await workflowApi.sign(kind, requestId, step, signature.image)
+    return ''
+  } catch (error) {
+    return `The signature could not be saved: ${error.message}`
+  }
 }
 
 export const employeeApi = {

@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Download, Plus, X } from 'lucide-react'
 import { Alert, Badge, Button, Field, Input, Select, inputClass } from '../../components/ui'
 import { downloadLeaveForm } from '../../lib/requestForms'
-import { LEAVE_TYPES, dayCount, employeeApi, formatDate, leaveStatus, leaveTypeLabel, workflowApi } from '../../lib/workflowApi'
+import { LEAVE_TYPES, dayCount, employeeApi, formatDate, leaveStatus, leaveTypeLabel, signRequest, workflowApi } from '../../lib/workflowApi'
+import SignatureField from '../../components/SignaturePad'
 import { Panel, useLoad } from './employeeUi'
 
 const todayKey = () => {
@@ -17,16 +18,20 @@ function LeaveForm({ isRegular, available, onDone, onCancel }) {
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [signature, setSignature] = useState({ image: '', save: false })
   const days = endDate >= startDate ? dayCount(startDate, endDate) : 0
 
   const submit = async (event) => {
     event.preventDefault()
     if (!days) return setError('The end date must be on or after the start date.')
     if (!reason.trim()) return setError('Write the reason for your leave.')
+    if (!signature.image) return setError('Sign in the box. Your signature is printed on the Leave Application Form.')
     setBusy(true)
     setError('')
     try {
-      await employeeApi.fileLeave({ leaveType, startDate, endDate, reason: reason.trim() })
+      const id = await employeeApi.fileLeave({ leaveType, startDate, endDate, reason: reason.trim() })
+      const warning = await signRequest('leave', id, 'applicant', signature)
+      if (warning) return setError(`Your leave request was sent. ${warning}`)
       onDone()
     } catch (err) {
       setError(err.message)
@@ -60,6 +65,7 @@ function LeaveForm({ isRegular, available, onDone, onCancel }) {
         <Field label="Reason" htmlFor="leave-reason">
           <textarea id="leave-reason" rows={3} maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} className={inputClass} />
         </Field>
+        <SignatureField onChange={setSignature} label="Your signature (applicant)" />
         <p className="rounded-2xl bg-slate-50 p-3 text-xs text-slate-600">
           Your leave is prepared by the Branch Admin, certified by the TAFI Admin, approved by the Store Manager and then accepted or denied by the Owner.
         </p>

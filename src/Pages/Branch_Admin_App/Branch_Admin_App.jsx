@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { ChevronRight, CircleDollarSign, ClipboardCheck, FileText, Home, IdCard, KeyRound, LogOut, Monitor, PackageCheck, Settings, Smartphone, Store } from 'lucide-react'
 import DeviceGate from '../../components/DeviceGate'
+import { MySignature } from '../../components/SignaturePad'
 import { Alert, BrandMark, Button, Field, PasswordInput, cx } from '../../components/ui'
 import { useAuth } from '../../lib/auth'
 import { supabase } from '../../lib/client'
@@ -143,6 +144,7 @@ function BranchProfile({ profile, onSignOut }) {
           </span>
         </p>
       </Panel>
+      <Panel title="My signature"><MySignature /></Panel>
       <Panel title="Password"><ChangePassword /></Panel>
       <Button tone="subtle" icon={LogOut} className="w-full py-3" onClick={onSignOut}>Sign out</Button>
     </div>

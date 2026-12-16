@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Check, CircleDollarSign, Download, FileText, Inbox, X } from 'lucide-react'
 import { Alert, Badge, Button, cx, inputClass } from '../../components/ui'
-import { cashAdvanceStatus, dayCount, formatDate, leaveStatus, leaveTypeLabel, peso, workflowApi } from '../../lib/workflowApi'
+import { SIGNATURE_STEP, cashAdvanceStatus, dayCount, formatDate, leaveStatus, leaveTypeLabel, peso, signRequest, workflowApi } from '../../lib/workflowApi'
+import SignatureField from '../../components/SignaturePad'
 import { downloadCashAdvanceForm, downloadLeaveForm } from '../../lib/requestForms'
 import { Panel } from '../Employee_Account/employeeUi'
 import { needsBranchAdmin } from './branchAppData'
@@ -20,19 +21,23 @@ function ActionSheet({ pending, step, onClose, onDone }) {
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [signature, setSignature] = useState({ image: '', save: false })
   if (!pending) return null
   const { item, action } = pending
   const deny = action === 'reject'
   const isLeave = item.kind === 'leave'
+  const signatureStep = deny ? null : SIGNATURE_STEP[item.kind]?.[action]
 
   const submit = async () => {
     if (deny && !note.trim()) return setError('Write the reason for denying.')
+    if (signatureStep && !signature.image) return setError('Sign in the box first. Your signature is printed on the form.')
     setBusy(true)
     setError('')
     try {
       if (isLeave) await workflowApi.leaveAction(item.request.id, action, note.trim() || null)
       else await workflowApi.cashAdvanceAction(item.request.id, action, note.trim() || null)
-      onDone(deny ? 'Request denied.' : step.done(isLeave))
+      const warning = await signRequest(item.kind, item.request.id, signatureStep, signature)
+      onDone(deny ? 'Request denied.' : `${step.done(isLeave)}${warning ? ` ${warning}` : ' Signed.'}`)
     } catch (err) {
       setError(err.message)
       setBusy(false)
@@ -42,12 +47,13 @@ function ActionSheet({ pending, step, onClose, onDone }) {
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true">
       <div className="absolute inset-0 bg-slate-950/50 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-xl rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl">
+      <div className="relative max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl">
         <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-slate-200" />
         <p className="text-lg font-semibold text-slate-900">{deny ? 'Deny request' : `${step.label} request`}</p>
         <p className="text-sm text-slate-500">
           {item.request.employee_name} · {isLeave ? leaveTypeLabel(item.request.leave_type) : peso(item.request.amount)}
         </p>
+        {signatureStep && <div className="mt-4"><SignatureField onChange={setSignature} /></div>}
         <label className="mt-4 block">
           <span className="text-xs font-medium text-slate-600">{deny ? 'Reason (required)' : 'Note (optional)'}</span>
           <textarea rows={3} value={note} onChange={(event) => setNote(event.target.value)} className={cx(inputClass, 'mt-1')}
