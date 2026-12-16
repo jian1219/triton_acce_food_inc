@@ -46,18 +46,8 @@ const downloadWorkbook = (fileName, workbookData) => {
   URL.revokeObjectURL(downloadUrl)
 }
 
-export async function downloadBranchPayslipWorkbook(payslip, branchName) {
-  const response = await fetch(payslipTemplateUrl)
-  if (!response.ok) {
-    throw new Error(`Could not load the payslip template (HTTP ${response.status}).`)
-  }
-  const templateBuffer = await response.arrayBuffer()
-  const { default: ExcelJS } = await import('exceljs')
-  const workbook = new ExcelJS.Workbook()
-  await workbook.xlsx.load(templateBuffer)
-  const worksheet = workbook.worksheets[0]
-  if (!worksheet) throw new Error('The payslip template does not contain a worksheet.')
-
+// Everything a payslip shows, in whole pesos (shared by the Excel and PDF payslips).
+export function payslipFigures(payslip) {
   const employee = payslip.employee
   const employeeName = typeof employee.name === 'string' && employee.name.trim()
     ? employee.name.trim()
@@ -65,28 +55,9 @@ export async function downloadBranchPayslipWorkbook(payslip, branchName) {
   const [year, monthNumber] = payslip.monthKey.split('-').map(Number)
   const monthStart = new Date(year, monthNumber - 1, 1)
   const daysInMonth = new Date(year, monthNumber, 0).getDate()
-  const monthLabel = monthStart.toLocaleDateString('en-PH', {
-    month: 'long',
-    year: 'numeric'
-  })
+  const monthLabel = monthStart.toLocaleDateString('en-PH', { month: 'long', year: 'numeric' })
   const monthName = monthStart.toLocaleDateString('en-PH', { month: 'long' })
   const periodLabel = `${monthName} 1 - ${daysInMonth}, ${year}`
-
-  worksheet.getCell('B5').value = employeeName.toLocaleUpperCase('en-PH')
-  worksheet.getCell('D5').value = employee.position || '—'
-  worksheet.getCell('B6').value = employee.address || 'Address not provided'
-  worksheet.getCell('B7').value = employee.phone ? `Phone: ${employee.phone}` : 'Phone: Not provided'
-  worksheet.getCell('B8').value = employee.email ? `Email: ${employee.email}` : 'Email: Not provided'
-  worksheet.getCell('F5').value = monthLabel
-  worksheet.getCell('G5').value = 'Monthly'
-  worksheet.getCell('H5').value = periodLabel
-  worksheet.getCell('F6').value = 'EMPLOYEE ID'
-  worksheet.getCell('G6').value = 'EMPLOYMENT STATUS'
-  worksheet.getCell('H6').value = 'PAYMENT METHOD'
-  worksheet.getCell('F7').value = employee.id
-  worksheet.getCell('G7').value = employee.employmentClassification || '—'
-  worksheet.getCell('H7').value = 'Not specified'
-
   const earnings = {
     basicSalary: roundPeso(payslip.basicSalary),
     overtimePay: roundPeso(payslip.overtimePay),
@@ -109,7 +80,51 @@ export async function downloadBranchPayslipWorkbook(payslip, branchName) {
   }
   const totalEarnings = Object.values(earnings).reduce((total, amount) => total + amount, 0)
   const totalDeductions = Object.values(deductions).reduce((total, amount) => total + amount, 0)
-  const netPay = totalEarnings - totalDeductions
+  return {
+    employee,
+    employeeName,
+    monthLabel,
+    periodLabel,
+    earnings,
+    deductions,
+    totalEarnings,
+    totalDeductions,
+    netPay: totalEarnings - totalDeductions,
+    fileStem: `PaySlip-${sanitizeFilePart(employee.id) || 'employee'}-${sanitizeFilePart(employeeName)}-${payslip.monthKey}`
+  }
+}
+
+export async function downloadBranchPayslipWorkbook(payslip, branchName) {
+  const response = await fetch(payslipTemplateUrl)
+  if (!response.ok) {
+    throw new Error(`Could not load the payslip template (HTTP ${response.status}).`)
+  }
+  const templateBuffer = await response.arrayBuffer()
+  const { default: ExcelJS } = await import('exceljs')
+  const workbook = new ExcelJS.Workbook()
+  await workbook.xlsx.load(templateBuffer)
+  const worksheet = workbook.worksheets[0]
+  if (!worksheet) throw new Error('The payslip template does not contain a worksheet.')
+
+  const {
+    employee, employeeName, monthLabel, periodLabel, earnings, deductions,
+    totalEarnings, totalDeductions, netPay, fileStem
+  } = payslipFigures(payslip)
+
+  worksheet.getCell('B5').value = employeeName.toLocaleUpperCase('en-PH')
+  worksheet.getCell('D5').value = employee.position || '—'
+  worksheet.getCell('B6').value = employee.address || 'Address not provided'
+  worksheet.getCell('B7').value = employee.phone ? `Phone: ${employee.phone}` : 'Phone: Not provided'
+  worksheet.getCell('B8').value = employee.email ? `Email: ${employee.email}` : 'Email: Not provided'
+  worksheet.getCell('F5').value = monthLabel
+  worksheet.getCell('G5').value = 'Monthly'
+  worksheet.getCell('H5').value = periodLabel
+  worksheet.getCell('F6').value = 'EMPLOYEE ID'
+  worksheet.getCell('G6').value = 'EMPLOYMENT STATUS'
+  worksheet.getCell('H6').value = 'PAYMENT METHOD'
+  worksheet.getCell('F7').value = employee.id
+  worksheet.getCell('G7').value = employee.employmentClassification || '—'
+  worksheet.getCell('H7').value = 'Not specified'
 
   worksheet.getCell('C10').value = cellAmount(totalEarnings)
   worksheet.getCell('G10').value = cellAmount(netPay)
@@ -150,7 +165,7 @@ export async function downloadBranchPayslipWorkbook(payslip, branchName) {
   workbook.creator = 'TAFI System'
   workbook.title = `${employeeName} payslip - ${monthLabel}`
   workbook.subject = `Monthly payslip for ${employeeName} at ${branchName}`
-  const fileName = `PaySlip-${sanitizeFilePart(employee.id) || 'employee'}-${sanitizeFilePart(employeeName)}-${payslip.monthKey}.xlsx`
+  const fileName = `${fileStem}.xlsx`
   const workbookBuffer = await workbook.xlsx.writeBuffer()
   const completeWorkbook = await restoreTemplateDrawings(templateBuffer, workbookBuffer)
   downloadWorkbook(fileName, completeWorkbook)

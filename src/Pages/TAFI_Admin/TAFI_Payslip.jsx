@@ -8,7 +8,12 @@ import {
 import { getPayrollDataForPeriod } from '../../lib/payrollData'
 import { getPayrollPeriodsForFrequency } from '../../lib/payrollPeriods'
 import { calculateMonthlyPayslip } from '../Branch_admin/branchPayslipCalculations'
-import { downloadBranchPayslipWorkbook } from '../Branch_admin/branchPayslipXlsxExport'
+import {
+  downloadPayslipFile,
+  PAYSLIP_FORMATS,
+  rememberPayslipFormat,
+  savedPayslipFormat,
+} from '../Branch_admin/branchPayslipPdfExport'
 
 const getCurrentMonthKey = () => {
   const today = new Date()
@@ -113,6 +118,7 @@ export default function TafiPayslip({ sessionToken }) {
   const [selectedBranch, setSelectedBranch] = useState('all')
   const [selectedEmployee, setSelectedEmployee] = useState(null)
   const [selectedMonth, setSelectedMonth] = useState(getCurrentMonthKey)
+  const [fileFormat, setFileFormat] = useState(savedPayslipFormat)
   const [isGenerating, setIsGenerating] = useState(false)
   const [generationError, setGenerationError] = useState('')
   const [message, setMessage] = useState('')
@@ -207,7 +213,7 @@ export default function TafiPayslip({ sessionToken }) {
         selectedMonth,
         payrollData
       )
-      const fileName = await downloadBranchPayslipWorkbook(payslip, selectedEmployee.branchName)
+      const fileName = await downloadPayslipFile(payslip, selectedEmployee.branchName, fileFormat)
       setMessage(`Generated ${fileName}.`)
       setSelectedEmployee(null)
     } catch (error) {
@@ -224,7 +230,7 @@ export default function TafiPayslip({ sessionToken }) {
           <p className="employee-info-eyebrow">TAFI Admin</p>
           <h3 id="tafi-payslip-title">Employee Payslips</h3>
           <p className="employee-info-description">
-            Active employees across all branches. Select an employee and month to generate a payslip in the provided Excel format.
+            Active employees across all branches. Select an employee and month to generate a payslip as a PDF or in the provided Excel format.
           </p>
         </div>
       </header>
@@ -352,6 +358,22 @@ export default function TafiPayslip({ sessionToken }) {
                 disabled={isGenerating}
                 onChange={(event) => setSelectedMonth(event.target.value)}
               />
+            </label>
+
+            <label className="payroll-period-control">
+              <span>File type</span>
+              <select
+                value={fileFormat}
+                disabled={isGenerating}
+                onChange={(event) => {
+                  setFileFormat(event.target.value)
+                  rememberPayslipFormat(event.target.value)
+                }}
+              >
+                {PAYSLIP_FORMATS.map((format) => (
+                  <option key={format.value} value={format.value}>{format.label}</option>
+                ))}
+              </select>
             </label>
 
             {generationError && (

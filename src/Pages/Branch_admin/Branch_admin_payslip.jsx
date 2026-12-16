@@ -14,7 +14,12 @@ import { getPayrollPeriodsForFrequency } from '../../lib/payrollPeriods'
 import { getLocalDateKey } from './branchAttendanceRecords'
 import { getBranchEmployees } from './branchEmployees'
 import { calculateMonthlyPayslip } from './branchPayslipCalculations'
-import { downloadBranchPayslipWorkbook } from './branchPayslipXlsxExport'
+import {
+  downloadPayslipFile,
+  PAYSLIP_FORMATS,
+  rememberPayslipFormat,
+  savedPayslipFormat,
+} from './branchPayslipPdfExport'
 
 const getCurrentMonthKey = () => {
   const today = new Date()
@@ -112,6 +117,7 @@ export default function BranchAdminPayslip({ branchName = 'Branch', branchAdmin 
   const [employeesError, setEmployeesError] = useState('')
   const [selectedEmployee, setSelectedEmployee] = useState(null)
   const [selectedMonth, setSelectedMonth] = useState(getCurrentMonthKey)
+  const [fileFormat, setFileFormat] = useState(savedPayslipFormat)
   const [isGenerating, setIsGenerating] = useState(false)
   const [generationError, setGenerationError] = useState('')
   const [message, setMessage] = useState('')
@@ -168,7 +174,7 @@ export default function BranchAdminPayslip({ branchName = 'Branch', branchAdmin 
     try {
       const monthData = await loadPayslipData(sessionToken, selectedMonth)
       const payslip = calculateMonthlyPayslip(selectedEmployee, selectedMonth, monthData)
-      const fileName = await downloadBranchPayslipWorkbook(payslip, branchName)
+      const fileName = await downloadPayslipFile(payslip, branchName, fileFormat)
       setMessage(`Generated ${fileName}.`)
       setSelectedEmployee(null)
     } catch (error) {
@@ -185,7 +191,7 @@ export default function BranchAdminPayslip({ branchName = 'Branch', branchAdmin 
           <p className="employee-info-eyebrow">{branchName}</p>
           <h3 id="branch-payslip-title">Employee Payslips</h3>
           <p className="employee-info-description">
-            Select an employee, choose a month, then generate a payslip in the provided Excel format.
+            Select an employee, choose a month, then generate a payslip as a PDF or in the provided Excel format.
           </p>
         </div>
       </header>
@@ -282,6 +288,22 @@ export default function BranchAdminPayslip({ branchName = 'Branch', branchAdmin 
                 disabled={isGenerating}
                 onChange={(event) => setSelectedMonth(event.target.value)}
               />
+            </label>
+
+            <label className="payroll-period-control">
+              <span>File type</span>
+              <select
+                value={fileFormat}
+                disabled={isGenerating}
+                onChange={(event) => {
+                  setFileFormat(event.target.value)
+                  rememberPayslipFormat(event.target.value)
+                }}
+              >
+                {PAYSLIP_FORMATS.map((format) => (
+                  <option key={format.value} value={format.value}>{format.label}</option>
+                ))}
+              </select>
             </label>
 
             {generationError && (
