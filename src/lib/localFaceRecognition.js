@@ -201,7 +201,8 @@ export function findFaceMatch(human, embedding, templates) {
   ) {
     return null
   }
-  return best
+  // margin: how far ahead of the next most similar employee (1 when only one employee matched)
+  return { ...best, margin: runnerUp ? best.similarity - runnerUp.similarity : 1 }
 }
 
 function normalizeEmbedding(embedding) {

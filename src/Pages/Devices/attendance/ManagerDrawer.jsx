@@ -77,6 +77,9 @@ function EmployeeRow({ employee, busy, onEnroll, onRemove }) {
         </p>
         <p className={cx('mt-0.5 text-[11px] font-semibold', count ? 'text-emerald-600' : 'text-amber-600')}>
           {count === 0 ? 'Not enrolled' : count === 1 ? 'Enrolled · 1 look' : 'Enrolled · 2 looks'}
+          {count > 0 && employee.learned_days > 0 && (
+            <span className="font-medium text-violet-600"> · learning {employee.learned_days} day{employee.learned_days === 1 ? '' : 's'}</span>
+          )}
         </p>
       </div>
       {confirming ? (
@@ -221,6 +224,7 @@ export default function ManagerDrawer({
                 <p className="flex gap-2 px-1 text-xs text-slate-500">
                   <Fingerprint className="mt-0.5 size-4 shrink-0" />
                   Only a face template (numbers) is saved, never a photo. Each employee can have 2 looks, for example with and without glasses.
+                  The tablet also learns each employee's recent look from their first sure scan of the day (last 7 days). “Redo” starts the learning over.
                 </p>
                 <Button tone="subtle" icon={LogOut} className="w-full py-3" onClick={onSignOut}>Sign out this tablet</Button>
               </section>

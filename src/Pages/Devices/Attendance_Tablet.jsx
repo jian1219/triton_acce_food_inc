@@ -15,6 +15,9 @@ import { NEXT_TEXT, RESULT_TEXT, STATUS_TEXT, beep, manilaTime, manilaToday, tab
 const SCAN_COOLDOWN_MS = 60_000 // the same person is not scanned twice within a minute
 const ERROR_COOLDOWN_MS = 20_000
 const MIN_FACE_WIDTH = 0.16 // face must fill this much of the frame (walking past far away is ignored)
+// Daily learning: only very sure matches teach the tablet today's look.
+const LEARN_MIN_SIMILARITY = 0.78
+const LEARN_MIN_MARGIN = 0.1
 const SETTINGS_KEY = 'tafi-attendance-tablet-settings'
 
 const TONES = {
@@ -403,7 +406,7 @@ function AttendanceKiosk({ workspace }) {
   const recordByCode = useMemo(() => new Map(records.map((r) => [r.employee_code, r])), [records])
 
   // ---- scanning -------------------------------------------------------------------------------
-  const punch = useCallback(async (code) => {
+  const punch = useCallback(async (code, match = null, embedding = null) => {
     const employee = rosterByCode.get(code)
     const name = employee?.employee_name ?? code
     busyRef.current = true
@@ -425,6 +428,13 @@ function AttendanceKiosk({ workspace }) {
       const time = manilaTime(new Date())
       if (settings.sound) beep(text.tone === 'red' ? 'error' : 'ok')
       setResult({ tone: text.tone, title: text.title, name, time, note: text.note || late, next: NEXT_TEXT[after?.next_action] ?? '' })
+      // Learn today's look from a very sure match (the server keeps at most one sample a day).
+      if (embedding && match && !['already_recorded', 'invalid'].includes(outcome)
+        && match.similarity >= LEARN_MIN_SIMILARITY && match.margin >= LEARN_MIN_MARGIN) {
+        tabletApi.learnFace(token, code, embedding)
+          .then((learned) => { if (learned) refreshFaces().catch(() => {}) })
+          .catch(() => {})
+      }
       if (outcome !== 'already_recorded') {
         setRecent((list) => [{ code, name, title: text.title, tone: text.tone, at: new Date().toISOString() }, ...list].slice(0, 6))
       }
@@ -437,7 +447,7 @@ function AttendanceKiosk({ workspace }) {
       busyRef.current = false
       setBusy(false)
     }
-  }, [date, rosterByCode, settings.sound, token])
+  }, [date, rosterByCode, settings.sound, token, refreshFaces])
 
   // Close the result card on its own.
   useEffect(() => {
@@ -520,7 +530,7 @@ function AttendanceKiosk({ workspace }) {
             if (lastMatch.current.count >= 2) {
               lastMatch.current = { code: null, count: 0, misses: 0 }
               setHint('')
-              await punch(match.employeeCode)
+              await punch(match.employeeCode, match, frame.embedding)
             }
           }
         } else if (!settings.autoScan) {
@@ -552,7 +562,7 @@ function AttendanceKiosk({ workspace }) {
       setResult({ tone: 'red', title: 'Face not recognized', note: 'Try better light, or ask the manager to enroll your face.' })
       return
     }
-    await punch(match.employeeCode)
+    await punch(match.employeeCode, match, frame.embedding)
   }
 
   // ---- enrollment -----------------------------------------------------------------------------

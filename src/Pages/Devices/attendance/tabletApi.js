@@ -11,7 +11,11 @@ async function call(fn, args) {
 
 export const tabletApi = {
   roster: (token) => call('attendance_tablet_roster', { p_session_token: token }),
-  templates: (token) => call('branch_admin_list_face_templates', { p_session_token: token }),
+  // Enrolled looks plus the learned recent look of each employee
+  templates: (token) => call('attendance_tablet_face_templates', { p_session_token: token }),
+  // Keep today's face as a learning sample (accepted once a day, right after a recorded scan)
+  learnFace: (token, employeeCode, embedding) =>
+    call('attendance_tablet_learn_face', { p_session_token: token, p_employee_code: employeeCode, p_embedding: embedding }),
   progress: (token, date) => call('branch_admin_get_facial_attendance_progress', { p_session_token: token, p_attendance_date: date }),
   attendance: (token, date) => call('branch_admin_list_attendance', { p_session_token: token, p_start_date: date, p_end_date: date }),
   mode: (token, date) => call('branch_admin_get_attendance_mode', { p_session_token: token, p_attendance_date: date }),
