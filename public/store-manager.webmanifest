@@ -1,0 +1,16 @@
+{
+  "id": "/store-manager",
+  "name": "Triton Store Manager",
+  "short_name": "Store Manager",
+  "description": "Branch employees, attendance, approvals and tuna consumption for Triton ACCE Food Inc. store managers.",
+  "start_url": "/store-manager",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#020617",
+  "theme_color": "#020617",
+  "icons": [
+    { "src": "/tafi-attendance-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/tafi-attendance-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

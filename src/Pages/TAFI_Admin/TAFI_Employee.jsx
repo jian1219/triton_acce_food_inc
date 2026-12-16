@@ -1683,7 +1683,7 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 									<table className="tafi-employee-table">
 										<thead>
 											<tr>
-												<th>Name</th>
+												<th className="tafi-employee-name-cell">Name</th>
 												<th>Employee ID</th>
 												<th>Position</th>
 												<th>Status</th>
@@ -1693,7 +1693,7 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 										<tbody>
 											{employeeResults.map((employee) => (
 												<tr key={employee.employee_id}>
-													<td>
+													<td className="tafi-employee-name-cell">
 														<button
 															type="button"
 															className="tafi-employee-name-button"

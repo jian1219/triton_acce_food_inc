@@ -11,10 +11,13 @@ async function call(fn, args) {
 export const controlApi = {
   overview: () => call('sa_overview'),
   listAccounts: () => call('sa_list_accounts'),
-  createAccount: ({ role, fullName, email, password, branchId }) =>
+  createAccount: ({ role, fullName, email, password, branchId, employeeId }) =>
     call('sa_create_account', {
-      p_role: role, p_full_name: fullName, p_email: email, p_password: password, p_branch_id: branchId || null,
+      p_role: role, p_full_name: fullName, p_email: email, p_password: password,
+      p_branch_id: role === 'employee' ? null : branchId || null,
+      p_employee_id: role === 'employee' ? employeeId || null : null,
     }),
+  listEmployees: () => call('sa_list_employees'),
   updateAccount: ({ userId, fullName, email, branchId }) =>
     call('sa_update_account', { p_user: userId, p_full_name: fullName, p_email: email, p_branch_id: branchId || null }),
   setActive: (userId, active) => call('sa_set_account_active', { p_user: userId, p_active: active }),

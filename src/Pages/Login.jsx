@@ -5,7 +5,7 @@ import { BrandMark } from '../components/ui'
 import { FullScreenLoader, useAuth } from '../lib/auth'
 import { ROLE_HOME } from '../lib/session'
 
-const WEB_ROLES = ['super_admin', 'tafi_admin', 'branch_admin', 'accountant', 'owner']
+const WEB_ROLES = ['super_admin', 'tafi_admin', 'branch_admin', 'accountant', 'owner', 'store_manager', 'employee']
 
 const assurances = [
   { icon: ShieldCheck, title: 'One verified identity', text: 'Every person signs in with their own account. No shared passwords.' },

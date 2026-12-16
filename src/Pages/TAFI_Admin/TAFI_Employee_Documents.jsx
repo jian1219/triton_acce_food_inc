@@ -235,10 +235,10 @@ export default function TafiEmployeeDocuments({
 	const handleView = async (record) => {
 		setDownloadError('')
 		setViewingId(record.document_id)
-		const { data, error } = readOnly
-			? await getGuestEmployeeDocument(sessionToken, record.document_id)
-			: isBranchAdmin
-				? await getBranchEmployeeDocument(sessionToken, record.document_id)
+		const { data, error } = isBranchAdmin
+			? await getBranchEmployeeDocument(sessionToken, record.document_id)
+			: readOnly
+				? await getGuestEmployeeDocument(sessionToken, record.document_id)
 				: await getTafiAdminEmployeeDocument(sessionToken, record.document_id)
 		setViewingId('')
 		if (error) {
@@ -268,10 +268,10 @@ export default function TafiEmployeeDocuments({
 	const handleDownload = async (record) => {
 		setDownloadError('')
 		setDownloadingId(record.document_id)
-		const { data, error } = readOnly
-			? await getGuestEmployeeDocument(sessionToken, record.document_id)
-			: isBranchAdmin
-				? await getBranchEmployeeDocument(sessionToken, record.document_id)
+		const { data, error } = isBranchAdmin
+			? await getBranchEmployeeDocument(sessionToken, record.document_id)
+			: readOnly
+				? await getGuestEmployeeDocument(sessionToken, record.document_id)
 				: await getTafiAdminEmployeeDocument(sessionToken, record.document_id)
 		setDownloadingId('')
 		if (error) {

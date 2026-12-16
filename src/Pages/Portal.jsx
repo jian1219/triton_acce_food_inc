@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { ArrowRight, Building2, Calculator, Crown, ScanBarcode, ScanFace, ShieldCheck, Store, UserRound } from 'lucide-react'
+import { ArrowRight, BadgeCheck, Building2, Calculator, Crown, ScanBarcode, ScanFace, ShieldCheck, Smartphone, Store, UserRound } from 'lucide-react'
 import { BrandMark } from '../components/ui'
 import { useAuth } from '../lib/auth'
 import { ROLE_HOME, ROLE_LABEL } from '../lib/session'
@@ -9,7 +9,8 @@ const workspaces = [
   { icon: Building2, name: 'TAFI Admin', text: 'Head office operations, payroll, inventory and purchasing.' },
   { icon: Store, name: 'Branch Admin', text: 'Branch staff, sales, cash journals and stock.' },
   { icon: Calculator, name: 'Accountant', text: 'Ledgers, journals, inventory valuation and reports.' },
-  { icon: UserRound, name: 'Owner', text: 'Read-only view of sales, expenses and performance.' },
+  { icon: BadgeCheck, name: 'Store Manager', text: 'Branch employees, attendance, tuna use and approvals.' },
+  { icon: UserRound, name: 'Owner', text: 'Sales, expenses, performance and final leave decisions.' },
 ]
 
 const devices = [
@@ -26,6 +27,13 @@ const devices = [
     name: 'Stock scanner',
     device: 'Cellphone',
     text: 'Scan items in and out of branch inventory with the phone camera.',
+  },
+  {
+    to: '/employee',
+    icon: Smartphone,
+    name: 'Employee app',
+    device: 'Employee phone',
+    text: 'Profile, payslip, cash advance and leave requests. Install it on the phone like an app.',
   },
 ]
 
@@ -73,7 +81,7 @@ export default function Portal() {
 
         <section aria-labelledby="devices-title">
           <h2 id="devices-title" className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Device links</h2>
-          <div className="mt-4 grid gap-4 md:grid-cols-2">
+          <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {devices.map(({ to, icon: Icon, name, device, text }) => (
               <Link
                 key={to}
@@ -101,7 +109,7 @@ export default function Portal() {
 
         <section aria-labelledby="workspaces-title" className="mt-14">
           <h2 id="workspaces-title" className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Workspaces</h2>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             {workspaces.map(({ icon: Icon, name, text }) => (
               <div key={name} className="rounded-2xl bg-white/[0.03] p-5 ring-1 ring-white/10">
                 <Icon className="size-5 text-amber-400" aria-hidden="true" />

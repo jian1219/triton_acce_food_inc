@@ -125,7 +125,7 @@ function DayEntry({ date, products, dayRows, isSaving, onSave, onDirtyChange }) 
   )
 }
 
-export default function BranchTunaConsumption({ branchAdmin, branchName }) {
+export default function BranchTunaConsumption({ branchAdmin, branchName, readOnly = false }) {
   const sessionToken = branchAdmin?.session_token
   const [today] = useState(manilaToday)
   const currentMonth = today.slice(0, 7)
@@ -204,7 +204,9 @@ export default function BranchTunaConsumption({ branchAdmin, branchName }) {
       <FinanceBranchHero
         eyebrow={branchName}
         title="Tuna Stock Consumption"
-        description="Record the kilos of each tuna product used every day. Weekly and monthly totals add up the days."
+        description={readOnly
+          ? 'Kilos of each tuna product the branch used every day, with weekly and monthly totals.'
+          : 'Record the kilos of each tuna product used every day. Weekly and monthly totals add up the days.'}
         icon={Fish}
         tone="tuna"
         actions={(
@@ -290,7 +292,7 @@ export default function BranchTunaConsumption({ branchAdmin, branchName }) {
           })}
         </div>
 
-        {isLoading && result.key === '' ? <p className="tuna-empty">Loading…</p> : (
+        {readOnly ? null : isLoading && result.key === '' ? <p className="tuna-empty">Loading…</p> : (
           <DayEntry
             key={`${selectedDate}-${result.key}`}
             date={selectedDate}

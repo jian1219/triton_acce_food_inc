@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Activity, Building2, Calculator, Check, Copy, Crown, History, KeyRound, LayoutDashboard, LogOut, Menu,
-  MonitorSmartphone, Pencil, Plus, Power, RefreshCw, ScanBarcode, ScanFace, Search, ShieldCheck, Store,
+  Activity, BadgeCheck, Building2, Calculator, Check, Copy, Crown, History, IdCard, KeyRound, LayoutDashboard, LogOut,
+  Menu, MonitorSmartphone, Pencil, Plus, Power, RefreshCw, ScanBarcode, ScanFace, Search, ShieldCheck, Store,
   UserRound, Users, Wand2, X,
 } from 'lucide-react'
 import {
@@ -16,14 +16,18 @@ const ROLE_META = {
   super_admin: { icon: Crown, tone: 'violet' },
   tafi_admin: { icon: Building2, tone: 'blue' },
   branch_admin: { icon: Store, tone: 'green' },
+  store_manager: { icon: BadgeCheck, tone: 'green' },
+  employee: { icon: IdCard, tone: 'slate' },
   accountant: { icon: Calculator, tone: 'amber' },
   owner: { icon: UserRound, tone: 'slate' },
   attendance_device: { icon: ScanFace, tone: 'blue' },
   scanner_device: { icon: ScanBarcode, tone: 'amber' },
 }
-const PEOPLE_ROLES = ['tafi_admin', 'branch_admin', 'accountant', 'owner', 'super_admin']
+const PEOPLE_ROLES = ['tafi_admin', 'branch_admin', 'store_manager', 'accountant', 'owner', 'super_admin', 'employee']
 const DEVICE_ROLES = ['attendance_device', 'scanner_device']
-const BRANCH_ROLES = ['branch_admin', ...DEVICE_ROLES]
+// Employee accounts take their branch from the employee record, so they are not listed here.
+const BRANCH_ROLES = ['branch_admin', 'store_manager', ...DEVICE_ROLES]
+const ROLE_LINK = { attendance_device: '/attendance', scanner_device: '/scanner', employee: '/employee', store_manager: '/login' }
 
 const NAV = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -73,19 +77,50 @@ function AccountModal({ open, mode, account, presetRole, presetBranchId, branche
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [created, setCreated] = useState(null)
+  const [employees, setEmployees] = useState(null)
+  const [employeeQuery, setEmployeeQuery] = useState('')
 
   useEffect(() => {
     if (!open) return
     setError('')
     setCreated(null)
+    setEmployeeQuery('')
     setForm(editing
       ? { role: account.role, fullName: account.full_name, email: account.email, branchId: account.branch_id ?? '', password: '' }
-      : { role: presetRole ?? 'tafi_admin', fullName: '', email: '', branchId: presetBranchId ?? branches[0]?.branch_id ?? '', password: generatePassword() })
+      : { role: presetRole ?? 'tafi_admin', fullName: '', email: '', branchId: presetBranchId ?? branches[0]?.branch_id ?? '', employeeId: '', password: generatePassword() })
   }, [open, editing, account, presetRole, presetBranchId, branches])
 
   const set = (key) => (event) => setForm((f) => ({ ...f, [key]: event.target.value }))
   const needsBranch = BRANCH_ROLES.includes(form.role)
   const isDevice = DEVICE_ROLES.includes(form.role)
+  const isEmployee = form.role === 'employee'
+
+  // Employee list for the employee-account picker, loaded the first time it is needed.
+  useEffect(() => {
+    if (!open || editing || !isEmployee || employees) return
+    let cancelled = false
+    controlApi.listEmployees()
+      .then((rows) => { if (!cancelled) setEmployees(rows ?? []) })
+      .catch((err) => { if (!cancelled) { setEmployees([]); setError(err.message) } })
+    return () => { cancelled = true }
+  }, [open, editing, isEmployee, employees])
+
+  const availableEmployees = useMemo(() => {
+    const q = employeeQuery.trim().toLowerCase()
+    return (employees ?? [])
+      .filter((e) => !e.account_user_id && e.employment_status === 'active')
+      .filter((e) => !q || `${e.employee_name} ${e.employee_code ?? ''} ${e.branch_name}`.toLowerCase().includes(q))
+  }, [employees, employeeQuery])
+
+  const pickEmployee = (event) => {
+    const chosen = (employees ?? []).find((e) => e.employee_id === event.target.value)
+    setForm((f) => ({
+      ...f,
+      employeeId: event.target.value,
+      fullName: chosen?.employee_name ?? '',
+      email: chosen?.employee_email ?? f.email,
+    }))
+  }
 
   const submit = async (event) => {
     event.preventDefault()
@@ -95,6 +130,7 @@ function AccountModal({ open, mode, account, presetRole, presetBranchId, branche
       if (problem) return setError(`Password: ${problem}`)
     }
     if (needsBranch && !form.branchId) return setError('Choose a branch.')
+    if (!editing && isEmployee && !form.employeeId) return setError('Choose the employee this account belongs to.')
     setBusy(true)
     try {
       if (editing) {
@@ -104,6 +140,7 @@ function AccountModal({ open, mode, account, presetRole, presetBranchId, branche
       } else {
         await controlApi.createAccount(form)
         setCreated({ email: form.email.trim().toLowerCase(), password: form.password, role: form.role })
+        if (isEmployee) setEmployees(null)
         onSaved(null)
       }
     } catch (err) {
@@ -114,11 +151,14 @@ function AccountModal({ open, mode, account, presetRole, presetBranchId, branche
   }
 
   if (created) {
-    const link = created.role === 'attendance_device' ? '/attendance' : created.role === 'scanner_device' ? '/scanner' : '/login'
+    const link = ROLE_LINK[created.role] ?? '/login'
     return (
       <Modal open={open} onClose={onClose} title="Account ready" description="Share these sign-in details privately. The password is not shown again."
         footer={<Button onClick={onClose}>Done</Button>}>
         <CredentialCard rows={[['Sign-in link', `${window.location.origin}${link}`], ['Email', created.email], ['Password', created.password]]} />
+        {created.role === 'employee' && (
+          <p className="mt-3 text-xs text-slate-500">Open the link on the employee's phone, sign in, then use "Add to Home screen" to install the app. They can change the password in their Profile tab.</p>
+        )}
       </Modal>
     )
   }
@@ -127,7 +167,7 @@ function AccountModal({ open, mode, account, presetRole, presetBranchId, branche
     <Modal
       open={open}
       onClose={onClose}
-      title={editing ? 'Edit account' : isDevice ? 'Add device' : 'Add person'}
+      title={editing ? 'Edit account' : isDevice ? 'Add device' : isEmployee ? 'Add employee app account' : 'Add person'}
       description={editing ? `${ROLE_LABEL[form.role] ?? ''} account` : 'They sign in with this email and password.'}
       footer={<>
         <Button tone="ghost" onClick={onClose}>Cancel</Button>
@@ -140,11 +180,25 @@ function AccountModal({ open, mode, account, presetRole, presetBranchId, branche
           <Field label="Role" htmlFor="acc-role">
             <Select id="acc-role" value={form.role ?? ''} onChange={set('role')}>
               <optgroup label="People">
-                {PEOPLE_ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+                {PEOPLE_ROLES.filter((r) => r !== 'employee').map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+              </optgroup>
+              <optgroup label="Employee app">
+                <option value="employee">{ROLE_LABEL.employee}</option>
               </optgroup>
               <optgroup label="Devices">
                 {DEVICE_ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
               </optgroup>
+            </Select>
+          </Field>
+        )}
+        {!editing && isEmployee && (
+          <Field label="Employee" htmlFor="acc-employee" hint="Only active employees without an app account are listed. Branch follows the employee record.">
+            <Input value={employeeQuery} onChange={(e) => setEmployeeQuery(e.target.value)} placeholder="Search name, code or branch" className="mb-2" aria-label="Search employees" />
+            <Select id="acc-employee" value={form.employeeId ?? ''} onChange={pickEmployee} required>
+              <option value="">{employees === null ? 'Loading employees...' : availableEmployees.length ? 'Choose an employee' : 'No employees without an account'}</option>
+              {availableEmployees.map((e) => (
+                <option key={e.employee_id} value={e.employee_id}>{e.employee_name}{e.employee_code ? ` (${e.employee_code})` : ''} · {e.branch_name}</option>
+              ))}
             </Select>
           </Field>
         )}
@@ -592,6 +646,7 @@ export default function ControlCenter() {
             <p className="text-xs text-slate-500">Super Admin · Triton ACCE Food Inc.</p>
           </div>
           <Button tone="subtle" icon={RefreshCw} onClick={load} loading={loading} className="hidden sm:inline-flex">Refresh</Button>
+          {section === 'accounts' && <Button tone="subtle" icon={IdCard} onClick={() => setAccountModal({ mode: 'create', presetRole: 'employee' })} className="hidden sm:inline-flex">Add employee</Button>}
           {section === 'accounts' && <Button icon={Plus} onClick={() => setAccountModal({ mode: 'create' })}>Add person</Button>}
           {section === 'branches' && <Button icon={Plus} onClick={() => setBranchModal({ branch: null })}>Add branch</Button>}
         </header>
@@ -644,6 +699,7 @@ export default function ControlCenter() {
                     </div>
                     <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
                       <Button tone="subtle" icon={Store} className="text-xs" onClick={() => setAccountModal({ mode: 'create', presetRole: 'branch_admin', presetBranchId: b.branch_id })}>Add admin</Button>
+                      <Button tone="subtle" icon={BadgeCheck} className="text-xs" onClick={() => setAccountModal({ mode: 'create', presetRole: 'store_manager', presetBranchId: b.branch_id })}>Add store manager</Button>
                       <Button tone="subtle" icon={ScanFace} className="text-xs" onClick={() => setAccountModal({ mode: 'create', presetRole: 'attendance_device', presetBranchId: b.branch_id })}>Add tablet</Button>
                       <Button tone="subtle" icon={ScanBarcode} className="text-xs" onClick={() => setAccountModal({ mode: 'create', presetRole: 'scanner_device', presetBranchId: b.branch_id })}>Add phone</Button>
                     </div>

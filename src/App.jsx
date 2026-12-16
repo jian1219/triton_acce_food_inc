@@ -13,6 +13,8 @@ const AccountantDashboard = lazy(() => import('./Pages/Accountant/Accountant_Das
 const GuestDashboard = lazy(() => import('./Pages/Owner/Guest_Dashboard'))
 const AttendanceTablet = lazy(() => import('./Pages/Devices/Attendance_Tablet'))
 const PhoneScanner = lazy(() => import('./Pages/Devices/Phone_Scanner'))
+const StoreManagerDashboard = lazy(() => import('./Pages/Store_Manager/Store_Manager_Dashboard'))
+const EmployeeApp = lazy(() => import('./Pages/Employee_Account/Employee_App'))
 
 // Addresses used by tafi_system. They keep working and lead to the new secure sign-in.
 const retiredLoginPaths = [
@@ -34,10 +36,12 @@ function App() {
               <Route path="/branch-admin-dashboard" element={<RequireRole roles={['branch_admin']}><BranchAdminDashboard /></RequireRole>} />
               <Route path="/accountant-dashboard" element={<RequireRole roles={['accountant']}><AccountantDashboard /></RequireRole>} />
               <Route path="/guest-dashboard" element={<RequireRole roles={['owner']}><GuestDashboard /></RequireRole>} />
+              <Route path="/store-manager" element={<RequireRole roles={['store_manager']}><StoreManagerDashboard /></RequireRole>} />
 
               {/* Device links: each has its own sign-in screen. */}
               <Route path="/attendance" element={<AttendanceTablet />} />
               <Route path="/scanner" element={<PhoneScanner />} />
+              <Route path="/employee" element={<EmployeeApp />} />
 
               {retiredLoginPaths.map((path) => (
                 <Route key={path} path={path} element={<Navigate to="/login" replace />} />

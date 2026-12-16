@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { isLegacyLeave, leaveStatus } from '../../lib/workflowApi'
 import { Check, Download, Eye, Pencil, X } from 'lucide-react'
 import {
 	addTafiAdminEmployeeLeaveCredits,
@@ -393,7 +394,7 @@ export default function TafiLeaveCredits({ sessionToken }) {
 			return
 		}
 
-		setMessage('Leave request filed. Attendance was recorded for the selected dates and paid-leave credits were deducted if used.')
+		setMessage('Leave request filed and certified by TAFI Admin. It now waits for the Store Manager and the Owner (see Requests & Forms). Attendance and paid-leave credits are applied once the Owner accepts.')
 		setLeaveStartDate('')
 		setLeaveEndDate('')
 		setLeaveType('vl_without_pay')
@@ -956,7 +957,7 @@ export default function TafiLeaveCredits({ sessionToken }) {
 										<td>{formatDate(request.created_at)}</td>
 										<td>
 											<span className={`leave-request-status ${request.status}`}>
-												{request.status === 'approved' ? 'Filed' : request.status}
+												{request.status === 'approved' ? 'Filed' : request.status === 'pending' && !isLegacyLeave(request) ? leaveStatus(request).label : request.status}
 											</span>
 											{request.status === 'approved' && (
 												<div className="leave-request-actions">
@@ -998,7 +999,8 @@ export default function TafiLeaveCredits({ sessionToken }) {
 													)}
 												</div>
 											)}
-											{request.status === 'pending' && (
+											{request.status === 'pending' && !isLegacyLeave(request) && (<p className="leave-request-flow-note">Act on it in Requests &amp; Forms</p>)}
+{request.status === 'pending' && isLegacyLeave(request) && (
 												<div className="leave-request-actions">
 													<button
 														type="button"

@@ -1,33 +1,15 @@
-import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, Lock } from 'lucide-react'
 import { FullScreenLoader, useAuth } from '../lib/auth'
 import SignInForm from './SignInForm'
 import { BrandMark } from './ui'
-
-// Installs the page as its own app (home-screen icon) on tablets and phones.
-function useInstallableApp(manifestHref, themeColor) {
-  useEffect(() => {
-    const link = document.createElement('link')
-    link.rel = 'manifest'
-    link.href = manifestHref
-    document.head.appendChild(link)
-    const meta = document.createElement('meta')
-    meta.name = 'theme-color'
-    meta.content = themeColor
-    document.head.appendChild(meta)
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').catch((error) => console.error('Service worker registration failed.', error))
-    }
-    return () => {
-      link.remove()
-      meta.remove()
-    }
-  }, [manifestHref, themeColor])
-}
+import useInstallableApp from '../lib/useInstallableApp'
 
 // Shows a device sign-in screen until an allowed account is signed in, then renders children.
-export default function DeviceGate({ roles, icon: Icon, title, description, manifest, children }) {
+export default function DeviceGate({
+  roles, icon: Icon, title, description, manifest, children,
+  submitLabel = 'Unlock device', footnote = 'Device accounts are created by the Super Admin.', wrongAccountLabel = 'Sign out and use a device account',
+}) {
   const { status, workspace } = useAuth()
   useInstallableApp(manifest, '#020617')
 
@@ -53,20 +35,20 @@ export default function DeviceGate({ roles, icon: Icon, title, description, mani
         <p className="mt-2 text-sm text-slate-400">{description}</p>
         <div className="mt-8 rounded-3xl bg-white p-6 shadow-2xl">
           {wrongAccount ? (
-            <WrongAccount />
+            <WrongAccount label={wrongAccountLabel} />
           ) : (
-            <SignInForm allowedRoles={roles} submitLabel="Unlock device" />
+            <SignInForm allowedRoles={roles} submitLabel={submitLabel} />
           )}
         </div>
         <p className="mt-6 flex items-center justify-center gap-1.5 text-xs text-slate-500">
-          <Lock className="size-3" /> Device accounts are created by the Super Admin.
+          <Lock className="size-3" /> {footnote}
         </p>
       </main>
     </div>
   )
 }
 
-function WrongAccount() {
+function WrongAccount({ label }) {
   const { workspace, signOut } = useAuth()
   return (
     <div className="space-y-4 text-center">
@@ -74,7 +56,7 @@ function WrongAccount() {
         You are signed in as <span className="font-medium text-slate-900">{workspace.email}</span>, which cannot be used on this screen.
       </p>
       <button type="button" onClick={signOut} className="w-full rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white hover:bg-slate-800">
-        Sign out and use a device account
+        {label}
       </button>
     </div>
   )

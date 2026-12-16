@@ -8,7 +8,9 @@ import {
 	Camera,
 	CircleDollarSign,
 	ClipboardList,
+	Activity,
 	Compass,
+	FileSignature,
 	Fish,
 	HandCoins,
 	Home,
@@ -35,6 +37,8 @@ import TafiEmployeeAttendance from './TAFI_Employee_Attendance'
 import TafiLeaveCredits from './TAFI_Leave_Credits'
 import TafiBranchPayroll from './TAFI_Branch_Payroll'
 import TafiOverview from './TAFI_Overview'
+import RequestsBoard from '../../components/RequestsBoard'
+import BranchPulse from '../../components/BranchPulse'
 const TafiOtherAdditionPay = lazy(() => import('./TAFI_Other_Addition_Pay'))
 const TafiOtherDeductionPay = lazy(() => import('./TAFI_Other_Deduction_Pay'))
 const TafiCashAdvance = lazy(() => import('./TAFI_Cash_Advance'))
@@ -58,6 +62,20 @@ const TafiOperations = lazy(() => import('./TAFI_Operations'))
 const TafiPayslip = lazy(() => import('./TAFI_Payslip'))
 const TafiAutomaticFacialAttendance = lazy(() => import('./TAFI_Automatic_Facial_Attendance'))
 
+// Every cash advance and leave request across branches, with its approval trail and PDF form.
+function TafiRequestsForms() {
+	return (
+		<RequestsBoard
+			role="tafi_admin"
+			intro="All employee cash advance and leave requests by branch. Certify leave prepared by the Branch Admin, filter by branch or status, and download any form as PDF."
+		/>
+	)
+}
+
+function TafiBranchStatus({ onNavigate }) {
+	return <BranchPulse role="tafi_admin" title="Branch status today" onOpenRequests={() => onNavigate('requests-forms')} />
+}
+
 const legacyTafiConnectPageIds = ['connect-discovery', 'announcements', 'connect-posts']
 
 function getInitialDashboardPage() {
@@ -78,6 +96,12 @@ const group = (id, label, icon, sections) => ({
 })
 
 const navigationGroups = [
+	group('requests', 'Requests & Forms', FileSignature, [
+		{ id: 'requests-all', label: 'Approvals & History', items: [
+			page('requests-forms', 'Requests & Forms', FileSignature),
+			page('branch-status', 'Branch Status', Activity)
+		] }
+	]),
 	group('employee-management', 'Employee Management', UserCog, [
 		{ id: 'employee-records', label: 'Employee Records', items: [
 			page('employees', 'Employee', Users),
@@ -215,6 +239,8 @@ export default function TafiDashboard() {
 				/>
 			)
 		}
+		if (activePage === 'requests-forms') return <TafiRequestsForms />
+		if (activePage === 'branch-status') return <TafiBranchStatus onNavigate={setActivePage} />
 		const PageComponent = simplePages[activePage] ?? TafiBranchPayroll
 		return <PageComponent sessionToken={sessionToken} />
 	}

@@ -1,0 +1,170 @@
+import { useState } from 'react'
+import { Download, Plus, X } from 'lucide-react'
+import { Alert, Badge, Button, Field, Input, inputClass } from '../../components/ui'
+import { downloadCashAdvanceForm } from '../../lib/requestForms'
+import { cashAdvanceStatus, employeeApi, formatDate, peso, workflowApi } from '../../lib/workflowApi'
+import { Panel, Stat, useLoad } from './employeeUi'
+
+function RequestForm({ profile, onDone, onCancel }) {
+  const [amount, setAmount] = useState('')
+  const [purpose, setPurpose] = useState('')
+  const [department, setDepartment] = useState(profile.position ?? '')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  const submit = async (event) => {
+    event.preventDefault()
+    const value = Number(amount)
+    if (!Number.isFinite(value) || value <= 0) return setError('Enter the amount you need.')
+    if (!purpose.trim()) return setError('Write the purpose of the cash advance.')
+    setBusy(true)
+    setError('')
+    try {
+      await employeeApi.submitCashAdvance({ amount: value, purpose: purpose.trim(), department: department.trim() })
+      onDone()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Panel title="Request a cash advance" action={<button type="button" onClick={onCancel} aria-label="Close" className="rounded-full p-1 text-slate-400"><X className="size-5" /></button>}>
+      <form onSubmit={submit} className="space-y-3">
+        <Field label="Amount (₱)" htmlFor="ca-amount">
+          <Input id="ca-amount" type="number" inputMode="decimal" min="1" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0.00" />
+        </Field>
+        <Field label="Purpose" htmlFor="ca-purpose">
+          <textarea id="ca-purpose" rows={3} maxLength={2000} value={purpose} onChange={(event) => setPurpose(event.target.value)} className={inputClass} />
+        </Field>
+        <Field label="Department" htmlFor="ca-department" hint="Shown on the Cash Advance Form.">
+          <Input id="ca-department" value={department} maxLength={100} onChange={(event) => setDepartment(event.target.value)} />
+        </Field>
+        <p className="rounded-2xl bg-slate-50 p-3 text-xs text-slate-600">
+          Your Branch Admin prepares the request, then the Store Manager approves it. Once approved, the amount is deducted from your salary.
+        </p>
+        <Alert>{error}</Alert>
+        <Button type="submit" loading={busy} className="w-full">Send request</Button>
+      </form>
+    </Panel>
+  )
+}
+
+export default function EmployeeCashAdvance({ profile }) {
+  const [showForm, setShowForm] = useState(false)
+  const loans = useLoad(() => employeeApi.cashAdvances(), [])
+  const requests = useLoad(() => workflowApi.listCashAdvances(), [])
+  const [actionError, setActionError] = useState('')
+  const [busyId, setBusyId] = useState('')
+
+  const balance = (loans.data ?? []).reduce((sum, loan) => sum + Number(loan.balance), 0)
+  const hasOpen = (requests.data ?? []).some((request) => ['pending', 'prepared'].includes(request.status))
+
+  const run = async (id, task) => {
+    setBusyId(id)
+    setActionError('')
+    try {
+      await task()
+    } catch (err) {
+      setActionError(err.message)
+    } finally {
+      setBusyId('')
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <Stat tone="dark" label="Cash advance balance" value={loans.loading ? '…' : peso(balance)} hint="deducted from your salary every payroll" />
+
+      {showForm ? (
+        <RequestForm profile={profile} onCancel={() => setShowForm(false)} onDone={() => { setShowForm(false); requests.reload() }} />
+      ) : (
+        <Button icon={Plus} className="w-full" disabled={hasOpen} onClick={() => setShowForm(true)}>
+          {hasOpen ? 'A request is waiting for approval' : 'Request a cash advance'}
+        </Button>
+      )}
+
+      <Alert>{actionError || requests.error || loans.error}</Alert>
+
+      <Panel title="My requests">
+        {requests.loading ? <p className="text-sm text-slate-500">Loading…</p>
+          : !requests.data?.length ? <p className="text-sm text-slate-500">No cash advance requests yet.</p>
+            : (
+              <ul className="space-y-3">
+                {requests.data.map((request) => {
+                  const status = cashAdvanceStatus(request)
+                  return (
+                    <li key={request.id} className="rounded-2xl bg-slate-50 p-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="text-base font-semibold text-slate-900">{peso(request.amount)}</p>
+                          <p className="text-xs text-slate-500">{request.ca_no} · {formatDate(request.advance_date)}</p>
+                        </div>
+                        <Badge tone={status.tone}>{status.label}</Badge>
+                      </div>
+                      <p className="mt-2 text-sm text-slate-600">{request.purpose}</p>
+                      <div className="mt-2 space-y-0.5 text-xs text-slate-500">
+                        {request.prepared_by_name && <p>Prepared by {request.prepared_by_name} · {formatDate(request.prepared_at)}</p>}
+                        {request.approved_by_name && <p>Approved by {request.approved_by_name} · {formatDate(request.approved_at)}</p>}
+                        {request.status === 'rejected' && <p className="text-rose-600">Denied by {request.rejected_by_name}: {request.rejection_reason}</p>}
+                        {request.status === 'approved' && <p>Balance left: <strong className="text-slate-700">{peso(request.loan_balance)}</strong></p>}
+                      </div>
+                      <div className="mt-3 flex gap-2">
+                        <Button tone="subtle" icon={Download} className="flex-1 px-3 py-2 text-xs" loading={busyId === `pdf-${request.id}`}
+                          onClick={() => run(`pdf-${request.id}`, async () => downloadCashAdvanceForm(await workflowApi.getCashAdvanceForm(request.id)))}>
+                          CA form
+                        </Button>
+                        {['pending', 'prepared'].includes(request.status) && (
+                          <Button tone="ghost" className="px-3 py-2 text-xs text-rose-600" loading={busyId === request.id}
+                            onClick={() => run(request.id, async () => {
+                              if (!window.confirm('Cancel this cash advance request?')) return
+                              await workflowApi.cashAdvanceAction(request.id, 'cancel')
+                              requests.reload()
+                            })}>
+                            Cancel
+                          </Button>
+                        )}
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+      </Panel>
+
+      <Panel title="Deduction history">
+        {loans.loading ? <p className="text-sm text-slate-500">Loading…</p>
+          : !loans.data?.length ? <p className="text-sm text-slate-500">No cash advances on record.</p>
+            : (
+              <ul className="space-y-3">
+                {loans.data.map((loan) => (
+                  <li key={loan.loan_id} className="rounded-2xl ring-1 ring-slate-200">
+                    <div className="flex items-center justify-between gap-3 px-3 py-2.5">
+                      <div>
+                        <p className="text-sm font-semibold text-slate-900">{peso(loan.advance_amount)}</p>
+                        <p className="text-xs text-slate-500">{loan.ca_no ? `${loan.ca_no} · ` : ''}released {formatDate(loan.advance_date)}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-xs text-slate-500">Balance</p>
+                        <p className={`text-sm font-semibold ${Number(loan.balance) > 0 ? 'text-amber-700' : 'text-emerald-600'}`}>{Number(loan.balance) > 0 ? peso(loan.balance) : 'Fully paid'}</p>
+                      </div>
+                    </div>
+                    {loan.payments?.length > 0 && (
+                      <ul className="divide-y divide-slate-100 border-t border-slate-100 text-xs">
+                        {loan.payments.map((payment) => (
+                          <li key={payment.period_start} className="flex justify-between px-3 py-1.5 text-slate-600">
+                            <span>{formatDate(payment.period_start)} – {formatDate(payment.period_end)}</span>
+                            <span>− {peso(payment.amount)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+      </Panel>
+    </div>
+  )
+}

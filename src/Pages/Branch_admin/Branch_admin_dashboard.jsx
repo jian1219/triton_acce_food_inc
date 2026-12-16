@@ -8,6 +8,7 @@ import {
   ClipboardList,
   CircleDollarSign,
   Fish,
+  FileSignature,
   Home,
   Boxes,
   HandCoins,
@@ -55,13 +56,25 @@ import BranchAdminDiscounts from './Branch_admin_discounts'
 import BranchAdminSummaryCRJ from './Branch_admin_summary_crj'
 import useSessionStorageState from '../../lib/useSessionStorageState'
 import useRoleSessionExpiry from '../../lib/useRoleSessionExpiry'
+import RequestsBoard from '../../components/RequestsBoard'
+
+// Cash advance and leave requests filed by employees: the Branch Admin prepares them here.
+function BranchEmployeeRequests() {
+  return (
+    <RequestsBoard
+      role="branch_admin"
+      intro="Employees file cash advance and leave requests from their phone app. Prepare them here; cash advances then go to the Store Manager, leave goes to TAFI Admin for certification."
+    />
+  )
+}
 
 const employeeNavigationSections = [
   {
     id: 'employee-records',
     label: 'Employee Records',
     items: [
-      { name: 'Employee Info', label: 'Employee', component: BranchAdminEmployee, icon: Users }
+      { name: 'Employee Info', label: 'Employee', component: BranchAdminEmployee, icon: Users },
+      { name: 'Employee Requests', label: 'Requests & Forms', component: BranchEmployeeRequests, icon: FileSignature }
     ]
   },
   {

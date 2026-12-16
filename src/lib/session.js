@@ -15,6 +15,8 @@ export const ROLE_HOME = {
   branch_admin: '/branch-admin-dashboard',
   accountant: '/accountant-dashboard',
   owner: '/guest-dashboard',
+  store_manager: '/store-manager',
+  employee: '/employee',
   attendance_device: '/attendance',
   scanner_device: '/scanner',
 }
@@ -25,6 +27,8 @@ export const ROLE_LABEL = {
   branch_admin: 'Branch Admin',
   accountant: 'Accountant',
   owner: 'Owner',
+  store_manager: 'Store Manager',
+  employee: 'Employee',
   attendance_device: 'Attendance tablet',
   scanner_device: 'Stock scanner phone',
 }

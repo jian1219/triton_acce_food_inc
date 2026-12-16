@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { isLegacyLeave, leaveStatus } from '../../lib/workflowApi'
 import { Download } from 'lucide-react'
 import {
 	fileBranchEmployeeLeaveRequest,
@@ -246,7 +247,7 @@ export default function BranchEmployeeLeaveCredits({ branchName = 'Bansasi Branc
 			return
 		}
 
-		setMessage('Leave request filed. Attendance was recorded for the selected dates and paid-leave credits were deducted if used.')
+		setMessage('Leave request prepared. It now goes to TAFI Admin to certify, then the Store Manager and the Owner (see Requests & Forms). Attendance and paid-leave credits are applied once the Owner accepts.')
 		setStartDate('')
 		setEndDate('')
 		setLeaveType('vl_without_pay')
@@ -570,7 +571,7 @@ export default function BranchEmployeeLeaveCredits({ branchName = 'Bansasi Branc
 											<td>{formatDate(request.created_at?.slice(0, 10))}</td>
 											<td>
 												<span className={`leave-request-status ${request.status}`}>
-													{request.status === 'approved' ? 'Filed' : request.status}
+													{request.status === 'approved' ? 'Filed' : request.status === 'pending' && !isLegacyLeave(request) ? leaveStatus(request).label : request.status}
 												</span>
 											</td>
 										</tr>

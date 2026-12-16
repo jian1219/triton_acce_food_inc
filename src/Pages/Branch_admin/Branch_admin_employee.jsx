@@ -199,7 +199,7 @@ function InfoField({ label, value, icon: Icon, wide = false }) {
 	)
 }
 
-export default function BranchAdminEmployee({ branchName = 'Bansasi Branch', branchAdmin }) {
+export default function BranchAdminEmployee({ branchName = 'Bansasi Branch', branchAdmin, readOnly = false }) {
 	const [employees, setEmployees] = useState([])
 	const [isLoading, setIsLoading] = useState(Boolean(branchAdmin?.session_token))
 	const [attendanceHistoryState, setAttendanceHistoryState] = useState(null)
@@ -535,6 +535,7 @@ export default function BranchAdminEmployee({ branchName = 'Bansasi Branch', bra
 					<TafiEmployeeDocuments
 						sessionToken={sessionToken}
 						branchEmployeeCode={selectedEmployee.id}
+						readOnly={readOnly}
 					/>
 				</div>
 
@@ -723,7 +724,7 @@ export default function BranchAdminEmployee({ branchName = 'Bansasi Branch', bra
 							>
 								<span className={`bei-avatar ${getAvatarPalette(employee.id)}`}>{getInitials(employee.name)}</span>
 								<span className="bei-employee-text">
-									<strong>{employee.name}</strong>
+									<strong title={employee.name}>{employee.name}</strong>
 									<span>{employee.position || 'No position'}</span>
 									<small>{employee.id}{employee.employmentClassification ? ` · ${employee.employmentClassification}` : ''}</small>
 								</span>

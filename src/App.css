@@ -11336,6 +11336,20 @@ fieldset.employee-emergency-contact-box {
   text-decoration: underline;
 }
 
+/* Name column: extra wide, full name always visible (never truncated). */
+.tafi-employee-table .tafi-employee-name-cell {
+  width: 40%;
+  min-width: 320px;
+  white-space: normal;
+}
+
+.tafi-employee-table .tafi-employee-name-button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overflow: visible;
+  text-overflow: clip;
+}
+
 .tafi-employee-status {
   padding: 6px 10px;
   border-radius: 999px;
@@ -21916,15 +21930,16 @@ fieldset.employee-emergency-contact-box {
   box-shadow: 0 18px 40px -24px rgba(15, 23, 42, 0.65);
 }
 
-.bei-hero-text h3 {
+.bei .bei-hero-text h3 {
   margin: 0 0 6px;
+  color: #ffffff;
   font-size: 1.6rem;
   letter-spacing: -0.02em;
 }
 
-.bei-hero-text p:last-child {
+.bei .bei-hero-text p:last-child {
   margin: 0;
-  color: rgba(248, 250, 252, 0.75);
+  color: rgba(248, 250, 252, 0.9);
   font-size: 0.9rem;
 }
 
@@ -22064,7 +22079,7 @@ fieldset.employee-emergency-contact-box {
 /* Roster cards */
 .bei-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
   gap: 12px;
   margin: 0;
   padding: 0;
@@ -22073,10 +22088,11 @@ fieldset.employee-emergency-contact-box {
 
 .bei-employee-card {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(max-content, 1fr) auto;
   align-items: center;
   gap: 12px;
   width: 100%;
+  min-width: 0;
   padding: 14px;
   border: 1px solid var(--bei-line);
   border-radius: 16px;
@@ -22103,10 +22119,8 @@ fieldset.employee-emergency-contact-box {
 }
 
 .bei-employee-text strong {
-  overflow: hidden;
   color: #0f172a;
   font-size: 0.95rem;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -22262,7 +22276,8 @@ fieldset.employee-emergency-contact-box {
 
 .bei-profile-identity { min-width: 0; }
 
-.bei-profile-identity h3 {
+.bei .bei-profile-identity h3 {
+  color: #ffffff;
   margin: 0 0 10px;
   font-size: 1.75rem;
   letter-spacing: -0.02em;
@@ -22572,8 +22587,14 @@ fieldset.employee-emergency-contact-box {
   .bei-profile-main { grid-template-columns: auto minmax(0, 1fr); }
   .bei-today { grid-column: 1 / -1; justify-items: start; }
   .bei-profile-avatar { width: 68px; height: 68px; border-radius: 18px; font-size: 1.3rem; }
-  .bei-profile-identity h3 { font-size: 1.35rem; }
+  .bei .bei-profile-identity h3 { font-size: 1.35rem; }
   .bei-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bei-fields { grid-template-columns: 1fr; }
   .bei-select { flex: 1 1 100%; }
+}
+
+.leave-request-flow-note {
+  margin: 6px 0 0;
+  font-size: 0.75rem;
+  color: #64748b;
 }

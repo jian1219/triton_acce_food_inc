@@ -1,0 +1,90 @@
+import { useState } from 'react'
+import { Navigate } from 'react-router-dom'
+import { CalendarDays, ClipboardCheck, Fish, Home, Users } from 'lucide-react'
+import WorkspaceShell from '../../components/WorkspaceShell'
+import RequestsBoard from '../../components/RequestsBoard'
+import { useAuth } from '../../lib/auth'
+import { getWorkspaceProfile } from '../../lib/session'
+import useInstallableApp from '../../lib/useInstallableApp'
+import useRoleSessionExpiry from '../../lib/useRoleSessionExpiry'
+import useSessionStorageState from '../../lib/useSessionStorageState'
+import BranchAdminEmployee from '../Branch_admin/Branch_admin_employee'
+import BranchTunaConsumption from '../Branch_admin/Branch_Tuna_Consumption'
+import StoreManagerOverview from './Store_Manager_Overview'
+import StoreManagerAttendance from './Store_Manager_Attendance'
+
+function StoreManagerRequests() {
+  return (
+    <RequestsBoard
+      role="store_manager"
+      intro="Approve cash advances the Branch Admin prepared, and leave requests the TAFI Admin certified. Download the signed forms as PDF."
+    />
+  )
+}
+
+function StoreManagerEmployees(props) {
+  return <BranchAdminEmployee {...props} readOnly />
+}
+
+function StoreManagerTuna(props) {
+  return <BranchTunaConsumption {...props} readOnly />
+}
+
+const overviewTab = { name: 'Overview', label: 'Overview', component: StoreManagerOverview, icon: Home }
+const navigationGroups = [
+  {
+    id: 'approvals',
+    label: 'Approvals',
+    icon: ClipboardCheck,
+    items: [
+      { name: 'Requests', label: 'Cash Advance & Leave Requests', component: StoreManagerRequests, icon: ClipboardCheck },
+    ],
+  },
+  {
+    id: 'people',
+    label: 'Employees',
+    icon: Users,
+    items: [
+      { name: 'Employees', label: 'Employee Information', component: StoreManagerEmployees, icon: Users },
+      { name: 'Attendance', label: 'Attendance', component: StoreManagerAttendance, icon: CalendarDays },
+    ],
+  },
+  {
+    id: 'stocks',
+    label: 'Tuna Stocks',
+    icon: Fish,
+    items: [
+      { name: 'Tuna Consumption', label: 'Weekly Tuna Consumption', component: StoreManagerTuna, icon: Fish },
+    ],
+  },
+]
+const tabs = [overviewTab, ...navigationGroups.flatMap((group) => group.items)]
+
+export default function StoreManagerDashboard() {
+  useInstallableApp('/store-manager.webmanifest')
+  const { signOut } = useAuth()
+  const [profile] = useState(() => getWorkspaceProfile())
+  const isSessionActive = useRoleSessionExpiry(profile, '/login')
+  const [activeTab, setActiveTab] = useSessionStorageState('tafi-store-manager-page', 'Overview', tabs.map((tab) => tab.name))
+  const branchName = profile?.branch_name || 'Branch'
+  const ActiveComponent = tabs.find((tab) => tab.name === activeTab)?.component ?? StoreManagerOverview
+
+  if (!isSessionActive) return <Navigate to="/login" replace />
+
+  return (
+    <WorkspaceShell
+      workspaceLabel="Store Manager"
+      contextTitle={branchName}
+      contextSubtitle={profile?.branch_location}
+      person={{ name: profile?.admin_name || 'Store Manager', detail: profile?.admin_email }}
+      overview={overviewTab}
+      groups={navigationGroups}
+      activeName={activeTab}
+      onSelect={setActiveTab}
+      helpNote={<>Install this page as an app: open the browser menu and choose <strong className="text-slate-200">Install app</strong> or <strong className="text-slate-200">Add to Home screen</strong>.</>}
+      onSignOut={signOut}
+    >
+      <ActiveComponent key={activeTab} branchName={branchName} branchAdmin={profile} onNavigate={setActiveTab} />
+    </WorkspaceShell>
+  )
+}
