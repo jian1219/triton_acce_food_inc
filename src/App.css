@@ -21918,7 +21918,7 @@ fieldset.employee-emergency-contact-box {
 
 .bei-eyebrow {
   margin: 0 0 6px;
-  color: #fcd34d;
+  color: #dcc283;
   font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.08em;
@@ -22701,13 +22701,13 @@ button.bei-chip.is-action:hover { background: rgba(255, 255, 255, 0.18); }
   padding: 9px 16px;
   border: 0;
   border-radius: 999px;
-  background: #fde68a;
-  color: #1e3a8a;
+  background: #dcc283;
+  color: #083a3b;
   font-weight: 800;
   box-shadow: 0 8px 18px -10px rgba(0, 0, 0, 0.55);
 }
 
-.bei-hero-text .add-employee-button:hover:not(:disabled) { background: #fcd34d; }
+.bei-hero-text .add-employee-button:hover:not(:disabled) { background: #e6d4a3; }
 
 .bei-hero-stat {
   position: relative;
@@ -22844,8 +22844,8 @@ button.bei-chip.is-action:hover { background: rgba(255, 255, 255, 0.18); }
   white-space: nowrap;
 }
 
-.bei-employee-tags span.is-class { background: #fef3c7; color: #92400e; }
-.bei-employee-tags span.is-branch { background: #e0e7ff; color: #3730a3; }
+.bei-employee-tags span.is-class { background: #f3e9cc; color: #7d6128; }
+.bei-employee-tags span.is-branch { background: #cfe8e8; color: #3730a3; }
 .bei-employee-tags span.is-warning { background: #fee2e2; color: #991b1b; }
 
 .bei-employee-foot {
@@ -22898,7 +22898,7 @@ button.bei-chip.is-action:hover { background: rgba(255, 255, 255, 0.18); }
 .bei .bei-profile-avatar {
   width: 112px;
   height: 112px;
-  border: 4px solid #fde68a;
+  border: 4px solid #dcc283;
   border-radius: 50%;
   font-size: 2.1rem;
   box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.12), 0 18px 34px -16px rgba(0, 0, 0, 0.7);
@@ -22967,7 +22967,7 @@ button.bei-chip.is-action:hover { background: rgba(255, 255, 255, 0.18); }
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 30px -26px rgba(15, 23, 42, 0.45);
 }
 
-.bei .bei-card.is-personal { --card-accent: #2563eb; --card-soft: #dbeafe; }
+.bei .bei-card.is-personal { --card-accent: #127777; --card-soft: #cfe8e8; }
 .bei .bei-card.is-ids { --card-accent: #0d9488; --card-soft: #ccfbf1; }
 .bei .bei-card.is-employment { --card-accent: #7c3aed; --card-soft: #ede9fe; }
 .bei .bei-card.is-emergency { --card-accent: #dc2626; --card-soft: #fee2e2; }
@@ -23122,14 +23122,14 @@ button.bei-chip.is-action:hover { background: rgba(255, 255, 255, 0.18); }
   padding: 16px;
   border: 0;
   border-radius: 16px;
-  background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%);
+  background: linear-gradient(135deg, #e8f4f4 0%, #f8fafc 100%);
 }
 
 .bei .employee-shift-month-heading h5 { font-size: 0.88rem; font-weight: 800; }
 
 .bei .employee-shift-month-card {
   padding: 14px;
-  border: 1px solid #dbeafe;
+  border: 1px solid #cfe8e8;
   border-radius: 14px;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
@@ -23162,7 +23162,7 @@ button.bei-chip.is-action:hover { background: rgba(255, 255, 255, 0.18); }
 .bei .employee-attendance-summary span:nth-child(2) { background: #ffedd5; color: #9a3412; }
 .bei .employee-attendance-summary span:nth-child(3) { background: #fee2e2; color: #991b1b; }
 .bei .employee-attendance-summary span:nth-child(4) { background: #ede9fe; color: #5b21b6; }
-.bei .employee-attendance-summary span:nth-child(5) { background: #dbeafe; color: #1e40af; }
+.bei .employee-attendance-summary span:nth-child(5) { background: #cfe8e8; color: #0b4d4e; }
 .bei .employee-attendance-summary span:nth-child(6) { background: #fef3c7; color: #92400e; }
 .bei .employee-attendance-summary span strong { color: inherit; }
 
@@ -23248,7 +23248,7 @@ button.bei-chip.is-action:hover { background: rgba(255, 255, 255, 0.18); }
 .bei .employee-attendance-day.el { --code: #f97316; --code-text: #ffffff; }
 .bei .employee-attendance-day.bl { --code: #87ceeb; --code-text: #0c4a6e; }
 .bei .employee-attendance-day.vlp { --code: #facc15; --code-text: #422006; }
-.bei .employee-attendance-day.vlwp { --code: #2563eb; --code-text: #ffffff; }
+.bei .employee-attendance-day.vlwp { --code: #127777; --code-text: #ffffff; }
 .bei .employee-attendance-day.day-off { --code: #9acd32; --code-text: #1a2e05; }
 
 /* No record: plain white tile with a dash */
@@ -23272,7 +23272,7 @@ button.bei-chip.is-action:hover { background: rgba(255, 255, 255, 0.18); }
 
 .bei .employee-attendance-day.is-today {
   border-color: var(--bei-accent);
-  box-shadow: 0 0 0 2px var(--bei-accent), 0 10px 22px -14px rgba(29, 78, 216, 0.7);
+  box-shadow: 0 0 0 2px var(--bei-accent), 0 10px 22px -14px rgba(14, 98, 98, 0.7);
 }
 
 .bei .employee-attendance-day.is-today::after {
@@ -23328,8 +23328,8 @@ button.bei-chip.is-action:hover { background: rgba(255, 255, 255, 0.18); }
   width: 40px;
   height: 40px;
   border-radius: 12px;
-  background: #e0e7ff;
-  color: #4338ca;
+  background: #cfe8e8;
+  color: #0e6262;
 }
 
 .edr-head-text { flex: 1; min-width: 0; }
@@ -23352,8 +23352,8 @@ button.bei-chip.is-action:hover { background: rgba(255, 255, 255, 0.18); }
   flex: none;
   padding: 5px 12px;
   border-radius: 999px;
-  background: #eef2ff;
-  color: #4338ca;
+  background: #e8f4f4;
+  color: #0e6262;
   font-size: 0.78rem;
   font-weight: 800;
 }
@@ -23401,18 +23401,18 @@ button.bei-chip.is-action:hover { background: rgba(255, 255, 255, 0.18); }
   gap: 12px;
   min-height: 64px;
   padding: 10px 16px;
-  border: 2px dashed #c7d2fe;
+  border: 2px dashed #a3d2d2;
   border-radius: 14px;
   background: #fff;
-  color: #6366f1;
+  color: #1a8585;
   cursor: pointer;
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 
 .edr-drop:hover,
 .edr-drop.is-dragging {
-  border-color: #6366f1;
-  background: #eef2ff;
+  border-color: #1a8585;
+  background: #e8f4f4;
 }
 
 .edr-drop.has-file {
@@ -23457,12 +23457,12 @@ button.bei-chip.is-action:hover { background: rgba(255, 255, 255, 0.18); }
   padding: 0 18px;
   border: 0;
   border-radius: 12px;
-  background: linear-gradient(135deg, #4f46e5 0%, #1d4ed8 100%);
+  background: linear-gradient(135deg, #127777 0%, #0e6262 100%);
   color: #fff;
   font: inherit;
   font-weight: 800;
   cursor: pointer;
-  box-shadow: 0 10px 20px -12px rgba(79, 70, 229, 0.8);
+  box-shadow: 0 10px 20px -12px rgba(18, 119, 119, 0.8);
 }
 
 .edr-upload-button:disabled {
@@ -23479,8 +23479,8 @@ button.bei-chip.is-action:hover { background: rgba(255, 255, 255, 0.18); }
 }
 
 .edr-category {
-  --accent: #6366f1;
-  --soft: #eef2ff;
+  --accent: #1a8585;
+  --soft: #e8f4f4;
   display: grid;
   align-content: start;
   gap: 10px;
@@ -23494,7 +23494,7 @@ button.bei-chip.is-action:hover { background: rgba(255, 255, 255, 0.18); }
 
 .edr-category.is-incident { --accent: #ef4444; --soft: #fef2f2; }
 .edr-category.is-investigation { --accent: #f59e0b; --soft: #fffbeb; }
-.edr-category.is-contract { --accent: #2563eb; --soft: #eff6ff; }
+.edr-category.is-contract { --accent: #127777; --soft: #e8f4f4; }
 .edr-category.is-evaluation { --accent: #10b981; --soft: #ecfdf5; }
 
 .edr-category-head {
@@ -23577,7 +23577,7 @@ button.bei-chip.is-action:hover { background: rgba(255, 255, 255, 0.18); }
 }
 
 .edr-file-badge.is-pdf { background: #fee2e2; color: #b91c1c; }
-.edr-file-badge.is-doc { background: #dbeafe; color: #1d4ed8; }
+.edr-file-badge.is-doc { background: #cfe8e8; color: #0e6262; }
 .edr-file-badge.is-img { background: #f3e8ff; color: #7e22ce; }
 
 .edr-file-info {
@@ -23717,17 +23717,17 @@ button.bei-chip.is-action:hover { background: rgba(255, 255, 255, 0.18); }
 }
 
 .tafi-branch-sidebar .tafi-branch-option:hover {
-  border-color: #bfdbfe;
-  background: #eff6ff;
-  color: #1d4ed8;
+  border-color: #a3d2d2;
+  background: #e8f4f4;
+  color: #0e6262;
 }
 
 .tafi-branch-sidebar .tafi-branch-option.active {
   border-color: transparent;
-  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  background: linear-gradient(135deg, #127777 0%, #0e6262 100%);
   color: #fff;
   font-weight: 700;
-  box-shadow: 0 8px 16px -10px rgba(37, 99, 235, 0.9);
+  box-shadow: 0 8px 16px -10px rgba(18, 119, 119, 0.9);
 }
 
 .tafi-branch-sidebar .tafi-branch-count {

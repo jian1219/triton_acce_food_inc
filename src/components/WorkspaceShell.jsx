@@ -61,14 +61,14 @@ function NavItem({ item, hint, activeName, collapsed, onSelect, pinned, onToggle
         title={collapsed ? item.label : undefined}
         className={cx(
           'relative flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[13.5px] font-medium transition',
-          active ? 'bg-white text-slate-900 shadow-lg shadow-black/20' : 'text-slate-300 hover:bg-white/10 hover:text-white',
+          active ? 'bg-white text-slate-900 shadow-lg shadow-black/20' : 'text-brand-100/80 hover:bg-white/10 hover:text-white',
           onTogglePin && !collapsed && 'pr-9',
           collapsed && 'lg:justify-center lg:px-0',
         )}
       >
-        <Icon className={cx('size-[17px] shrink-0', active ? 'text-amber-500' : 'text-slate-400 group-hover/item:text-amber-300')} aria-hidden="true" />
+        <Icon className={cx('size-[17px] shrink-0', active ? 'text-brand-600' : 'text-brand-200/70 group-hover/item:text-gold-300')} aria-hidden="true" />
         <span className={cx('min-w-0 flex-1 truncate', collapsed && 'lg:hidden')}>{item.label}</span>
-        {hint && <span className={cx('truncate text-[11px]', active ? 'text-slate-500' : 'text-slate-400', collapsed && 'lg:hidden')}>{hint}</span>}
+        {hint && <span className={cx('truncate text-[11px]', active ? 'text-slate-500' : 'text-brand-200/70', collapsed && 'lg:hidden')}>{hint}</span>}
       </button>
       {onTogglePin && (
         <button
@@ -80,9 +80,9 @@ function NavItem({ item, hint, activeName, collapsed, onSelect, pinned, onToggle
           className={cx(
             'absolute right-1.5 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-md transition',
             pinned
-              ? 'text-amber-400 opacity-100'
-              : 'text-slate-400 opacity-0 hover:text-amber-300 focus-visible:opacity-100 group-hover/item:opacity-100',
-            active && !pinned && 'text-slate-400 hover:text-amber-500',
+              ? 'text-gold-400 opacity-100'
+              : 'text-brand-200/70 opacity-0 hover:text-gold-300 focus-visible:opacity-100 group-hover/item:opacity-100',
+            active && !pinned && 'text-brand-200/70 hover:text-gold-500',
             collapsed && 'lg:hidden',
           )}
         >
@@ -95,7 +95,7 @@ function NavItem({ item, hint, activeName, collapsed, onSelect, pinned, onToggle
 
 function SideHeading({ icon: Icon, children, collapsed }) {
   return (
-    <p className={cx('flex items-center gap-2 px-3 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-sky-200/70', collapsed && 'lg:hidden')}>
+    <p className={cx('flex items-center gap-2 px-3 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-200/80', collapsed && 'lg:hidden')}>
       <Icon className="size-3.5" aria-hidden="true" />
       {children}
     </p>
@@ -203,11 +203,11 @@ export default function WorkspaceShell({
       >
         <div className={cx('flex items-center justify-between px-5 pt-5', collapsed && 'lg:justify-center lg:px-0')}>
           <div className={cx(collapsed && 'lg:hidden')}><BrandMark size="sm" /></div>
-          <button type="button" onClick={() => setMobileOpen(false)} className="rounded-lg p-1 text-slate-300 lg:hidden" aria-label="Close menu"><X className="size-5" /></button>
+          <button type="button" onClick={() => setMobileOpen(false)} className="rounded-lg p-1 text-brand-100/80 lg:hidden" aria-label="Close menu"><X className="size-5" /></button>
           <button
             type="button"
             onClick={() => setCollapsed((c) => !c)}
-            className="hidden rounded-lg p-1.5 text-slate-300 hover:bg-white/10 hover:text-white lg:block"
+            className="hidden rounded-lg p-1.5 text-brand-100/80 hover:bg-white/10 hover:text-white lg:block"
             aria-label={collapsed ? 'Expand menu' : 'Collapse menu'}
             title={collapsed ? 'Expand menu' : 'Collapse menu'}
           >
@@ -215,15 +215,15 @@ export default function WorkspaceShell({
           </button>
         </div>
 
-        <div className={cx('mx-4 mt-5 rounded-2xl bg-gradient-to-br from-amber-400/20 via-amber-400/5 to-transparent p-3.5 ring-1 ring-amber-300/25', collapsed && 'lg:hidden')}>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-amber-300">{workspaceLabel}</p>
+        <div className={cx('mx-4 mt-5 rounded-2xl bg-gradient-to-br from-gold-400/20 via-gold-400/5 to-transparent p-3.5 ring-1 ring-gold-300/25', collapsed && 'lg:hidden')}>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gold-300">{workspaceLabel}</p>
           <p className="mt-1 truncate text-sm font-semibold text-white">{contextTitle}</p>
-          {contextSubtitle && <p className="truncate text-xs text-slate-300">{contextSubtitle}</p>}
+          {contextSubtitle && <p className="truncate text-xs text-brand-100/80">{contextSubtitle}</p>}
         </div>
 
         <div className={cx('mx-4 mt-4', collapsed && 'lg:hidden')}>
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-brand-200/70" />
             <input
               ref={searchRef}
               value={query}
@@ -233,17 +233,17 @@ export default function WorkspaceShell({
                 if (e.key === 'Escape') setQuery('')
               }}
               placeholder="Find a page…"
-              className="w-full rounded-xl border-0 bg-white/10 py-2 pl-8 pr-14 text-sm text-white ring-1 ring-white/15 placeholder:text-slate-400 focus:bg-white/15 focus:ring-amber-400/70 focus:outline-none"
+              className="w-full rounded-xl border-0 bg-white/10 py-2 pl-8 pr-14 text-sm text-white ring-1 ring-white/15 placeholder:text-brand-200/70 focus:bg-white/15 focus:ring-gold-400/70 focus:outline-none"
               aria-label="Find a page"
             />
-            <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded-md bg-white/10 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-slate-300 ring-1 ring-white/15">Ctrl K</kbd>
+            <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded-md bg-white/10 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-brand-100/80 ring-1 ring-white/15">Ctrl K</kbd>
           </div>
         </div>
 
         <nav className="mt-3 flex-1 space-y-0.5 overflow-y-auto px-3 pb-4 [scrollbar-width:thin]" aria-label={`${workspaceLabel} pages`}>
           {matches ? (
             matches.length ? matches.map((item) => <NavItem key={item.name} item={item} hint={item.group} {...navProps} />)
-              : <p className="px-3 py-6 text-center text-xs text-slate-400">No page matches “{query}”.</p>
+              : <p className="px-3 py-6 text-center text-xs text-brand-200/70">No page matches “{query}”.</p>
           ) : (
             <>
               <NavItem item={overview} {...navProps} />
@@ -276,18 +276,18 @@ export default function WorkspaceShell({
                       aria-expanded={open}
                       className={cx(
                         'flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-semibold transition',
-                        hasActive ? 'text-amber-300' : 'text-slate-200 hover:bg-white/5 hover:text-white',
+                        hasActive ? 'text-gold-300' : 'text-brand-50 hover:bg-white/5 hover:text-white',
                         open && !collapsed && 'bg-white/5',
                         collapsed && 'lg:hidden',
                       )}
                     >
                       {GroupIcon && (
-                        <span className={cx('grid size-7 shrink-0 place-items-center rounded-lg', hasActive ? 'bg-amber-400/20 text-amber-300' : 'bg-white/10 text-slate-300')}>
+                        <span className={cx('grid size-7 shrink-0 place-items-center rounded-lg', hasActive ? 'bg-gold-400/20 text-gold-300' : 'bg-white/10 text-brand-100/80')}>
                           <GroupIcon className="size-4" aria-hidden="true" />
                         </span>
                       )}
                       <span className="min-w-0 flex-1 truncate text-left">{group.label}</span>
-                      <span className="rounded-full bg-white/10 px-1.5 py-px text-[10px] font-semibold text-slate-300">{group.items.length}</span>
+                      <span className="rounded-full bg-white/10 px-1.5 py-px text-[10px] font-semibold text-brand-100/80">{group.items.length}</span>
                       <ChevronDown className={cx('size-3.5 transition', open && 'rotate-180')} aria-hidden="true" />
                     </button>
                     {collapsed && <div className="mx-4 my-2 hidden border-t border-white/10 lg:block" />}
@@ -297,7 +297,7 @@ export default function WorkspaceShell({
                           ? group.sections.map((section) => (
                             <div key={section.id} className="pb-1">
                               {group.sections.length > 1 && (
-                                <p className={cx('px-3 pb-0.5 pt-1.5 text-[11px] font-medium text-slate-400', collapsed && 'lg:hidden')}>{section.label}</p>
+                                <p className={cx('px-3 pb-0.5 pt-1.5 text-[11px] font-medium text-brand-200/70', collapsed && 'lg:hidden')}>{section.label}</p>
                               )}
                               {section.items.map((item) => <NavItem key={item.name} item={item} {...navProps} {...pinProps(item)} />)}
                             </div>
@@ -315,29 +315,29 @@ export default function WorkspaceShell({
         {quickLinks.length > 0 && (
           <div className="mx-3 mb-3 space-y-0.5 xl:hidden">
             {quickLinks.map(({ href, label, icon: Icon }) => (
-              <a key={href} href={href} className="flex items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-medium text-slate-200 hover:bg-white/10 hover:text-white">
-                <Icon className="size-4 text-amber-400" aria-hidden="true" />
+              <a key={href} href={href} className="flex items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-medium text-brand-50 hover:bg-white/10 hover:text-white">
+                <Icon className="size-4 text-gold-400" aria-hidden="true" />
                 <span className={cx('flex-1 truncate', collapsed && 'lg:hidden')}>{label}</span>
-                <ExternalLink className={cx('size-3 text-slate-400', collapsed && 'lg:hidden')} aria-hidden="true" />
+                <ExternalLink className={cx('size-3 text-brand-200/70', collapsed && 'lg:hidden')} aria-hidden="true" />
               </a>
             ))}
           </div>
         )}
         {helpNote && (
-          <p className={cx('mx-4 mb-3 rounded-xl bg-white/[0.06] px-3 py-2.5 text-xs leading-relaxed text-slate-300 ring-1 ring-white/10', collapsed && 'lg:hidden')}>
+          <p className={cx('mx-4 mb-3 rounded-xl bg-white/[0.06] px-3 py-2.5 text-xs leading-relaxed text-brand-100/80 ring-1 ring-white/10', collapsed && 'lg:hidden')}>
             {helpNote}
           </p>
         )}
         <div className={cx('flex items-center gap-3 border-t border-white/10 px-4 py-4', collapsed && 'lg:flex-col lg:px-2')}>
-          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-amber-400 text-sm font-bold text-slate-950">
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-gold-400 text-sm font-bold text-slate-950">
             {(person.name || '?').trim().slice(0, 1).toUpperCase()}
           </span>
           <div className={cx('min-w-0 flex-1', collapsed && 'lg:hidden')}>
             <p className="truncate text-sm font-medium text-white">{person.name}</p>
-            <p className="truncate text-xs text-slate-300">{person.detail}</p>
+            <p className="truncate text-xs text-brand-100/80">{person.detail}</p>
           </div>
           {!signOutInHeader && (
-            <button type="button" onClick={onSignOut} className="rounded-lg p-2 text-slate-300 hover:bg-white/10 hover:text-white" aria-label="Sign out" title="Sign out">
+            <button type="button" onClick={onSignOut} className="rounded-lg p-2 text-brand-100/80 hover:bg-white/10 hover:text-white" aria-label="Sign out" title="Sign out">
               <LogOut className="size-4" />
             </button>
           )}
@@ -353,7 +353,7 @@ export default function WorkspaceShell({
             </button>
             <div className="min-w-0 flex-1">
               <nav className="flex min-w-0 items-center gap-1 text-xs font-medium text-slate-500" aria-label="Breadcrumb">
-                <button type="button" onClick={() => select(overview.name)} className="shrink-0 rounded hover:text-slate-900">{workspaceLabel}</button>
+                <button type="button" onClick={() => select(overview.name)} className="shrink-0 rounded hover:text-brand-700">{workspaceLabel}</button>
                 {activeGroup && (
                   <>
                     <ChevronRight className="size-3 shrink-0 text-slate-300" aria-hidden="true" />
@@ -377,7 +377,7 @@ export default function WorkspaceShell({
                 rel="noreferrer"
                 className="hidden items-center gap-2 rounded-xl bg-white px-3 py-2 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-50 xl:inline-flex"
               >
-                <Icon className="size-4 text-amber-600" aria-hidden="true" />
+                <Icon className="size-4 text-gold-600" aria-hidden="true" />
                 {label}
                 <ExternalLink className="size-3 text-slate-400" aria-hidden="true" />
               </a>
@@ -392,7 +392,7 @@ export default function WorkspaceShell({
                 <button
                   type="button"
                   onClick={onSignOut}
-                  className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-700"
+                  className="inline-flex items-center gap-2 rounded-xl bg-brand-700 px-3 py-2 text-xs font-semibold text-white transition hover:bg-brand-600"
                   title="Sign out"
                 >
                   <LogOut className="size-4" aria-hidden="true" />
@@ -415,10 +415,10 @@ export default function WorkspaceShell({
                     onClick={() => select(item.name)}
                     className={cx(
                       'inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition',
-                      active ? 'bg-slate-900 text-white shadow-sm' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-amber-50 hover:text-slate-900 hover:ring-amber-200',
+                      active ? 'bg-brand-700 text-white shadow-sm' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-brand-50 hover:text-brand-800 hover:ring-brand-200',
                     )}
                   >
-                    <Icon className={cx('size-3.5', active ? 'text-amber-400' : 'text-slate-400')} aria-hidden="true" />
+                    <Icon className={cx('size-3.5', active ? 'text-gold-400' : 'text-brand-500')} aria-hidden="true" />
                     {item.label}
                   </button>
                 )

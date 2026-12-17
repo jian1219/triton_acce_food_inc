@@ -12,4 +12,25 @@
 
 @theme {
   --font-sans: "Inter Variable", "Segoe UI", system-ui, sans-serif;
+
+  /* Logo colours: Triton teal and antique gold. */
+  --color-brand-50: #e8f4f4;
+  --color-brand-100: #cfe8e8;
+  --color-brand-200: #a3d2d2;
+  --color-brand-300: #6fb8b8;
+  --color-brand-400: #3d9c9c;
+  --color-brand-500: #1a8585;
+  --color-brand-600: #127777;
+  --color-brand-700: #0e6262;
+  --color-brand-800: #0b4d4e;
+  --color-brand-900: #083a3b;
+  --color-brand-950: #052829;
+  --color-gold-50: #faf6ea;
+  --color-gold-100: #f3e9cc;
+  --color-gold-200: #e6d4a3;
+  --color-gold-300: #dcc283;
+  --color-gold-400: #c9a659;
+  --color-gold-500: #b8954a;
+  --color-gold-600: #9a7a36;
+  --color-gold-700: #7d6128;
 }
