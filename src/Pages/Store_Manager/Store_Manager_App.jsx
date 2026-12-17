@@ -24,11 +24,15 @@ const TABS = [
   { id: 'profile', label: 'Account', icon: Settings, title: 'Account' },
 ]
 
-// Store Manager approves cash advances the Branch Admin prepared and leave the TAFI Admin
-// certified. Their own requests go to the Owner instead.
-const waitsForManager = ({ kind, request }) => (kind === 'leave'
-  ? request.status === 'pending' && request.approval_stage === 'certified'
-  : request.status === 'prepared')
+// Store Manager approves cash advances the Branch Admin prepared, the Branch Admin's own cash
+// advance (no prepare step), and leave the TAFI Admin certified. Their own cash advance goes to
+// the Branch Admin, and their own leave to the Owner.
+const waitsForManager = ({ kind, request }) => {
+  if (kind === 'leave') return request.status === 'pending' && request.approval_stage === 'certified'
+  if (request.requester_role === 'store_manager') return false
+  if (request.requester_role === 'branch_admin') return ['pending', 'prepared'].includes(request.status)
+  return request.status === 'prepared'
+}
 
 function managerStep(myEmployeeId) {
   return {

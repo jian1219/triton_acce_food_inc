@@ -4,7 +4,7 @@ import {
 } from 'lucide-react'
 import { Alert, Badge, Button, Card, EmptyState, Field, Modal, Select, cx, inputClass } from './ui'
 import {
-  LEAVE_STEPS, cashAdvanceStepsFor, isHeadOfficeRequest, cashAdvanceStatus, dayCount, formatDate, leaveStatus, leaveTypeLabel,
+  LEAVE_STEPS, cashAdvanceStepsFor, isHeadOfficeRequest, isOwnApproverRequest, cashAdvanceStatus, dayCount, formatDate, leaveStatus, leaveTypeLabel,
   peso, SIGNATURE_STEP, signRequest, workflowApi,
 } from '../lib/workflowApi'
 import { downloadCashAdvanceForm, downloadLeaveForm } from '../lib/requestForms'
@@ -42,6 +42,7 @@ function cashAdvanceActionFor(role, request, managers = NO_MANAGERS) {
 // Waiting at the Store Manager step, but it is a Store Manager's own request.
 function waitsForOwnerAsManager(kind, request, managers) {
   if (!managers.ids.has(request.employee_id)) return false
+  if (kind !== 'leave' && isOwnApproverRequest(request)) return false
   return kind === 'leave'
     ? request.status === 'pending' && request.approval_stage === 'certified'
     : request.status === 'prepared'
@@ -95,6 +96,16 @@ function cashAdvanceTimeline(request) {
   if (isHeadOfficeRequest(request)) {
     return [{
       label: request.status === 'rejected' ? 'Denied · TAFI Admin' : 'Approved · TAFI Admin',
+      name: request.status === 'rejected' ? request.rejected_by_name : request.approved_by_name,
+      at: request.status === 'rejected' ? request.rejected_at : request.approved_at,
+      state: request.status === 'approved' ? 'done' : request.status === 'rejected' ? 'denied'
+        : ['pending', 'prepared'].includes(request.status) ? 'current' : 'todo',
+    }]
+  }
+  if (isOwnApproverRequest(request)) {
+    const approver = request.requester_role === 'store_manager' ? 'Branch Admin' : 'Store Manager'
+    return [{
+      label: request.status === 'rejected' ? `Denied · ${approver}` : `Approved · ${approver}`,
       name: request.status === 'rejected' ? request.rejected_by_name : request.approved_by_name,
       at: request.status === 'rejected' ? request.rejected_at : request.approved_at,
       state: request.status === 'approved' ? 'done' : request.status === 'rejected' ? 'denied'
@@ -214,6 +225,8 @@ function RequestCard({ kind, request, role, showBranch, onAction, managers }) {
             <Badge tone={status.tone}>{status.label}</Badge>
             {isLeave && request.approval_stage === 'legacy' && <Badge>Before approval flow</Badge>}
             {ownerActsAsManager && <Badge tone="violet">Store Manager's own request · Owner approves</Badge>}
+            {!isLeave && request.requester_role === 'store_manager' && <Badge tone="violet">Store Manager's own request · Branch Admin approves</Badge>}
+            {!isLeave && request.requester_role === 'branch_admin' && <Badge tone="violet">Branch Admin's own request · Store Manager approves</Badge>}
           </div>
           <p className="mt-0.5 text-xs text-slate-500">
             {request.employee_code} · {request.employee_position}{showBranch && ` · ${request.branch_name}`}

@@ -5,15 +5,18 @@ import { SIGNATURE_STEP, cashAdvanceStatus, dayCount, formatDate, leaveStatus, l
 import SignatureField from '../../components/SignaturePad'
 import { downloadCashAdvanceForm, downloadLeaveForm } from '../../lib/requestForms'
 import { Panel } from '../Employee_Account/employeeUi'
-import { needsBranchAdmin } from './branchAppData'
+import { isStoreManagerOwnCash, needsBranchAdmin } from './branchAppData'
 
-// What the signed-in role does on the phone. Branch Admin prepares; TAFI Admin certifies leave.
+// What the signed-in role does on the phone. Branch Admin prepares (and approves the Store
+// Manager's own cash advance in one step); TAFI Admin certifies leave.
 export const BRANCH_ADMIN_STEP = {
   needsMe: needsBranchAdmin,
-  action: 'prepare',
-  label: 'Prepare',
-  todoLabel: 'To prepare',
-  done: (isLeave) => (isLeave ? 'Leave prepared. It now goes to TAFI Admin.' : 'Cash advance prepared. It now goes to the Store Manager.'),
+  action: (item) => (isStoreManagerOwnCash(item) ? 'approve' : 'prepare'),
+  label: (item) => (isStoreManagerOwnCash(item) ? 'Approve' : 'Prepare'),
+  todoLabel: 'To do',
+  done: (isLeave, item) => (isLeave ? 'Leave prepared. It now goes to TAFI Admin.'
+    : item && isStoreManagerOwnCash(item) ? 'Store Manager cash advance approved. It is added to their balance for payroll deduction.'
+      : 'Cash advance prepared. It now goes to the Store Manager.'),
 }
 
 // A step's action and label can depend on the request (TAFI Admin certifies leave but approves HO cash advances).
@@ -41,7 +44,7 @@ function ActionSheet({ pending, step, onClose, onDone }) {
       if (isLeave) await workflowApi.leaveAction(item.request.id, action, note.trim() || null)
       else await workflowApi.cashAdvanceAction(item.request.id, action, note.trim() || null)
       const warning = await signRequest(item.kind, item.request.id, signatureStep, signature)
-      onDone(deny ? 'Request denied.' : `${step.done(isLeave)}${warning ? ` ${warning}` : ' Signed.'}`)
+      onDone(deny ? 'Request denied.' : `${step.done(isLeave, item)}${warning ? ` ${warning}` : ' Signed.'}`)
     } catch (err) {
       setError(err.message)
       setBusy(false)

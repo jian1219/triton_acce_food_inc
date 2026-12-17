@@ -7,7 +7,7 @@ import { HEAD_OFFICE_BRANCH, cashAdvanceStatus, employeeApi, formatDate, peso, s
 import SignatureField from '../../components/SignaturePad'
 import { Panel, Stat, useLoad } from './employeeUi'
 
-function RequestForm({ profile, onDone, onCancel }) {
+function RequestForm({ profile, requesterRole, onDone, onCancel }) {
   const [amount, setAmount] = useState('')
   const [purpose, setPurpose] = useState('')
   const [department, setDepartment] = useState(profile.position ?? '')
@@ -51,7 +51,9 @@ function RequestForm({ profile, onDone, onCancel }) {
         <p className="rounded-2xl bg-slate-50 p-3 text-xs text-slate-600">
           {profile.branch_name === HEAD_OFFICE_BRANCH
             ? 'Your request goes straight to the TAFI Admin for approval.'
-            : 'Your Branch Admin prepares the request, then the Store Manager approves it.'} Once approved, the amount is deducted from your salary.
+            : requesterRole === 'store_manager' ? 'Your request goes straight to the Branch Admin for approval.'
+              : requesterRole === 'branch_admin' ? 'Your request goes straight to the Store Manager for approval.'
+                : 'Your Branch Admin prepares the request, then the Store Manager approves it.'} Once approved, the amount is deducted from your salary.
         </p>
         <Alert>{error}</Alert>
         <Button type="submit" loading={busy} className="w-full">Send request</Button>
@@ -60,7 +62,7 @@ function RequestForm({ profile, onDone, onCancel }) {
   )
 }
 
-export default function EmployeeCashAdvance({ profile }) {
+export default function EmployeeCashAdvance({ profile, requesterRole = 'employee' }) {
   const [showForm, setShowForm] = useState(false)
   const loans = useLoad(() => employeeApi.cashAdvances(), [], { live: [LIVE.cashAdvances] })
   const requests = useLoad(async () => (await workflowApi.listCashAdvances() ?? []).filter((row) => row.employee_id === profile.id), [profile.id], { live: [LIVE.cashAdvances] })
@@ -87,7 +89,7 @@ export default function EmployeeCashAdvance({ profile }) {
       <Stat tone="dark" label="Cash advance balance" value={loans.loading ? '…' : peso(balance)} hint="deducted from your salary every payroll" />
 
       {showForm ? (
-        <RequestForm profile={profile} onCancel={() => setShowForm(false)} onDone={() => { setShowForm(false); requests.reload() }} />
+        <RequestForm profile={profile} requesterRole={requesterRole} onCancel={() => setShowForm(false)} onDone={() => { setShowForm(false); requests.reload() }} />
       ) : (
         <Button icon={Plus} className="w-full" disabled={hasOpen} onClick={() => setShowForm(true)}>
           {hasOpen ? 'A request is waiting for approval' : 'Request a cash advance'}

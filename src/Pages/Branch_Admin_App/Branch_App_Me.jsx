@@ -59,7 +59,7 @@ export default function BranchAppMe({ employee }) {
       </div>
       {page === 'home' && <EmployeeHome profile={data} onNavigate={go} />}
       {page === 'payslip' && <EmployeePayslip profile={data} />}
-      {page === 'cash' && <EmployeeCashAdvance profile={data} />}
+      {page === 'cash' && <EmployeeCashAdvance profile={data} requesterRole="branch_admin" />}
       {page === 'leave' && <EmployeeLeave profile={data} />}
       {page === 'profile' && <EmployeeProfile profile={data} />}
     </div>

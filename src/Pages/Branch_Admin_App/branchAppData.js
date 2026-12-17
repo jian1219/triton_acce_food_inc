@@ -23,9 +23,15 @@ export async function loadBranchRequests() {
 }
 
 // Waiting for the Branch Admin to prepare.
-export const needsBranchAdmin = ({ kind, request }) => (kind === 'leave'
-  ? request.status === 'pending' && request.approval_stage === 'filed'
-  : request.status === 'pending')
+// A Store Manager's own cash advance is approved here in one step; a Branch Admin's own goes to
+// the Store Manager.
+export const needsBranchAdmin = ({ kind, request }) => {
+  if (kind === 'leave') return request.status === 'pending' && request.approval_stage === 'filed'
+  if (request.requester_role === 'store_manager') return ['pending', 'prepared'].includes(request.status)
+  if (request.requester_role === 'branch_admin') return false
+  return request.status === 'pending'
+}
+export const isStoreManagerOwnCash = (item) => item.kind === 'cash_advance' && item.request.requester_role === 'store_manager'
 
 export const inventoryApi = {
   today: (token) => unwrap(listBranchAdminInventoryDailyLog(token)),

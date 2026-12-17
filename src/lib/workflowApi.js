@@ -115,7 +115,16 @@ export const HEAD_OFFICE_CASH_ADVANCE_STEPS = [
   { status: 'prepared', role: 'tafi_admin', action: 'approve', actionLabel: 'Approve', waitingFor: 'TAFI Admin' },
 ]
 export const isHeadOfficeRequest = (request) => request?.branch_name === HEAD_OFFICE_BRANCH
-export const cashAdvanceStepsFor = (request) => (isHeadOfficeRequest(request) ? HEAD_OFFICE_CASH_ADVANCE_STEPS : CASH_ADVANCE_STEPS)
+// Nobody acts on their own request: a Store Manager's own cash advance is approved by the Branch
+// Admin, and a Branch Admin's own by the Store Manager, in one step (requester_role from the list).
+const oneStep = (role, waitingFor) => ['pending', 'prepared'].map((status) => ({ status, role, action: 'approve', actionLabel: 'Approve', waitingFor }))
+export const OWN_REQUEST_CASH_ADVANCE_STEPS = {
+  store_manager: oneStep('branch_admin', 'Branch Admin'),
+  branch_admin: oneStep('store_manager', 'Store Manager'),
+}
+export const isOwnApproverRequest = (request) => Boolean(OWN_REQUEST_CASH_ADVANCE_STEPS[request?.requester_role])
+export const cashAdvanceStepsFor = (request) => (isHeadOfficeRequest(request) ? HEAD_OFFICE_CASH_ADVANCE_STEPS
+  : OWN_REQUEST_CASH_ADVANCE_STEPS[request?.requester_role] ?? CASH_ADVANCE_STEPS)
 
 // Plain-language status of a request for badges.
 export function leaveStatus(request) {

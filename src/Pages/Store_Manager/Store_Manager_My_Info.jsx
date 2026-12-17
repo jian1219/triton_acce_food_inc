@@ -47,7 +47,7 @@ function MyInfo({ page, onNavigate }) {
       </section>
       {page === 'home' && <EmployeeHome profile={data} onNavigate={go} />}
       {page === 'payslip' && <EmployeePayslip profile={data} />}
-      {page === 'cash' && <EmployeeCashAdvance profile={data} />}
+      {page === 'cash' && <EmployeeCashAdvance profile={data} requesterRole="store_manager" />}
       {page === 'leave' && <EmployeeLeave profile={data} />}
       {page === 'profile' && <EmployeeProfile profile={data} />}
     </div>
