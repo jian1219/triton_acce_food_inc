@@ -20,6 +20,7 @@ import {
 	Fish,
 	HandCoins,
 	Home,
+	Images,
 	Landmark,
 	MinusCircle,
 	Package,
@@ -39,6 +40,7 @@ import { useAuth } from '../../lib/auth'
 import useSessionStorageState from '../../lib/useSessionStorageState'
 import useRoleSessionExpiry from '../../lib/useRoleSessionExpiry'
 import TafiEmployee from './TAFI_Employee'
+import OrderSlipsReview from '../../components/OrderSlipsReview'
 import TafiEmployeeContributions from './TAFI_Employee_Contributions'
 import TafiEmployeeAttendance from './TAFI_Employee_Attendance'
 import TafiLeaveCredits from './TAFI_Leave_Credits'
@@ -145,7 +147,8 @@ const navigationGroups = [
 			page('sales-transactions', 'Transactions', ClipboardList),
 			page('sales-discounts', 'Discounts', Receipt),
 			page('sales-summary', 'Summary', ClipboardList),
-			page('sales-monthly', 'Monthly Summary', CalendarRange)
+			page('sales-monthly', 'Monthly Summary', CalendarRange),
+			page('order-slips', 'Order Slips', Images)
 		] }
 	]),
 	group('expense', 'Expense', ReceiptText, [
@@ -222,7 +225,8 @@ const simplePages = {
 	'other-additions': TafiOtherAdditionPay,
 	'other-deductions': TafiOtherDeductionPay,
 	'cash-advance': TafiCashAdvance,
-	payslips: TafiPayslip
+	payslips: TafiPayslip,
+	'order-slips': OrderSlipsReview
 }
 
 const pageLoading = <p className="other-deduction-message" role="status">Loading…</p>

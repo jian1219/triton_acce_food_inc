@@ -1,7 +1,7 @@
 import { getWorkspaceProfile } from '../../lib/session'
 import { lazy, Suspense, useState } from 'react'
 import { Navigate } from 'react-router-dom'
-import { Barcode, Boxes, CalendarRange, ClipboardList, Fish, Landmark, LayoutDashboard, Package, Receipt, ReceiptText, ShoppingCart, Wallet } from 'lucide-react'
+import { Barcode, Boxes, CalendarRange, ClipboardList, Fish, Images, Landmark, LayoutDashboard, Package, Receipt, ReceiptText, ShoppingCart, Wallet } from 'lucide-react'
 import {
 	listAccountantBranchCDJEntries,
 	createAccountantBranchCDJEntry,
@@ -25,6 +25,7 @@ import TafiOverviewAnalytics from '../TAFI_Admin/TAFI_Overview_Analytics'
 const AccountantSales = lazy(() => import('./Accountant_Sales'))
 const TafiTunaConsumption = lazy(() => import('../TAFI_Admin/TAFI_Tuna_Consumption'))
 const TafiRoyaltyFeeBilling = lazy(() => import('../TAFI_Admin/TAFI_Royalty_Fee_Billing'))
+const OrderSlipsReview = lazy(() => import('../../components/OrderSlipsReview'))
 
 // WorkspaceShell identifies pages by `name`
 const page = (id, label, icon) => ({ id, name: id, label, icon })
@@ -57,7 +58,8 @@ const navigationGroups = [
 			page('sales-transactions', 'Transactions', ClipboardList),
 			page('sales-discounts', 'Discounts', Receipt),
 			page('sales-summary', 'Summary', ClipboardList),
-			page('sales-monthly', 'Monthly Summary', CalendarRange)
+			page('sales-monthly', 'Monthly Summary', CalendarRange),
+			page('order-slips', 'Order Slips', Images)
 		] }
 	]),
 	group('expense', 'Accounting & Expenses', ReceiptText, [
@@ -118,6 +120,7 @@ export default function AccountantDashboard() {
 			case 'ap-subsidiary-ledger': return <AccountantAPSubsidiaryLedger sessionToken={sessionToken} />
 			case 'tuna-consumption': return <TafiTunaConsumption sessionToken={sessionToken} listBranches={listAccountantInventoryBranches} roleLabel="Accountant" />
 			case 'royalty-fee': return <TafiRoyaltyFeeBilling sessionToken={sessionToken} roleLabel="Accountant" />
+			case 'order-slips': return <OrderSlipsReview sessionToken={sessionToken} />
 			default:
 				if (!salesPageIds.includes(activePage)) return null
 				return (
