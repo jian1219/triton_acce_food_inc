@@ -1520,7 +1520,7 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 
 						<div className="bei-section">
 							<div className="employee-detail-columns">
-								<section className="employee-detail-panel tafi-employee-attendance-record">
+								<section className="employee-detail-panel branch-employee-attendance-record">
 									<div className="employee-detail-panel-heading">
 										<div>
 											<h4>Attendance record</h4>
