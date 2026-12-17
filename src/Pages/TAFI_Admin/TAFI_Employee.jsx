@@ -1762,6 +1762,9 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 											onClick={() => setStatusFilter(filter.value)}
 										>
 											{filter.label}
+											<span className="bei-chip-count">
+												{filter.value === 'all' ? filteredEmployees.length : todayCounts[filter.value] ?? 0}
+											</span>
 										</button>
 									))}
 								</div>
@@ -1776,12 +1779,12 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 											: 'No branches have been created yet.'}
 								</p>
 							) : (
-								<ul className="bei-grid">
+								<ul className="bei-grid is-cards">
 									{employeeResults.map((employee) => (
 										<li key={employee.employee_id}>
 											<button
 												type="button"
-												className="bei-employee-card"
+												className={`bei-employee-card is-tone-${statusTone(todayStatusOf(employee))}`}
 												aria-label={`View details for ${employee.employee_name}`}
 												onClick={() => {
 													setSelectedEmployeeId(employee.employee_id)
@@ -1797,21 +1800,29 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 													setDailyRateMessage('')
 												}}
 											>
-												<span className={`bei-avatar ${getAvatarPalette(employee.employee_code)}`}>{getInitials(employee.employee_name)}</span>
+												<span className="bei-card-top">
+													<span className={`bei-avatar ${getAvatarPalette(employee.employee_code)}`}>
+														{getInitials(employee.employee_name)}
+														<i className="bei-avatar-dot" aria-hidden="true" />
+													</span>
+													<StatusPill label={todayStatusOf(employee)} />
+												</span>
 												<span className="bei-employee-text">
 													<strong title={employee.employee_name}>{employee.employee_name}</strong>
 													<span>{employee.employee_position || 'No position'}</span>
-													<small>
-														{employee.employee_code}
-														{employee.employment_classification ? ` · ${employee.employment_classification}` : ''}
-														{selectedBranchId === 'all' && employee.branch_name ? ` · ${employee.branch_name === 'TAFI - HO' ? 'TAFI' : employee.branch_name}` : ''}
-														{employee.employment_status && employee.employment_status !== 'active'
-															? ` · ${employmentStatusLabels[employee.employment_status] ?? employee.employment_status}`
-															: ''}
-													</small>
 												</span>
-												<span className="bei-employee-side">
-													<StatusPill label={todayStatusOf(employee)} />
+												<span className="bei-employee-tags">
+													<span>{employee.employee_code}</span>
+													{employee.employment_classification && <span className="is-class">{employee.employment_classification}</span>}
+													{selectedBranchId === 'all' && employee.branch_name && (
+														<span className="is-branch">{employee.branch_name === 'TAFI - HO' ? 'TAFI' : employee.branch_name}</span>
+													)}
+													{employee.employment_status && employee.employment_status !== 'active' && (
+														<span className="is-warning">{employmentStatusLabels[employee.employment_status] ?? employee.employment_status}</span>
+													)}
+												</span>
+												<span className="bei-employee-foot">
+													View profile
 													<ChevronRight size={16} aria-hidden="true" className="bei-employee-arrow" />
 												</span>
 											</button>

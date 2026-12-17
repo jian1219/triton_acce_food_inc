@@ -703,6 +703,9 @@ export default function BranchAdminEmployee({ branchName = 'Bansasi Branch', bra
 							onClick={() => setStatusFilter(filter.value)}
 						>
 							{filter.label}
+							<span className="bei-chip-count">
+								{filter.value === 'all' ? employees.length : todayCounts[filter.value] ?? 0}
+							</span>
 						</button>
 					))}
 				</div>
@@ -713,23 +716,32 @@ export default function BranchAdminEmployee({ branchName = 'Bansasi Branch', bra
 					{employees.length === 0 ? 'No employees yet. Add an employee to get started.' : 'No employees match your search.'}
 				</p>
 			) : (
-				<ul className="bei-grid">
+				<ul className="bei-grid is-cards">
 					{filteredEmployees.map((employee) => (
 						<li key={employee.id}>
 							<button
 								type="button"
-								className="bei-employee-card"
+								className={`bei-employee-card is-tone-${statusTone(employee.todayStatus)}`}
 								onClick={() => setSelectedEmployeeId(employee.id)}
 								aria-label={`View details for ${employee.name}`}
 							>
-								<span className={`bei-avatar ${getAvatarPalette(employee.id)}`}>{getInitials(employee.name)}</span>
+								<span className="bei-card-top">
+									<span className={`bei-avatar ${getAvatarPalette(employee.id)}`}>
+										{getInitials(employee.name)}
+										<i className="bei-avatar-dot" aria-hidden="true" />
+									</span>
+									<StatusPill label={employee.todayStatus} />
+								</span>
 								<span className="bei-employee-text">
 									<strong title={employee.name}>{employee.name}</strong>
 									<span>{employee.position || 'No position'}</span>
-									<small>{employee.id}{employee.employmentClassification ? ` · ${employee.employmentClassification}` : ''}</small>
 								</span>
-								<span className="bei-employee-side">
-									<StatusPill label={employee.todayStatus} />
+								<span className="bei-employee-tags">
+									<span>{employee.id}</span>
+									{employee.employmentClassification && <span className="is-class">{employee.employmentClassification}</span>}
+								</span>
+								<span className="bei-employee-foot">
+									View profile
 									<ChevronRight size={16} aria-hidden="true" className="bei-employee-arrow" />
 								</span>
 							</button>

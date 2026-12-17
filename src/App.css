@@ -22087,11 +22087,6 @@ fieldset.employee-emergency-contact-box {
 }
 
 /* Roster cards */
-/* TAFI Admin uses the same employee list; its Add employee button sits under the intro. */
-.bei-hero-text .add-employee-button {
-  margin-top: 14px;
-}
-
 .bei-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
@@ -22693,4 +22688,180 @@ button.bei-chip.is-action:hover { background: rgba(255, 255, 255, 0.18); }
   margin: 6px 0 0;
   font-size: 0.75rem;
   color: #64748b;
+}
+
+/* ---------------------------------------------------------------------------------------------
+   Employee list v2 (Branch Admin and TAFI Admin): profile cards with a status accent.
+   --------------------------------------------------------------------------------------------- */
+.bei-hero-text .add-employee-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 16px;
+  padding: 9px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: #fde68a;
+  color: #1e3a8a;
+  font-weight: 800;
+  box-shadow: 0 8px 18px -10px rgba(0, 0, 0, 0.55);
+}
+
+.bei-hero-text .add-employee-button:hover:not(:disabled) { background: #fcd34d; }
+
+.bei-hero-stat {
+  position: relative;
+  min-width: 78px;
+}
+
+.bei-filter-chips button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bei-chip-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #eef2f7;
+  color: #475569;
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.bei-filter-chips button.is-active .bei-chip-count {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+
+.bei-grid.is-cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+  gap: 14px;
+}
+
+.bei-grid.is-cards .bei-employee-card {
+  --tone: #94a3b8;
+  --tone-soft: #f1f5f9;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  height: 100%;
+  padding: 18px 16px 12px;
+  overflow: hidden;
+  border-radius: 18px;
+  background:
+    linear-gradient(180deg, var(--tone-soft) 0, #ffffff 64px);
+}
+
+.bei-grid.is-cards .bei-employee-card::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: var(--tone);
+  content: "";
+}
+
+.bei-grid.is-cards .bei-employee-card.is-tone-present { --tone: #22c55e; --tone-soft: #f0fdf4; }
+.bei-grid.is-cards .bei-employee-card.is-tone-half { --tone: #84cc16; --tone-soft: #f7fee7; }
+.bei-grid.is-cards .bei-employee-card.is-tone-late { --tone: #f97316; --tone-soft: #fff7ed; }
+.bei-grid.is-cards .bei-employee-card.is-tone-absent { --tone: #ef4444; --tone-soft: #fef2f2; }
+.bei-grid.is-cards .bei-employee-card.is-tone-leave { --tone: #8b5cf6; --tone-soft: #f5f3ff; }
+.bei-grid.is-cards .bei-employee-card.is-tone-off { --tone: #0ea5e9; --tone-soft: #f0f9ff; }
+.bei-grid.is-cards .bei-employee-card.is-tone-none { --tone: #cbd5e1; --tone-soft: #f8fafc; }
+
+.bei-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bei-grid.is-cards .bei-avatar {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  overflow: visible;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  font-size: 1.05rem;
+  box-shadow: 0 6px 16px -10px rgba(15, 23, 42, 0.6);
+}
+
+.bei-avatar-dot {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 14px;
+  height: 14px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: var(--tone);
+}
+
+.bei-grid.is-cards .bei-employee-text {
+  gap: 3px;
+}
+
+.bei-grid.is-cards .bei-employee-text strong {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.98rem;
+  line-height: 1.25;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.bei-grid.is-cards .bei-employee-text span {
+  color: #475569;
+  font-size: 0.82rem;
+}
+
+.bei-employee-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.bei-employee-tags span {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 3px 8px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bei-employee-tags span.is-class { background: #fef3c7; color: #92400e; }
+.bei-employee-tags span.is-branch { background: #e0e7ff; color: #3730a3; }
+.bei-employee-tags span.is-warning { background: #fee2e2; color: #991b1b; }
+
+.bei-employee-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px dashed #e2e8f0;
+  color: var(--bei-accent);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.bei-grid.is-cards .bei-employee-card:hover {
+  border-color: var(--tone);
+  box-shadow: 0 18px 34px -22px rgba(15, 23, 42, 0.55);
+  transform: translateY(-3px);
 }
