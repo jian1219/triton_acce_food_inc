@@ -22324,6 +22324,87 @@ fieldset.employee-emergency-contact-box {
   color: #fde68a;
 }
 
+/* TAFI Admin employee profile: same layout as Branch Admin, plus editing controls. */
+.bei-profile-photo {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+
+.bei-photo-upload {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #f8fafc;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.bei-photo-upload:hover { background: rgba(255, 255, 255, 0.2); }
+
+.bei-photo-upload input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.bei-photo-message {
+  display: block;
+  margin-top: 8px;
+  color: #bbf7d0;
+  font-size: 0.78rem;
+}
+
+button.bei-chip.is-action {
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+  border-style: dashed;
+}
+
+button.bei-chip.is-action:hover { background: rgba(255, 255, 255, 0.18); }
+
+.bei-chip.is-employment-active {
+  border-color: rgba(134, 239, 172, 0.45);
+  background: rgba(134, 239, 172, 0.14);
+  color: #bbf7d0;
+}
+
+.bei-chip.is-employment-resign,
+.bei-chip.is-employment-awol,
+.bei-chip.is-employment-terminated,
+.bei-chip.is-employment-suspended,
+.bei-chip.is-employment-inactive {
+  border-color: rgba(252, 165, 165, 0.5);
+  background: rgba(252, 165, 165, 0.14);
+  color: #fecaca;
+}
+
+.bei-card-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  padding: 5px 10px;
+  border: 1px solid var(--bei-line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--bei-accent);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.bei-card-action:hover { background: var(--bei-accent-soft); }
+
 .bei-photo-error {
   display: block;
   margin-top: 8px;

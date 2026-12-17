@@ -1,5 +1,21 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ChevronRight, Search, Users } from 'lucide-react'
+import {
+	ArrowLeft,
+	Briefcase,
+	Cake,
+	Camera,
+	ChevronRight,
+	IdCard,
+	Mail,
+	MapPin,
+	Pencil,
+	Phone,
+	Search,
+	ShieldCheck,
+	User,
+	Users,
+	Wallet
+} from 'lucide-react'
 import {
 	createTafiAdminEmployee,
 	listTafiAdminAttendance,
@@ -103,10 +119,6 @@ function formatDailyRate(value) {
 	}).format(Number(value))
 }
 
-function displayValue(value) {
-	return value || 'Not provided'
-}
-
 function getEmployeeProfile(employee) {
 	return {
 		address: employee.address ?? '',
@@ -206,6 +218,29 @@ const getAvatarPalette = (id) => {
 
 function StatusPill({ label }) {
 	return <span className={`bei-status is-${statusTone(label)}`}>{label}</span>
+}
+
+function InfoCard({ icon: Icon, title, action, children, className = '' }) {
+	return (
+		<section className={`bei-card ${className}`}>
+			<header className="bei-card-head">
+				<span className="bei-card-icon"><Icon size={16} aria-hidden="true" /></span>
+				<h4>{title}</h4>
+				{action || null}
+			</header>
+			{children}
+		</section>
+	)
+}
+
+function InfoField({ label, value, icon: Icon, wide = false }) {
+	const isEmpty = !value || value === 'Not provided' || value === 'Not specified' || value === '—'
+	return (
+		<div className={`bei-field${wide ? ' is-wide' : ''}`}>
+			<dt>{Icon && <Icon size={13} aria-hidden="true" />}{label}</dt>
+			<dd className={isEmpty ? 'is-empty' : ''}>{isEmpty ? 'Not provided' : value}</dd>
+		</div>
+	)
 }
 
 export default function TafiEmployee({ sessionToken, readOnly = false }) {
@@ -801,6 +836,7 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 	}))
 	const attendanceRate = Math.round((monthlyAttendance.present / attendanceDaysInMonth) * 100)
 	const attendanceRemark = getAttendanceRemark(attendanceRate)
+	const attendanceStat = (value) => (isLoadingAttendanceHistory ? '…' : attendanceHistoryError ? '—' : value)
 	const currentEmployeePhoto = employeePhotoState?.sessionToken === sessionToken
 		&& employeePhotoState?.employeeId === selectedEmployee?.employee_id
 		? employeePhotoState
@@ -875,9 +911,9 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 
 			<section className="tafi-employee-results" aria-labelledby="tafi-employee-heading">
 				{selectedEmployee ? (
-					<article className="employee-info-shell">
-						<header className="employee-profile-header">
-							<button type="button" className="employee-back-button" onClick={() => {
+					<section className="bei">
+						<header className="bei-profile-hero">
+							<button type="button" className="bei-back" onClick={() => {
 								setSelectedEmployeeId(null)
 								setIsEditingProfile(false)
 								setIsEditingIdentity(false)
@@ -885,26 +921,24 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 								setDailyRateError('')
 								setDailyRateMessage('')
 							}}>
-								Back to employees
+								<ArrowLeft size={15} aria-hidden="true" /> All employees
 							</button>
-							<div className="employee-profile-identity">
-								<div className="employee-profile-photo">
+							<div className="bei-profile-main">
+								<div className="bei-profile-photo">
 									{currentEmployeePhoto?.imageUrl ? (
 										<button
 											type="button"
-											className="employee-profile-avatar employee-profile-avatar-clickable"
+											className="bei-profile-avatar is-photo"
 											aria-label={`View larger profile photo of ${selectedEmployee.employee_name}`}
 											onClick={() => setIsEmployeePhotoExpanded(true)}
 										>
 											<img src={currentEmployeePhoto.imageUrl} alt="" />
 										</button>
 									) : (
-										<span className="employee-profile-avatar">
-											{selectedEmployee.employee_name?.charAt(0) || '?'}
-										</span>
+										<span className={`bei-profile-avatar ${getAvatarPalette(selectedEmployee.employee_code)}`}>{getInitials(selectedEmployee.employee_name)}</span>
 									)}
 									{!readOnly && (
-										<label className="employee-profile-photo-upload">
+										<label className="bei-photo-upload">
 											<input
 												type="file"
 												accept="image/jpeg,image/png,image/webp"
@@ -912,33 +946,53 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 												disabled={!sessionToken || currentEmployeePhoto?.isSaving}
 												onChange={uploadEmployeePhoto}
 											/>
-											{currentEmployeePhoto?.isSaving ? 'Uploading…' : 'Upload photo'}
+											<Camera size={13} aria-hidden="true" /> {currentEmployeePhoto?.isSaving ? 'Uploading…' : 'Change photo'}
 										</label>
 									)}
-									{currentEmployeePhoto?.error && (
-										<span className="employee-profile-photo-feedback error" role="alert">
-											{currentEmployeePhoto.error}
+								</div>
+								<div className="bei-profile-identity">
+									<p className="bei-eyebrow">Employee profile · {selectedEmployee.branch_name === 'TAFI - HO' ? 'TAFI' : selectedEmployee.branch_name}</p>
+									<h3>{selectedEmployee.employee_name}</h3>
+									<div className="bei-chips">
+										<span className="bei-chip"><IdCard size={13} aria-hidden="true" /> {selectedEmployee.employee_code}</span>
+										<span className="bei-chip"><Briefcase size={13} aria-hidden="true" /> {selectedEmployee.employee_position || 'No position'}</span>
+										{selectedEmployee.employment_classification && (
+											<span className="bei-chip is-gold"><ShieldCheck size={13} aria-hidden="true" /> {selectedEmployee.employment_classification}</span>
+										)}
+										<span className={`bei-chip is-employment-${selectedEmployee.employment_status}`}>
+											{employmentStatusLabels[selectedEmployee.employment_status] ?? selectedEmployee.employment_status}
 										</span>
+										{!readOnly && !isEditingIdentity && (
+											<button
+												type="button"
+												className="bei-chip is-action"
+												onClick={() => {
+													setIdentityForm({
+														employeeCode: selectedEmployee.employee_code,
+														name: selectedEmployee.employee_name,
+														position: selectedEmployee.employee_position
+													})
+													setIdentityError('')
+													setIdentityMessage('')
+													setIsEditingIdentity(true)
+												}}
+											>
+												<Pencil size={13} aria-hidden="true" /> Edit name, ID or position
+											</button>
+										)}
+									</div>
+									{currentEmployeePhoto?.error && (
+										<span className="bei-photo-error" role="alert">{currentEmployeePhoto.error}</span>
 									)}
 									{currentEmployeePhoto?.message && (
-										<span className="employee-profile-photo-feedback" role="status">
-											{currentEmployeePhoto.message}
-										</span>
+										<span className="bei-photo-message" role="status">{currentEmployeePhoto.message}</span>
 									)}
 								</div>
-								<div>
-									<p className="employee-info-eyebrow">Employee profile</p>
-									<h3>{selectedEmployee.employee_name}</h3>
-									<p>
-										{selectedEmployee.employee_code}
-										<span aria-hidden="true"> · </span>
-										{selectedEmployee.employee_position}
-									</p>
+								<div className="bei-today">
+									<span>Today</span>
+									<StatusPill label={todayStatusOf(selectedEmployee)} />
 								</div>
 							</div>
-							<span className={`tafi-employee-status ${selectedEmployee.employment_status}`}>
-								{employmentStatusLabels[selectedEmployee.employment_status] ?? selectedEmployee.employment_status}
-							</span>
 						</header>
 						{isEmployeePhotoExpanded && currentEmployeePhoto?.imageUrl && (
 							<div
@@ -961,32 +1015,8 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 							</div>
 						)}
 
-						<section className="employee-detail-panel employee-personal-details">
-							<div className="employee-detail-panel-heading employee-personal-heading">
-								<div>
-									<h4>Employee identification</h4>
-									<p>{readOnly ? 'Employee name, ID, and position.' : 'Update the employee name, ID, or position.'}</p>
-								</div>
-								{!readOnly && !isEditingIdentity && (
-									<button
-										type="button"
-										className="add-employee-button"
-										onClick={() => {
-											setIdentityForm({
-												employeeCode: selectedEmployee.employee_code,
-												name: selectedEmployee.employee_name,
-												position: selectedEmployee.employee_position
-											})
-											setIdentityError('')
-											setIdentityMessage('')
-											setIsEditingIdentity(true)
-										}}
-									>
-										Edit employee information
-									</button>
-								)}
-							</div>
-							{!readOnly && isEditingIdentity ? (
+						{!readOnly && isEditingIdentity && (
+							<InfoCard icon={IdCard} title="Edit name, employee ID and position">
 								<form className="employee-personal-form" onSubmit={saveEmployeeIdentity}>
 									<label>
 										<span>Employee ID</span>
@@ -1041,608 +1071,560 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 										</button>
 									</div>
 								</form>
-							) : (
-								<>
-									<dl className="employee-profile-fields">
-										<div className="employee-profile-field">
-											<dt>Employee ID</dt>
-											<dd>{selectedEmployee.employee_code}</dd>
-										</div>
-										<div className="employee-profile-field">
-											<dt>Name</dt>
-											<dd>{selectedEmployee.employee_name}</dd>
-										</div>
-										<div className="employee-profile-field">
-											<dt>Position</dt>
-											<dd>{selectedEmployee.employee_position}</dd>
-										</div>
-									</dl>
-									{identityMessage && <p className="employee-personal-saved" role="status">{identityMessage}</p>}
-								</>
-							)}
-						</section>
+							</InfoCard>
+						)}
+						{identityMessage && <p className="employee-personal-saved" role="status">{identityMessage}</p>}
 
-						<div className="employee-detail-summary">
-							<div className="employee-detail-stat">
-								<span>Branch</span>
-								<strong>{selectedEmployee.branch_name}</strong>
+						<div className="bei-stats" aria-label={`${formatMonth(attendanceMonth)} summary`}>
+							<div className="bei-stat is-present">
+								<span>Present days</span>
+								<strong>{attendanceStat(monthlyAttendance.present)}</strong>
+								<small>{formatMonth(attendanceMonth)}</small>
 							</div>
-							<div className="employee-detail-stat">
+							<div className="bei-stat is-late">
+								<span>Late</span>
+								<strong>{attendanceStat(monthlyAttendance.late)}</strong>
+								<small>days this month</small>
+							</div>
+							<div className="bei-stat is-absent">
+								<span>Absent</span>
+								<strong>{attendanceStat(monthlyAttendance.absent)}</strong>
+								<small>days this month</small>
+							</div>
+							<div className="bei-stat is-rate">
+								<span>Attendance rate</span>
+								<strong>{attendanceStat(`${attendanceRate}%`)}</strong>
+								<small>{attendanceStat(attendanceRemark)}</small>
+							</div>
+							<div className="bei-stat is-pay">
 								<span>Daily rate</span>
 								<strong>{formatDailyRate(selectedEmployee.daily_rate)}</strong>
-							</div>
-							<div className="employee-detail-stat">
-								<span>Employment type</span>
-								<strong>{displayValue(selectedEmployee.employment_classification)}</strong>
-							</div>
-							<div className="employee-detail-stat">
-								<span>Employee status</span>
-								<strong>
-									{employmentStatusLabels[selectedEmployee.employment_status] ?? selectedEmployee.employment_status}
-								</strong>
-								<small>Effective date: {formatDate(selectedEmployee.employment_status_date)}</small>
+								<small>basic pay per day</small>
 							</div>
 						</div>
 
-						<section className="employee-detail-panel employee-personal-details">
-							<div className="employee-detail-panel-heading employee-personal-heading">
-								<div>
-									<h4>Personal and employment information</h4>
-									<p>Personal details, identity, and government contribution information.</p>
+						{!readOnly && isEditingProfile ? (
+							<InfoCard icon={User} title="Edit personal and employment information">
+							<form className="employee-personal-form" onSubmit={saveEmployeeProfile}>
+								<label className="employee-personal-address">
+									<span>Address</span>
+									<textarea
+										rows="2"
+										value={profileForm.address}
+										onChange={(event) => updateProfileField('address', event.target.value)}
+									/>
+								</label>
+								<label>
+									<span>Place of birth</span>
+									<input
+										value={profileForm.placeOfBirth}
+										onChange={(event) => updateProfileField('placeOfBirth', event.target.value)}
+									/>
+								</label>
+								<label>
+									<span>Gender</span>
+									<select
+										value={profileForm.gender}
+										onChange={(event) => updateProfileField('gender', event.target.value)}
+									>
+										<option value="">Not specified</option>
+										<option value="Female">Female</option>
+										<option value="Male">Male</option>
+										<option value="Other">Other</option>
+										<option value="Prefer not to say">Prefer not to say</option>
+									</select>
+								</label>
+								<label>
+									<span>Civil status</span>
+									<select
+										value={profileForm.civilStatus}
+										onChange={(event) => updateProfileField('civilStatus', event.target.value)}
+									>
+										<option value="">Not specified</option>
+										<option value="Single">Single</option>
+										<option value="Married">Married</option>
+										<option value="Widowed">Widowed</option>
+										<option value="Separated">Separated</option>
+									</select>
+								</label>
+								<label>
+									<span>Birthday</span>
+									<input
+										type="date"
+										max={todayDateKey}
+										value={profileForm.birthday}
+										onChange={(event) => updateProfileField('birthday', event.target.value)}
+									/>
+								</label>
+								<div className="employee-personal-value">
+									<span>Age</span>
+									<strong>{getAge(profileForm.birthday)}</strong>
 								</div>
-								{!readOnly && !isEditingProfile && (
+								<label>
+									<span>Email</span>
+									<input
+										type="email"
+										value={profileForm.email}
+										onChange={(event) => updateProfileField('email', event.target.value)}
+									/>
+								</label>
+								<label>
+									<span>Phone</span>
+									<input
+										type="tel"
+										value={profileForm.phone}
+										onChange={(event) => updateProfileField('phone', event.target.value)}
+									/>
+								</label>
+								<label>
+									<span>TIN</span>
+									<input
+										value={profileForm.tinNumber}
+										onChange={(event) => updateProfileField('tinNumber', event.target.value)}
+										autoComplete="off"
+									/>
+								</label>
+								<label>
+									<span>SSS number</span>
+									<input
+										value={profileForm.sssNumber}
+										onChange={(event) => updateProfileField('sssNumber', event.target.value)}
+										autoComplete="off"
+									/>
+								</label>
+								<label>
+									<span>Pag-IBIG number</span>
+									<input
+										value={profileForm.pagibigNumber}
+										onChange={(event) => updateProfileField('pagibigNumber', event.target.value)}
+										autoComplete="off"
+									/>
+								</label>
+								<label>
+									<span>PhilHealth number</span>
+									<input
+										value={profileForm.philhealthNumber}
+										onChange={(event) => updateProfileField('philhealthNumber', event.target.value)}
+										autoComplete="off"
+									/>
+								</label>
+								<label>
+									<span>Employee status</span>
+									<select
+										value={profileForm.employmentStatus}
+										onChange={(event) => updateProfileField('employmentStatus', event.target.value)}
+										required
+									>
+										<option value="active">Active</option>
+										<option value="resign">Resign</option>
+										<option value="awol">AWOL</option>
+										<option value="terminated">Terminated</option>
+										<option value="suspended">Suspended</option>
+										{profileForm.employmentStatus === 'inactive' && (
+											<option value="inactive">Inactive (legacy)</option>
+										)}
+									</select>
+								</label>
+								<label>
+									<span>Employee status effective date</span>
+									<input
+										type="date"
+										max={todayDateKey}
+										value={profileForm.employmentStatusDate}
+										onChange={(event) => updateProfileField('employmentStatusDate', event.target.value)}
+									/>
+								</label>
+								<label>
+									<span>Employment classification</span>
+									<select
+										value={profileForm.employmentClassification}
+										onChange={(event) => updateProfileField('employmentClassification', event.target.value)}
+										required
+									>
+										<option value="">Select employment classification</option>
+										<option value="Regular">Regular</option>
+										<option value="Probationary">Probationary</option>
+										<option value="Trainee">Trainee</option>
+										<option value="OnCall">OnCall</option>
+									</select>
+								</label>
+								<fieldset className="employee-emergency-contact-box">
+									<legend>Emergency contact</legend>
+									<label>
+										<span>Contact name</span>
+										<input
+											value={profileForm.emergencyContactName}
+											onChange={(event) => updateProfileField('emergencyContactName', event.target.value)}
+											autoComplete="off"
+										/>
+									</label>
+									<label>
+										<span>Contact number</span>
+										<input
+											type="tel"
+											value={profileForm.emergencyContactNumber}
+											onChange={(event) => updateProfileField('emergencyContactNumber', event.target.value)}
+											autoComplete="off"
+										/>
+									</label>
+									<label>
+										<span>Relationship</span>
+										<select
+											value={profileForm.emergencyContactRelationship}
+											onChange={(event) => updateProfileField('emergencyContactRelationship', event.target.value)}
+										>
+											<option value="">Select relationship</option>
+											<option value="Parents">Parents</option>
+											<option value="Guardian">Guardian</option>
+											<option value="Sibling">Sibling</option>
+											<option value="Child">Child</option>
+											<option value="Relatives">Relatives</option>
+											<option value="Spouse">Spouse</option>
+										</select>
+									</label>
+								</fieldset>
+								<div className="employee-employment-history-form">
+									<div>
+										<h5>Employment record</h5>
+										<p>Enter the effective date for each employment stage.</p>
+									</div>
+									<label>
+										<span>Trainee / date hired</span>
+										<input
+											type="date"
+											max={todayDateKey}
+											value={profileForm.hireDate}
+											onChange={(event) => updateProfileField('hireDate', event.target.value)}
+										/>
+									</label>
+									<label>
+										<span>Probationary start date</span>
+										<input
+											type="date"
+											max={todayDateKey}
+											min={profileForm.hireDate || undefined}
+											value={profileForm.probationaryDate}
+											onChange={(event) => updateProfileField('probationaryDate', event.target.value)}
+										/>
+									</label>
+									<label>
+										<span>Regular start date</span>
+										<input
+											type="date"
+											max={todayDateKey}
+											min={profileForm.probationaryDate || profileForm.hireDate || undefined}
+											value={profileForm.regularDate}
+											onChange={(event) => updateProfileField('regularDate', event.target.value)}
+										/>
+									</label>
+								</div>
+								<div className="employee-personal-actions">
+									{profileError && <p className="add-employee-error" role="alert">{profileError}</p>}
 									<button
 										type="button"
-										className="add-employee-button"
+										className="employee-profile-cancel"
+										disabled={isSavingProfile}
 										onClick={() => {
 											setProfileForm(getEmployeeProfile(selectedEmployee))
 											setProfileError('')
-											setProfileMessage('')
-											setIsEditingProfile(true)
+											setIsEditingProfile(false)
 										}}
 									>
-										Edit information
+										Cancel
 									</button>
-								)}
-							</div>
-
-							{!readOnly && isEditingProfile ? (
-								<form className="employee-personal-form" onSubmit={saveEmployeeProfile}>
-									<label className="employee-personal-address">
-										<span>Address</span>
-										<textarea
-											rows="2"
-											value={profileForm.address}
-											onChange={(event) => updateProfileField('address', event.target.value)}
-										/>
-									</label>
-									<label>
-										<span>Place of birth</span>
-										<input
-											value={profileForm.placeOfBirth}
-											onChange={(event) => updateProfileField('placeOfBirth', event.target.value)}
-										/>
-									</label>
-									<label>
-										<span>Gender</span>
-										<select
-											value={profileForm.gender}
-											onChange={(event) => updateProfileField('gender', event.target.value)}
-										>
-											<option value="">Not specified</option>
-											<option value="Female">Female</option>
-											<option value="Male">Male</option>
-											<option value="Other">Other</option>
-											<option value="Prefer not to say">Prefer not to say</option>
-										</select>
-									</label>
-									<label>
-										<span>Civil status</span>
-										<select
-											value={profileForm.civilStatus}
-											onChange={(event) => updateProfileField('civilStatus', event.target.value)}
-										>
-											<option value="">Not specified</option>
-											<option value="Single">Single</option>
-											<option value="Married">Married</option>
-											<option value="Widowed">Widowed</option>
-											<option value="Separated">Separated</option>
-										</select>
-									</label>
-									<label>
-										<span>Birthday</span>
-										<input
-											type="date"
-											max={todayDateKey}
-											value={profileForm.birthday}
-											onChange={(event) => updateProfileField('birthday', event.target.value)}
-										/>
-									</label>
-									<div className="employee-personal-value">
-										<span>Age</span>
-										<strong>{getAge(profileForm.birthday)}</strong>
-									</div>
-									<label>
-										<span>Email</span>
-										<input
-											type="email"
-											value={profileForm.email}
-											onChange={(event) => updateProfileField('email', event.target.value)}
-										/>
-									</label>
-									<label>
-										<span>Phone</span>
-										<input
-											type="tel"
-											value={profileForm.phone}
-											onChange={(event) => updateProfileField('phone', event.target.value)}
-										/>
-									</label>
-									<label>
-										<span>TIN</span>
-										<input
-											value={profileForm.tinNumber}
-											onChange={(event) => updateProfileField('tinNumber', event.target.value)}
-											autoComplete="off"
-										/>
-									</label>
-									<label>
-										<span>SSS number</span>
-										<input
-											value={profileForm.sssNumber}
-											onChange={(event) => updateProfileField('sssNumber', event.target.value)}
-											autoComplete="off"
-										/>
-									</label>
-									<label>
-										<span>Pag-IBIG number</span>
-										<input
-											value={profileForm.pagibigNumber}
-											onChange={(event) => updateProfileField('pagibigNumber', event.target.value)}
-											autoComplete="off"
-										/>
-									</label>
-									<label>
-										<span>PhilHealth number</span>
-										<input
-											value={profileForm.philhealthNumber}
-											onChange={(event) => updateProfileField('philhealthNumber', event.target.value)}
-											autoComplete="off"
-										/>
-									</label>
-									<label>
-										<span>Employee status</span>
-										<select
-											value={profileForm.employmentStatus}
-											onChange={(event) => updateProfileField('employmentStatus', event.target.value)}
-											required
-										>
-											<option value="active">Active</option>
-											<option value="resign">Resign</option>
-											<option value="awol">AWOL</option>
-											<option value="terminated">Terminated</option>
-											<option value="suspended">Suspended</option>
-											{profileForm.employmentStatus === 'inactive' && (
-												<option value="inactive">Inactive (legacy)</option>
-											)}
-										</select>
-									</label>
-									<label>
-										<span>Employee status effective date</span>
-										<input
-											type="date"
-											max={todayDateKey}
-											value={profileForm.employmentStatusDate}
-											onChange={(event) => updateProfileField('employmentStatusDate', event.target.value)}
-										/>
-									</label>
-									<label>
-										<span>Employment classification</span>
-										<select
-											value={profileForm.employmentClassification}
-											onChange={(event) => updateProfileField('employmentClassification', event.target.value)}
-											required
-										>
-											<option value="">Select employment classification</option>
-											<option value="Regular">Regular</option>
-											<option value="Probationary">Probationary</option>
-											<option value="Trainee">Trainee</option>
-											<option value="OnCall">OnCall</option>
-										</select>
-									</label>
-									<fieldset className="employee-emergency-contact-box">
-										<legend>Emergency contact</legend>
-										<label>
-											<span>Contact name</span>
-											<input
-												value={profileForm.emergencyContactName}
-												onChange={(event) => updateProfileField('emergencyContactName', event.target.value)}
-												autoComplete="off"
-											/>
-										</label>
-										<label>
-											<span>Contact number</span>
-											<input
-												type="tel"
-												value={profileForm.emergencyContactNumber}
-												onChange={(event) => updateProfileField('emergencyContactNumber', event.target.value)}
-												autoComplete="off"
-											/>
-										</label>
-										<label>
-											<span>Relationship</span>
-											<select
-												value={profileForm.emergencyContactRelationship}
-												onChange={(event) => updateProfileField('emergencyContactRelationship', event.target.value)}
-											>
-												<option value="">Select relationship</option>
-												<option value="Parents">Parents</option>
-												<option value="Guardian">Guardian</option>
-												<option value="Sibling">Sibling</option>
-												<option value="Child">Child</option>
-												<option value="Relatives">Relatives</option>
-												<option value="Spouse">Spouse</option>
-											</select>
-										</label>
-									</fieldset>
-									<div className="employee-employment-history-form">
-										<div>
-											<h5>Employment record</h5>
-											<p>Enter the effective date for each employment stage.</p>
-										</div>
-										<label>
-											<span>Trainee / date hired</span>
-											<input
-												type="date"
-												max={todayDateKey}
-												value={profileForm.hireDate}
-												onChange={(event) => updateProfileField('hireDate', event.target.value)}
-											/>
-										</label>
-										<label>
-											<span>Probationary start date</span>
-											<input
-												type="date"
-												max={todayDateKey}
-												min={profileForm.hireDate || undefined}
-												value={profileForm.probationaryDate}
-												onChange={(event) => updateProfileField('probationaryDate', event.target.value)}
-											/>
-										</label>
-										<label>
-											<span>Regular start date</span>
-											<input
-												type="date"
-												max={todayDateKey}
-												min={profileForm.probationaryDate || profileForm.hireDate || undefined}
-												value={profileForm.regularDate}
-												onChange={(event) => updateProfileField('regularDate', event.target.value)}
-											/>
-										</label>
-									</div>
-									<div className="employee-personal-actions">
-										{profileError && <p className="add-employee-error" role="alert">{profileError}</p>}
-										<button
-											type="button"
-											className="employee-profile-cancel"
-											disabled={isSavingProfile}
-											onClick={() => {
-												setProfileForm(getEmployeeProfile(selectedEmployee))
-												setProfileError('')
-												setIsEditingProfile(false)
-											}}
-										>
-											Cancel
-										</button>
-										<button type="submit" className="add-employee-submit" disabled={isSavingProfile}>
-											{isSavingProfile ? 'Saving…' : 'Save employee information'}
-										</button>
-									</div>
-								</form>
-							) : (
-								<>
-							<dl className="employee-profile-fields">
-								<div className="employee-profile-field employee-profile-address">
-									<dt>Address</dt>
-									<dd>{displayValue(selectedEmployee.address)}</dd>
+									<button type="submit" className="add-employee-submit" disabled={isSavingProfile}>
+										{isSavingProfile ? 'Saving…' : 'Save employee information'}
+									</button>
 								</div>
-								<div className="employee-profile-field">
-									<dt>Place of birth</dt>
-									<dd>{displayValue(selectedEmployee.place_of_birth)}</dd>
-								</div>
-								<div className="employee-profile-field">
-									<dt>Gender</dt>
-									<dd>{displayValue(selectedEmployee.gender)}</dd>
-								</div>
-								<div className="employee-profile-field">
-									<dt>Civil status</dt>
-									<dd>{displayValue(selectedEmployee.civil_status)}</dd>
-								</div>
-								<div className="employee-profile-field">
-									<dt>Birthday</dt>
-									<dd>{formatDate(selectedEmployee.birthday)}</dd>
-								</div>
-								<div className="employee-profile-field">
-									<dt>Age</dt>
-									<dd>{getAge(selectedEmployee.birthday)}</dd>
-								</div>
-								<div className="employee-profile-field">
-									<dt>Email</dt>
-									<dd>{displayValue(selectedEmployee.email)}</dd>
-								</div>
-								<div className="employee-profile-field">
-									<dt>Phone</dt>
-									<dd>{displayValue(selectedEmployee.phone)}</dd>
-								</div>
-								<div className="employee-profile-field">
-									<dt>TIN</dt>
-									<dd>{displayValue(selectedEmployee.tin_number)}</dd>
-								</div>
-								<div className="employee-profile-field">
-									<dt>SSS number</dt>
-									<dd>{displayValue(selectedEmployee.sss_number)}</dd>
-								</div>
-								<div className="employee-profile-field">
-									<dt>Pag-IBIG number</dt>
-									<dd>{displayValue(selectedEmployee.pagibig_number)}</dd>
-								</div>
-								<div className="employee-profile-field">
-									<dt>PhilHealth number</dt>
-									<dd>{displayValue(selectedEmployee.philhealth_number)}</dd>
-								</div>
-							</dl>
-
-							<section className="employee-emergency-contact-box employee-emergency-contact-summary">
-								<h5>Emergency contact</h5>
-								<dl className="employee-profile-fields">
-									<div className="employee-profile-field">
-										<dt>Contact name</dt>
-										<dd>{displayValue(selectedEmployee.emergency_contact_name)}</dd>
-									</div>
-									<div className="employee-profile-field">
-										<dt>Contact number</dt>
-										<dd>{displayValue(selectedEmployee.emergency_contact_number)}</dd>
-									</div>
-									<div className="employee-profile-field">
-										<dt>Relationship</dt>
-										<dd>{displayValue(selectedEmployee.emergency_contact_relationship)}</dd>
-									</div>
-								</dl>
-							</section>
-
-							<div className="employee-employment-history">
-								<h5>Employment record</h5>
-								<div>
-									<div>
-										<span>Trainee / date hired</span>
-										<strong>{formatDate(selectedEmployee.hire_date)}</strong>
-									</div>
-									<div>
-										<span>Probationary</span>
-										<strong>{formatDate(selectedEmployee.probationary_start_date)}</strong>
-									</div>
-									<div>
-										<span>Regular</span>
-										<strong>{formatDate(selectedEmployee.regular_start_date)}</strong>
-									</div>
-								</div>
-							</div>
+							</form>
+							</InfoCard>
+						) : (
+							<>
 							{profileMessage && <p className="employee-personal-saved" role="status">{profileMessage}</p>}
-								</>
-							)}
-						</section>
-
-						<section className="employee-detail-panel employee-personal-details employee-payroll-panel">
-							<div className="employee-detail-panel-heading">
-								<div>
-									<h4>Payroll details</h4>
-									<p>{readOnly ? 'Daily rate used for payroll estimates.' : 'Set the daily rate used for payroll estimates.'}</p>
-								</div>
-								{!readOnly && !isEditingDailyRate && (
-									<button
-										type="button"
-										className="add-employee-button"
-										onClick={() => {
-											setDailyRateInput(selectedEmployee.daily_rate == null
-												? ''
-												: String(selectedEmployee.daily_rate))
-											setDailyRateError('')
-											setDailyRateMessage('')
-											setIsEditingDailyRate(true)
-										}}
+							<div className="bei-columns">
+								<div className="bei-column">
+									<InfoCard
+										icon={User}
+										title="Personal information"
+										action={!readOnly && (
+											<button
+												type="button"
+												className="bei-card-action"
+												onClick={() => {
+													setProfileForm(getEmployeeProfile(selectedEmployee))
+													setProfileError('')
+													setProfileMessage('')
+													setIsEditingProfile(true)
+												}}
+											>
+												<Pencil size={13} aria-hidden="true" /> Edit information
+											</button>
+										)}
 									>
-										Edit daily rate
-									</button>
-								)}
-							</div>
-							{!readOnly && isEditingDailyRate ? (
-								<form className="daily-rate-form" onSubmit={saveEmployeeDailyRate}>
-									<label htmlFor="tafi-employee-daily-rate">Daily rate</label>
-									<div className="daily-rate-input-row">
-										<span>₱</span>
-										<input
-											id="tafi-employee-daily-rate"
-											type="number"
-											min="0"
-											step="0.01"
-											required
-											value={dailyRateInput}
-											onChange={(event) => setDailyRateInput(event.target.value)}
-											placeholder="0.00"
-										/>
-										<button type="submit" className="add-employee-submit" disabled={isSavingDailyRate}>
-											{isSavingDailyRate ? 'Saving…' : 'Save rate'}
-										</button>
-										<button
-											type="button"
-											className="employee-profile-cancel"
-											disabled={isSavingDailyRate}
-											onClick={() => {
-												setDailyRateInput(String(selectedEmployee.daily_rate ?? ''))
-												setDailyRateError('')
-												setIsEditingDailyRate(false)
-											}}
-										>
-											Cancel
-										</button>
-									</div>
-									{dailyRateError && <p className="add-employee-error" role="alert">{dailyRateError}</p>}
-								</form>
-							) : (
-								<div className="employee-payroll-estimate">
-									<span>Current daily rate</span>
-									<strong>{formatDailyRate(selectedEmployee.daily_rate)}</strong>
+										<dl className="bei-fields">
+											<InfoField label="Address" icon={MapPin} value={selectedEmployee.address} wide />
+											<InfoField label="Birthday" icon={Cake} value={selectedEmployee.birthday ? formatDate(selectedEmployee.birthday) : ''} />
+											<InfoField label="Age" value={selectedEmployee.birthday ? `${getAge(selectedEmployee.birthday)} years old` : ''} />
+											<InfoField label="Place of birth" value={selectedEmployee.place_of_birth} />
+											<InfoField label="Gender" value={selectedEmployee.gender} />
+											<InfoField label="Civil status" value={selectedEmployee.civil_status} />
+											<InfoField label="Phone" icon={Phone} value={selectedEmployee.phone} />
+											<InfoField label="Email" icon={Mail} value={selectedEmployee.email} wide />
+										</dl>
+									</InfoCard>
+									<InfoCard icon={IdCard} title="Government IDs">
+										<dl className="bei-fields is-ids">
+											<InfoField label="TIN" value={selectedEmployee.tin_number} />
+											<InfoField label="SSS" value={selectedEmployee.sss_number} />
+											<InfoField label="Pag-IBIG" value={selectedEmployee.pagibig_number} />
+											<InfoField label="PhilHealth" value={selectedEmployee.philhealth_number} />
+										</dl>
+									</InfoCard>
+									<InfoCard icon={Wallet} title="Weekly contributions">
+										{isLoadingEmployeeContribution ? (
+											<p className="employee-detail-empty" role="status">Loading weekly contributions…</p>
+										) : employeeContributionError ? (
+											<p className="employee-detail-empty error" role="alert">
+												Could not load weekly contributions: {employeeContributionError}
+											</p>
+										) : employeeContribution ? (
+											<dl className="employee-profile-fields">
+												<div className="employee-profile-field">
+													<dt>SSS / week</dt>
+													<dd>{formatDailyRate(employeeContribution.sss)}</dd>
+												</div>
+												<div className="employee-profile-field">
+													<dt>PhilHealth / week</dt>
+													<dd>{formatDailyRate(employeeContribution.philhealth)}</dd>
+												</div>
+												<div className="employee-profile-field">
+													<dt>Pag-IBIG / week</dt>
+													<dd>{formatDailyRate(employeeContribution.pagibig)}</dd>
+												</div>
+											</dl>
+										) : (
+											<p className="employee-detail-empty">
+												No weekly contributions have been saved for this employee.
+											</p>
+										)}
+									</InfoCard>
 								</div>
-							)}
-							{dailyRateMessage && <p className="employee-personal-saved" role="status">{dailyRateMessage}</p>}
-						</section>
-
-						<TafiEmployeeDocuments
-							sessionToken={sessionToken}
-							employeeId={selectedEmployee.employee_id}
-							readOnly={readOnly}
-						/>
-
-						<section className="employee-detail-panel employee-personal-details">
-							<div className="employee-detail-panel-heading">
-								<div>
-									<h4>Weekly contributions</h4>
-									<p>Mandatory contributions saved for this employee.</p>
-								</div>
-							</div>
-							{isLoadingEmployeeContribution ? (
-								<p className="employee-detail-empty" role="status">Loading weekly contributions…</p>
-							) : employeeContributionError ? (
-								<p className="employee-detail-empty error" role="alert">
-									Could not load weekly contributions: {employeeContributionError}
-								</p>
-							) : employeeContribution ? (
-								<dl className="employee-profile-fields">
-									<div className="employee-profile-field">
-										<dt>SSS / week</dt>
-										<dd>{formatDailyRate(employeeContribution.sss)}</dd>
-									</div>
-									<div className="employee-profile-field">
-										<dt>PhilHealth / week</dt>
-										<dd>{formatDailyRate(employeeContribution.philhealth)}</dd>
-									</div>
-									<div className="employee-profile-field">
-										<dt>Pag-IBIG / week</dt>
-										<dd>{formatDailyRate(employeeContribution.pagibig)}</dd>
-									</div>
-								</dl>
-							) : (
-								<p className="employee-detail-empty">
-									No weekly contributions have been saved for this employee.
-								</p>
-							)}
-						</section>
-
-						<section className="employee-detail-panel tafi-employee-attendance-record">
-							<div className="employee-detail-panel-heading">
-								<div>
-									<h4>Attendance record</h4>
-									<p>{formatMonth(attendanceMonth)} · Monthly day-by-day record</p>
-								</div>
-								<label className="employee-attendance-month-filter">
-									<span>Month</span>
-									<input
-										type="month"
-										value={attendanceMonth}
-										onChange={(event) => setAttendanceMonth(event.target.value || currentMonthKey)}
-									/>
-								</label>
-							</div>
-							<div className="employee-attendance-legend">
-								{recordLegend.map(({ className, label }) => (
-									<span key={className}><i className={className} /> {label}</span>
-								))}
-							</div>
-							{isLoadingAttendanceHistory ? (
-								<p className="employee-detail-empty" role="status">Loading attendance records…</p>
-							) : attendanceHistoryError ? (
-								<p className="employee-detail-empty error" role="alert">
-									Could not load attendance records: {attendanceHistoryError}
-								</p>
-							) : (
-								<>
-									{selectedEmployee.branch_name !== 'TAFI - HO' && (
-										<div className="employee-shift-month-record">
-											<div className="employee-shift-month-heading">
-												<h5>Shift month record</h5>
-												<span>{formatMonth(attendanceMonth)}</span>
-											</div>
-											<div className="employee-shift-month-grid">
-												{monthlyShiftCounts.map((shift) => (
-													<div className="employee-shift-month-card" key={shift.value}>
-														<span>{shift.label}</span>
-														<strong>{shift.total}</strong>
-														<small>{shift.total === 1 ? 'shift' : 'shifts'}</small>
+								<div className="bei-column">
+									<InfoCard icon={Briefcase} title="Employment">
+										<dl className="bei-fields">
+											<InfoField label="Branch" value={selectedEmployee.branch_name === 'TAFI - HO' ? 'TAFI' : selectedEmployee.branch_name} />
+											<InfoField label="Position" value={selectedEmployee.employee_position} />
+											<InfoField label="Employment type" value={selectedEmployee.employment_classification} />
+											<InfoField
+												label="Employee status"
+												value={`${employmentStatusLabels[selectedEmployee.employment_status] ?? selectedEmployee.employment_status}${selectedEmployee.employment_status_date ? ` · since ${formatDate(selectedEmployee.employment_status_date)}` : ''}`}
+											/>
+										</dl>
+										<ol className="bei-timeline" aria-label="Employment record">
+											{[
+												{ label: 'Trainee / hired', date: selectedEmployee.hire_date },
+												{ label: 'Probationary', date: selectedEmployee.probationary_start_date },
+												{ label: 'Regular', date: selectedEmployee.regular_start_date }
+											].map((step) => (
+												<li key={step.label} className={step.date ? 'is-done' : ''}>
+													<span className="bei-timeline-dot" aria-hidden="true" />
+													<div>
+														<strong>{step.label}</strong>
+														<small>{step.date ? formatDate(step.date) : 'Not yet'}</small>
 													</div>
-												))}
+												</li>
+											))}
+										</ol>
+									</InfoCard>
+									<InfoCard icon={Phone} title="Emergency contact" className="is-emergency">
+										<dl className="bei-fields">
+											<InfoField label="Contact name" value={selectedEmployee.emergency_contact_name} wide />
+											<InfoField label="Contact number" icon={Phone} value={selectedEmployee.emergency_contact_number} />
+											<InfoField label="Relationship" value={selectedEmployee.emergency_contact_relationship} />
+										</dl>
+									</InfoCard>
+									<InfoCard
+										icon={Wallet}
+										title="Payroll"
+										action={!readOnly && !isEditingDailyRate && (
+											<button
+												type="button"
+												className="bei-card-action"
+												onClick={() => {
+													setDailyRateInput(selectedEmployee.daily_rate == null
+														? ''
+														: String(selectedEmployee.daily_rate))
+													setDailyRateError('')
+													setDailyRateMessage('')
+													setIsEditingDailyRate(true)
+												}}
+											>
+												<Pencil size={13} aria-hidden="true" /> Edit daily rate
+											</button>
+										)}
+									>
+										{!readOnly && isEditingDailyRate ? (
+										<form className="daily-rate-form" onSubmit={saveEmployeeDailyRate}>
+											<label htmlFor="tafi-employee-daily-rate">Daily rate</label>
+											<div className="daily-rate-input-row">
+												<span>₱</span>
+												<input
+													id="tafi-employee-daily-rate"
+													type="number"
+													min="0"
+													step="0.01"
+													required
+													value={dailyRateInput}
+													onChange={(event) => setDailyRateInput(event.target.value)}
+													placeholder="0.00"
+												/>
+												<button type="submit" className="add-employee-submit" disabled={isSavingDailyRate}>
+													{isSavingDailyRate ? 'Saving…' : 'Save rate'}
+												</button>
+												<button
+													type="button"
+													className="employee-profile-cancel"
+													disabled={isSavingDailyRate}
+													onClick={() => {
+														setDailyRateInput(String(selectedEmployee.daily_rate ?? ''))
+														setDailyRateError('')
+														setIsEditingDailyRate(false)
+													}}
+												>
+													Cancel
+												</button>
 											</div>
+											{dailyRateError && <p className="add-employee-error" role="alert">{dailyRateError}</p>}
+										</form>
+										) : (
+											<dl className="bei-fields">
+												<InfoField label="Current daily rate" value={formatDailyRate(selectedEmployee.daily_rate)} wide />
+											</dl>
+										)}
+										{dailyRateMessage && <p className="employee-personal-saved" role="status">{dailyRateMessage}</p>}
+									</InfoCard>
+								</div>
+							</div>
+							</>
+						)}
+
+						<div className="bei-section">
+							<TafiEmployeeDocuments
+								sessionToken={sessionToken}
+								employeeId={selectedEmployee.employee_id}
+								readOnly={readOnly}
+							/>
+						</div>
+
+						<div className="bei-section">
+							<div className="employee-detail-columns">
+								<section className="employee-detail-panel tafi-employee-attendance-record">
+									<div className="employee-detail-panel-heading">
+										<div>
+											<h4>Attendance record</h4>
+											<p>{formatMonth(attendanceMonth)} · Monthly day-by-day record</p>
 										</div>
-									)}
-									<div className="employee-attendance-summary">
-										<span>Total present <strong>{monthlyAttendance.present}</strong></span>
-										<span>Late <strong>{monthlyAttendance.late}</strong></span>
-										<span>Absent <strong>{monthlyAttendance.absent}</strong></span>
-										<span>Leave <strong>{monthlyAttendance.leave}</strong></span>
-										<span>Attendance rate <strong>{attendanceRate}%</strong></span>
-										<span>Remarks <strong>{attendanceRemark}</strong></span>
+										<label className="employee-attendance-month-filter">
+											<span>Month</span>
+											<input
+												type="month"
+												value={attendanceMonth}
+												onChange={(event) => setAttendanceMonth(event.target.value || currentMonthKey)}
+											/>
+										</label>
 									</div>
-									{recordsByDate.size === 0 ? (
-										<p className="employee-detail-empty">No attendance records for {formatMonth(attendanceMonth)}.</p>
+									<div className="employee-attendance-legend">
+										{recordLegend.map(({ className, label }) => (
+											<span key={className}><i className={className} /> {label}</span>
+										))}
+									</div>
+									{isLoadingAttendanceHistory ? (
+										<p className="employee-detail-empty" role="status">Loading attendance records…</p>
+									) : attendanceHistoryError ? (
+										<p className="employee-detail-empty error" role="alert">
+											Could not load attendance records: {attendanceHistoryError}
+										</p>
 									) : (
-										<div className="employee-attendance-calendar" aria-label={`${formatMonth(attendanceMonth)} attendance calendar`}>
-											{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => (
-												<span className="employee-attendance-weekday" key={day}>{day}</span>
-											))}
-											{Array.from({ length: firstWeekday }, (_, index) => (
-												<span className="employee-attendance-calendar-spacer" key={`spacer-${index}`} />
-											))}
-											{Array.from({ length: attendanceDaysInMonth }, (_, index) => {
-												const day = index + 1
-												const dateKey = `${attendanceMonth}-${String(day).padStart(2, '0')}`
-												const record = recordsByDate.get(dateKey)
-												const status = record?.status
-												const statusDetail = attendanceStatusDetails[status] ?? null
-												const className = statusDetail?.className
-													? ` ${statusDetail.className}`
-													: status ? '' : ' no-record'
-												const lateMinutes = status === 'present_late'
-													? Number(record.late_minutes) || 0
-													: null
-												const shiftLabel = attendanceShiftDetails.find(
-													(shift) => shift.value === record?.shift
-												)?.label
-												const displayedShiftLabel = selectedEmployee.branch_name !== 'TAFI - HO'
-													&& ['present', 'present_late', 'half_day'].includes(status)
-													? shiftLabel
-													: ''
-
-												return (
-													<div
-														className={`employee-attendance-day${className}`}
-														key={dateKey}
-														title={`${dateKey}: ${statusDetail?.description ?? (status ? 'Not marked' : 'No record')}${lateMinutes === null ? '' : `, ${lateMinutes} minutes late`}${displayedShiftLabel ? `, ${displayedShiftLabel}` : ''}`}
-													>
-														<strong>{day}</strong>
-														<span>{lateMinutes === null
-															? statusDetail?.label ?? (status ? 'Not marked' : '—')
-															: `${lateMinutes} min late`}</span>
-														{displayedShiftLabel && (
-															<span className="employee-attendance-day-shift">{displayedShiftLabel}</span>
-														)}
+										<>
+											{selectedEmployee.branch_name !== 'TAFI - HO' && (
+												<div className="employee-shift-month-record">
+													<div className="employee-shift-month-heading">
+														<h5>Shift month record</h5>
+														<span>{formatMonth(attendanceMonth)}</span>
 													</div>
-												)
-											})}
-										</div>
+													<div className="employee-shift-month-grid">
+														{monthlyShiftCounts.map((shift) => (
+															<div className="employee-shift-month-card" key={shift.value}>
+																<span>{shift.label}</span>
+																<strong>{shift.total}</strong>
+																<small>{shift.total === 1 ? 'shift' : 'shifts'}</small>
+															</div>
+														))}
+													</div>
+												</div>
+											)}
+											<div className="employee-attendance-summary">
+												<span>Total present <strong>{monthlyAttendance.present}</strong></span>
+												<span>Late <strong>{monthlyAttendance.late}</strong></span>
+												<span>Absent <strong>{monthlyAttendance.absent}</strong></span>
+												<span>Leave <strong>{monthlyAttendance.leave}</strong></span>
+												<span>Attendance rate <strong>{attendanceRate}%</strong></span>
+												<span>Remarks <strong>{attendanceRemark}</strong></span>
+											</div>
+											{recordsByDate.size === 0 ? (
+												<p className="employee-detail-empty">No attendance records for {formatMonth(attendanceMonth)}.</p>
+											) : (
+												<div className="employee-attendance-calendar" aria-label={`${formatMonth(attendanceMonth)} attendance calendar`}>
+													{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => (
+														<span className="employee-attendance-weekday" key={day}>{day}</span>
+													))}
+													{Array.from({ length: firstWeekday }, (_, index) => (
+														<span className="employee-attendance-calendar-spacer" key={`spacer-${index}`} />
+													))}
+													{Array.from({ length: attendanceDaysInMonth }, (_, index) => {
+														const day = index + 1
+														const dateKey = `${attendanceMonth}-${String(day).padStart(2, '0')}`
+														const record = recordsByDate.get(dateKey)
+														const status = record?.status
+														const statusDetail = attendanceStatusDetails[status] ?? null
+														const className = statusDetail?.className
+															? ` ${statusDetail.className}`
+															: status ? '' : ' no-record'
+														const lateMinutes = status === 'present_late'
+															? Number(record.late_minutes) || 0
+															: null
+														const shiftLabel = attendanceShiftDetails.find(
+															(shift) => shift.value === record?.shift
+														)?.label
+														const displayedShiftLabel = selectedEmployee.branch_name !== 'TAFI - HO'
+															&& ['present', 'present_late', 'half_day'].includes(status)
+															? shiftLabel
+															: ''
+
+														return (
+															<div
+																className={`employee-attendance-day${className}`}
+																key={dateKey}
+																title={`${dateKey}: ${statusDetail?.description ?? (status ? 'Not marked' : 'No record')}${lateMinutes === null ? '' : `, ${lateMinutes} minutes late`}${displayedShiftLabel ? `, ${displayedShiftLabel}` : ''}`}
+															>
+																<strong>{day}</strong>
+																<span>{lateMinutes === null
+																	? statusDetail?.label ?? (status ? 'Not marked' : '—')
+																	: `${lateMinutes} min late`}</span>
+																{displayedShiftLabel && (
+																	<span className="employee-attendance-day-shift">{displayedShiftLabel}</span>
+																)}
+															</div>
+														)
+													})}
+												</div>
+											)}
+										</>
 									)}
-								</>
-							)}
-						</section>
-					</article>
+								</section>
+							</div>
+						</div>
+					</section>
 				) : (
 					<>
 						<section className="bei">
