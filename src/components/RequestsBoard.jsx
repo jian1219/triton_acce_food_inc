@@ -4,7 +4,7 @@ import {
 } from 'lucide-react'
 import { Alert, Badge, Button, Card, EmptyState, Field, Modal, Select, cx, inputClass } from './ui'
 import {
-  CASH_ADVANCE_STEPS, LEAVE_STEPS, cashAdvanceStatus, dayCount, formatDate, leaveStatus, leaveTypeLabel,
+  LEAVE_STEPS, cashAdvanceStepsFor, isHeadOfficeRequest, cashAdvanceStatus, dayCount, formatDate, leaveStatus, leaveTypeLabel,
   peso, SIGNATURE_STEP, signRequest, workflowApi,
 } from '../lib/workflowApi'
 import { downloadCashAdvanceForm, downloadLeaveForm } from '../lib/requestForms'
@@ -35,7 +35,7 @@ function leaveActionFor(role, request, managers = NO_MANAGERS) {
 }
 
 function cashAdvanceActionFor(role, request, managers = NO_MANAGERS) {
-  return stepFor(role, request, CASH_ADVANCE_STEPS.find((s) => s.status === request.status), managers)
+  return stepFor(role, request, cashAdvanceStepsFor(request).find((s) => s.status === request.status), managers)
 }
 
 // Waiting at the Store Manager step, but it is a Store Manager's own request.
@@ -91,6 +91,15 @@ function leaveTimeline(request) {
 }
 
 function cashAdvanceTimeline(request) {
+  if (isHeadOfficeRequest(request)) {
+    return [{
+      label: request.status === 'rejected' ? 'Denied · TAFI Admin' : 'Approved · TAFI Admin',
+      name: request.status === 'rejected' ? request.rejected_by_name : request.approved_by_name,
+      at: request.status === 'rejected' ? request.rejected_at : request.approved_at,
+      state: request.status === 'approved' ? 'done' : request.status === 'rejected' ? 'denied'
+        : ['pending', 'prepared'].includes(request.status) ? 'current' : 'todo',
+    }]
+  }
   const prepared = Boolean(request.prepared_at)
   return [
     {

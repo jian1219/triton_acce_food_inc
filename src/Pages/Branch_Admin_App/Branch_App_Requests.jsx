@@ -16,6 +16,10 @@ export const BRANCH_ADMIN_STEP = {
   done: (isLeave) => (isLeave ? 'Leave prepared. It now goes to TAFI Admin.' : 'Cash advance prepared. It now goes to the Store Manager.'),
 }
 
+// A step's action and label can depend on the request (TAFI Admin certifies leave but approves HO cash advances).
+const stepAction = (step, item) => (typeof step.action === 'function' ? step.action(item) : step.action)
+const stepLabel = (step, item) => (typeof step.label === 'function' ? step.label(item) : step.label)
+
 // Bottom sheet to confirm Prepare or Deny (a reason is required to deny).
 function ActionSheet({ pending, step, onClose, onDone }) {
   const [note, setNote] = useState('')
@@ -49,7 +53,7 @@ function ActionSheet({ pending, step, onClose, onDone }) {
       <div className="absolute inset-0 bg-slate-950/50 backdrop-blur-sm" onClick={onClose} />
       <div className="relative max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl">
         <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-slate-200" />
-        <p className="text-lg font-semibold text-slate-900">{deny ? 'Deny request' : `${step.label} request`}</p>
+        <p className="text-lg font-semibold text-slate-900">{deny ? 'Deny request' : `${stepLabel(step, item)} request`}</p>
         <p className="text-sm text-slate-500">
           {item.request.employee_name} · {isLeave ? leaveTypeLabel(item.request.leave_type) : peso(item.request.amount)}
         </p>
@@ -63,7 +67,7 @@ function ActionSheet({ pending, step, onClose, onDone }) {
         <div className="mt-4 grid grid-cols-2 gap-3">
           <Button tone="subtle" onClick={onClose} className="py-3">Cancel</Button>
           <Button tone={deny ? 'danger' : 'primary'} icon={deny ? X : Check} loading={busy} onClick={submit} className="py-3">
-            {deny ? 'Deny' : step.label}
+            {deny ? 'Deny' : stepLabel(step, item)}
           </Button>
         </div>
       </div>
@@ -131,7 +135,7 @@ function RequestCard({ item, step, onAction }) {
       {actionable && (
         <div className="mt-3 grid grid-cols-2 gap-2">
           <Button tone="subtle" icon={X} className="py-3" onClick={() => onAction({ item, action: 'reject' })}>Deny</Button>
-          <Button icon={Check} className="py-3" onClick={() => onAction({ item, action: step.action })}>{step.label}</Button>
+          <Button icon={Check} className="py-3" onClick={() => onAction({ item, action: stepAction(step, item) })}>{stepLabel(step, item)}</Button>
         </div>
       )}
     </article>

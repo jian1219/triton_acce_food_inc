@@ -7,7 +7,7 @@ import { BrandMark, Button, cx } from '../../components/ui'
 import { useAuth } from '../../lib/auth'
 import { getWorkspaceProfile } from '../../lib/session'
 import useSessionStorageState from '../../lib/useSessionStorageState'
-import { employeeApi, formatDate, leaveTypeLabel } from '../../lib/workflowApi'
+import { employeeApi, formatDate, isHeadOfficeRequest, leaveTypeLabel, peso } from '../../lib/workflowApi'
 import { manilaToday, monthLabel } from '../../lib/branchFinance'
 import { Panel, Row, Stat, useLoad } from '../Employee_Account/employeeUi'
 import BranchAppRequests from '../Branch_Admin_App/Branch_App_Requests'
@@ -25,14 +25,17 @@ const TABS = [
   { id: 'profile', label: 'Account', icon: Settings, title: 'Account' },
 ]
 
-// TAFI Admin certifies leave that the Branch Admin prepared. Cash advances are view only here.
-const needsTafi = ({ kind, request }) => kind === 'leave' && request.status === 'pending' && request.approval_stage === 'prepared'
+// TAFI Admin certifies leave that the Branch Admin prepared, and approves TAFI - HO cash advances
+// (the head office has no Branch Admin or Store Manager). Other cash advances are view only here.
+const needsTafi = ({ kind, request }) => (kind === 'leave'
+  ? request.status === 'pending' && request.approval_stage === 'prepared'
+  : isHeadOfficeRequest(request) && ['pending', 'prepared'].includes(request.status))
 const TAFI_STEP = {
   needsMe: needsTafi,
-  action: 'certify',
-  label: 'Certify',
-  todoLabel: 'To certify',
-  done: () => 'Leave certified. It now goes to the Store Manager.',
+  action: (item) => (item.kind === 'leave' ? 'certify' : 'approve'),
+  label: (item) => (item.kind === 'leave' ? 'Certify' : 'Approve'),
+  todoLabel: 'To do',
+  done: (isLeave) => (isLeave ? 'Leave certified. It now goes to the Store Manager.' : 'Cash advance approved. It is added to the employee’s balance for payroll deduction.'),
 }
 
 function TafiHome({ requests, royalty, employee, onNavigate }) {
@@ -44,7 +47,7 @@ function TafiHome({ requests, royalty, employee, onNavigate }) {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3">
-        <Stat tone="amber" label="Leave to certify" value={requests.loading ? '…' : todo.length} hint={todo.length ? 'tap to review' : 'all caught up'} onClick={() => onNavigate('requests')} />
+        <Stat tone="amber" label="Waiting for you" value={requests.loading ? '…' : todo.length} hint={todo.length ? 'tap to review' : 'all caught up'} onClick={() => onNavigate('requests')} />
         <Stat tone="dark" label="Months without receipts" value={royalty.loading ? '…' : missing.length} hint={missing.length ? 'tap to add images' : 'all have images'} onClick={() => onNavigate('royalty')} />
       </div>
 
@@ -53,17 +56,17 @@ function TafiHome({ requests, royalty, employee, onNavigate }) {
       )}>
         {requests.loading ? <p className="text-sm text-slate-500">Loading…</p>
           : requests.error ? <p className="text-sm text-rose-600">{requests.error}</p>
-            : todo.length === 0 ? <p className="text-sm text-slate-500">No leave is waiting for your certification.</p>
+            : todo.length === 0 ? <p className="text-sm text-slate-500">Nothing is waiting for you.</p>
               : (
                 <ul className="divide-y divide-slate-100">
-                  {todo.slice(0, 4).map(({ request, at }) => (
+                  {todo.slice(0, 4).map(({ kind, request, at }) => (
                     <li key={request.id}>
                       <button type="button" onClick={() => onNavigate('requests')} className="flex w-full items-center gap-3 py-3 text-left">
                         <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-violet-50 text-violet-600"><FileText className="size-5" /></span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-semibold text-slate-900">{request.employee_name}</span>
                           <span className="block truncate text-xs text-slate-500">
-                            {leaveTypeLabel(request.leave_type)}{request.branch_name ? ` · ${request.branch_name}` : ''} · {formatDate(at)}
+                            {kind === 'leave' ? leaveTypeLabel(request.leave_type) : `Cash advance ${peso(request.amount)}`}{request.branch_name ? ` · ${request.branch_name}` : ''} · {formatDate(at)}
                           </span>
                         </span>
                         <ChevronRight className="size-4 text-slate-300" />

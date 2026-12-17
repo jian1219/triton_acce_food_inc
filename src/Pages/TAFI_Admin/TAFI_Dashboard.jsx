@@ -77,7 +77,7 @@ function TafiRequestsForms() {
 	return (
 		<RequestsBoard
 			role="tafi_admin"
-			intro="All employee cash advance and leave requests by branch. Certify leave prepared by the Branch Admin, filter by branch or status, and download any form as PDF."
+			intro="All employee cash advance and leave requests by branch. Approve TAFI - HO cash advances, certify leave prepared by the Branch Admin, filter by branch or status, and download any form as PDF."
 		/>
 	)
 }

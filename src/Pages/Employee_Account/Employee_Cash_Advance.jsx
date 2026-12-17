@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Download, Plus, X } from 'lucide-react'
 import { Alert, Badge, Button, Field, Input, inputClass } from '../../components/ui'
 import { downloadCashAdvanceForm } from '../../lib/requestForms'
-import { cashAdvanceStatus, employeeApi, formatDate, peso, signRequest, workflowApi } from '../../lib/workflowApi'
+import { HEAD_OFFICE_BRANCH, cashAdvanceStatus, employeeApi, formatDate, peso, signRequest, workflowApi } from '../../lib/workflowApi'
 import SignatureField from '../../components/SignaturePad'
 import { Panel, Stat, useLoad } from './employeeUi'
 
@@ -48,7 +48,9 @@ function RequestForm({ profile, onDone, onCancel }) {
         </Field>
         <SignatureField onChange={setSignature} label="Your signature (employee)" />
         <p className="rounded-2xl bg-slate-50 p-3 text-xs text-slate-600">
-          Your Branch Admin prepares the request, then the Store Manager approves it. Once approved, the amount is deducted from your salary.
+          {profile.branch_name === HEAD_OFFICE_BRANCH
+            ? 'Your request goes straight to the TAFI Admin for approval.'
+            : 'Your Branch Admin prepares the request, then the Store Manager approves it.'} Once approved, the amount is deducted from your salary.
         </p>
         <Alert>{error}</Alert>
         <Button type="submit" loading={busy} className="w-full">Send request</Button>

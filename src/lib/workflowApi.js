@@ -108,6 +108,15 @@ export const CASH_ADVANCE_STEPS = [
   { status: 'prepared', role: 'store_manager', action: 'approve', actionLabel: 'Approve', waitingFor: 'Store Manager' },
 ]
 
+// TAFI - HO has no Branch Admin or Store Manager: its requests go straight to the TAFI Admin.
+export const HEAD_OFFICE_BRANCH = 'TAFI - HO'
+export const HEAD_OFFICE_CASH_ADVANCE_STEPS = [
+  { status: 'pending', role: 'tafi_admin', action: 'approve', actionLabel: 'Approve', waitingFor: 'TAFI Admin' },
+  { status: 'prepared', role: 'tafi_admin', action: 'approve', actionLabel: 'Approve', waitingFor: 'TAFI Admin' },
+]
+export const isHeadOfficeRequest = (request) => request?.branch_name === HEAD_OFFICE_BRANCH
+export const cashAdvanceStepsFor = (request) => (isHeadOfficeRequest(request) ? HEAD_OFFICE_CASH_ADVANCE_STEPS : CASH_ADVANCE_STEPS)
+
 // Plain-language status of a request for badges.
 export function leaveStatus(request) {
   if (request.status === 'approved') return { label: 'Accepted', tone: 'green' }
@@ -121,7 +130,7 @@ export function cashAdvanceStatus(request) {
   if (request.status === 'approved') return { label: 'Approved', tone: 'green' }
   if (request.status === 'rejected') return { label: 'Denied', tone: 'red' }
   if (request.status === 'cancelled') return { label: 'Cancelled', tone: 'slate' }
-  const step = CASH_ADVANCE_STEPS.find((s) => s.status === request.status)
+  const step = cashAdvanceStepsFor(request).find((s) => s.status === request.status)
   return { label: step ? `Waiting for ${step.waitingFor}` : 'Pending', tone: 'amber' }
 }
 
