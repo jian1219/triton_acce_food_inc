@@ -6881,6 +6881,37 @@ export async function listBranchFacialAttendanceProgress(sessionToken, attendanc
     }
   }
 }
+
+// Each employee's usual shift for automatic attendance. Empty = guess from the first scan time.
+export async function listBranchEmployeeShifts(sessionToken) {
+  try {
+    const supabaseClient = await getSupabaseClient()
+    return await supabaseClient.rpc('branch_admin_list_employee_shifts', {
+      p_session_token: sessionToken
+    })
+  } catch (error) {
+    return {
+      data: null,
+      error: error instanceof Error ? error : new Error('Unable to load assigned shifts.')
+    }
+  }
+}
+
+export async function setBranchEmployeeShift(sessionToken, employeeCode, shift) {
+  try {
+    const supabaseClient = await getSupabaseClient()
+    return await supabaseClient.rpc('branch_admin_set_employee_shift', {
+      p_session_token: sessionToken,
+      p_employee_code: employeeCode,
+      p_shift: shift || null
+    })
+  } catch (error) {
+    return {
+      data: null,
+      error: error instanceof Error ? error : new Error('Unable to save the assigned shift.')
+    }
+  }
+}
 // ---------------------------------------------------------------------------------------------
 // Tuna consumption (weekly, entered by the Branch Admin) and monthly royalty fee billing
 // ---------------------------------------------------------------------------------------------

@@ -8,12 +8,14 @@ import {
   getBranchManualAttendanceEnabled,
   getBranchAttendancePeriodControl,
   listBranchAttendance,
+  listBranchEmployeeShifts,
   listBranchFacialAttendanceProgress,
   listBranchFaceEnrollments,
   listBranchFaceTemplates,
   markBranchFacialAttendance,
   saveBranchFaceTemplateForTabletRequest,
-  setBranchAttendanceMode
+  setBranchAttendanceMode,
+  setBranchEmployeeShift
 } from '../../lib/supabase'
 import { useConfirm } from '../../lib/ConfirmationContext'
 import {
@@ -30,6 +32,12 @@ const FACE_CENTER_MAX_YAW = 0.18
 const FACE_SIDE_MIN_YAW = 0.2
 const FACE_SIDE_MAX_YAW = 0.7
 const FACE_CAPTURE_TIMEOUT_MS = 10_000
+
+const shiftOptions = [
+  '9am-2pm | 6pm-9pm',
+  '11am-4pm | 6pm-9pm',
+  '1pm-9pm'
+]
 
 const nextFacialScanLabels = {
   IN_SHIFT_1: 'Next: IN for shift 1',
@@ -145,6 +153,8 @@ export default function BranchAutomaticFacialAttendance({
   const [templates, setTemplates] = useState([])
   const [attendanceRecords, setAttendanceRecords] = useState([])
   const [facialAttendanceProgress, setFacialAttendanceProgress] = useState([])
+  const [assignedShifts, setAssignedShifts] = useState(() => new Map())
+  const [savingShiftCode, setSavingShiftCode] = useState('')
   const [attendanceMode, setAttendanceMode] = useState(null)
   const [manualAttendanceEnabled, setManualAttendanceEnabled] = useState(true)
   const [isAttendancePeriodLocked, setIsAttendancePeriodLocked] = useState(false)
@@ -224,6 +234,22 @@ export default function BranchAutomaticFacialAttendance({
       setDeletingPunchKey('')
     }
   }
+  const saveAssignedShift = async (employee, shift) => {
+    if (!sessionToken || tabletLayout) return
+    setSavingShiftCode(employee.id)
+    setErrorMessage('')
+    setStatusMessage('')
+    const { error } = await setBranchEmployeeShift(sessionToken, employee.id, shift)
+    if (error) {
+      setErrorMessage(`${employee.name}'s shift was not saved: ${error.message}`)
+    } else {
+      setAssignedShifts((current) => new Map(current).set(employee.id, shift || null))
+      setStatusMessage(shift
+        ? `${employee.name} is assigned to ${shift}. Late minutes count from this shift's start.`
+        : `${employee.name} has no assigned shift. The shift will be guessed from the first scan time.`)
+    }
+    setSavingShiftCode('')
+  }
   const renderPunchTime = (employee, progress, punchNumber, field, punchLabel) => {
     const value = progress?.[field]
     const canDelete = isTafiHeadOffice
@@ -264,7 +290,8 @@ export default function BranchAutomaticFacialAttendance({
             <thead>
               <tr>
                 <th scope="col">Employee</th>
-                <th scope="col">Shift</th>
+                <th scope="col">Assigned shift</th>
+                <th scope="col">Today’s shift</th>
                 <th scope="col">Shift 1 IN</th>
                 <th scope="col">Shift 1 OUT</th>
                 <th scope="col">Shift 2 IN</th>
@@ -285,6 +312,22 @@ export default function BranchAutomaticFacialAttendance({
                     <td>
                       <strong>{employee.name}</strong>
                       <small>{employee.id}</small>
+                    </td>
+                    <td>
+                      {tabletLayout ? (assignedShifts.get(employee.id) ?? 'Not set') : (
+                        <select
+                          className="branch-face-shift-select"
+                          aria-label={`Assigned shift for ${employee.name}`}
+                          value={assignedShifts.get(employee.id) ?? ''}
+                          disabled={savingShiftCode === employee.id}
+                          onChange={(event) => saveAssignedShift(employee, event.target.value)}
+                        >
+                          <option value="">Not set (guess from scan)</option>
+                          {shiftOptions.map((shift) => (
+                            <option key={shift} value={shift}>{shift}</option>
+                          ))}
+                        </select>
+                      )}
                     </td>
                     <td>{progress?.shift ?? '—'}</td>
                     <td>{renderPunchTime(employee, progress, 1, 'shift_1_in_at', 'Shift 1 IN')}</td>
@@ -373,6 +416,16 @@ export default function BranchAutomaticFacialAttendance({
         return
       }
 
+      // Assigned shifts are managed from the Branch Admin web page, not the tablet.
+      const shiftResult = tabletLayout ? { data: [] } : await listBranchEmployeeShifts(sessionToken)
+      if (!isCurrent) return
+      if (shiftResult.error) {
+        setErrorMessage(shiftResult.error.message)
+        setIsLoading(false)
+        return
+      }
+
+      setAssignedShifts(new Map((shiftResult.data ?? []).map((row) => [row.employee_code, row.assigned_shift])))
       setEmployees(employeeResult.employees)
       setAttendanceMode(resolvedAttendanceMode)
       setManualAttendanceEnabled(manualAccessResult.data === true)
@@ -902,6 +955,7 @@ export default function BranchAutomaticFacialAttendance({
             <p className="branch-face-eyebrow">Employee management</p>
             <h2>Automatic Facial Attendance</h2>
             <p>Scan the required shift IN and OUT times. Attendance updates only after a complete shift pair.</p>
+            <p>Set each employee’s assigned shift in the table so late minutes count from their real shift start, even when they arrive hours late. Without one, the shift is guessed from the first scan time.</p>
           </div>
           <label className="branch-face-date">
             <span>Attendance date</span>
@@ -1101,7 +1155,7 @@ export default function BranchAutomaticFacialAttendance({
                     <p className="branch-face-eyebrow">Automatic facial attendance</p>
                     <h3>{todayLabel}</h3>
                     <p>Keep one employee in frame, then scan each required IN and OUT time. Attendance updates after a complete shift pair.</p>
-                    <p>Shift is assigned from the first scan. For shifts ending at 9 PM, scan the closing OUT by 11:30 PM after cleanup. This does not change scheduled hours or count as overtime. Late minutes are counted from the scheduled shift start, with no grace period.</p>
+                    <p>Each employee uses the shift the Branch Admin assigned; without one, the shift is guessed from the first scan. For shifts ending at 9 PM, scan the closing OUT by 11:30 PM after cleanup. This does not change scheduled hours or count as overtime. Late minutes are counted from the scheduled shift start, with no grace period.</p>
                     <strong className="branch-face-tablet-mode">
                       {isLoading ? 'Loading attendance information…' : 'Facial attendance is active'}
                     </strong>

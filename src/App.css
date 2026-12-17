@@ -17427,6 +17427,16 @@ fieldset.employee-emergency-contact-box {
   vertical-align: middle;
 }
 
+.branch-face-shift-select {
+  min-width: 170px;
+  padding: 6px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  color: #0f172a;
+  font: inherit;
+}
+
 .branch-face-today-table th {
   color: #475569;
   background: #f8fafc;
