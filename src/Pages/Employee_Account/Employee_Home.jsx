@@ -3,6 +3,7 @@ import { Badge } from '../../components/ui'
 import { cashAdvanceStatus, employeeApi, formatDate, leaveStatus, leaveTypeLabel, peso, workflowApi } from '../../lib/workflowApi'
 import { getAttendanceDayValue } from '../Branch_admin/branchAttendanceRecords'
 import { Panel, Stat, useLoad } from './employeeUi'
+import AnnouncementsPanel from '../../components/PhoneAnnouncements'
 
 const monthRange = () => {
   const now = new Date()
@@ -32,6 +33,7 @@ export default function EmployeeHome({ profile, onNavigate }) {
 
   return (
     <div className="space-y-4">
+      <AnnouncementsPanel />
       <div className="grid grid-cols-2 gap-3">
         <Stat
           tone="dark"

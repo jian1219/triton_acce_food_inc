@@ -253,7 +253,7 @@ export default function TafiConnectAnnouncement({ sessionToken }) {
 				<div>
 					<p className="tafi-announcement-eyebrow"><Megaphone size={15} aria-hidden="true" /> TAFI Connect</p>
 					<h2>Announcements</h2>
-					<p>Share important updates with employees in the TAFI Connect app.</p>
+					<p>Share important updates with employees in the TAFI Connect app and the Branch Admin, Store Manager and Employee phone apps.</p>
 				</div>
 				<button type="button" className="tafi-announcement-new-post" onClick={openComposer}>
 					<Plus size={18} aria-hidden="true" />
@@ -340,7 +340,7 @@ export default function TafiConnectAnnouncement({ sessionToken }) {
 					<div>
 						<p className="tafi-announcement-eyebrow"><Megaphone size={15} aria-hidden="true" /> Create a post</p>
 						<h3 id="tafi-announcement-dialog-title">New announcement</h3>
-						<p>Write your update and choose when it should reach employees.</p>
+						<p>Write your update and choose when it should reach employees. When it is published, Branch Admins, Store Managers and Employees get a phone notification.</p>
 					</div>
 					<button
 						type="button"
