@@ -30,3 +30,6 @@ dist-ssr
 
 # Data exports (contain personal data)
 supabase/imports/
+
+# Order slip reader
+.slip-reader/

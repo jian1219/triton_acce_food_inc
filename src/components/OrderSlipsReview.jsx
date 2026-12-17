@@ -52,7 +52,7 @@ function issueDetail(code, slip) {
       return `Written total ${peso(written)}, but the items add up to ${peso(items)} (${written > items ? 'over' : 'short'} by ${peso(Math.abs(written - items))}).`
     case 'change_mismatch': {
       const cash = num(slip.cash_received)
-      const due = written ?? items
+      const due = num(slip.amount_due) ?? written ?? items
       return `Cash ${peso(cash)} − ${peso(due)} = ${peso(cash - due)} change, but the slip says ${peso(slip.change_given)}.`
     }
     case 'no_total': return 'No TOTAL is written on the slip; the items add up to ' + peso(items) + '.'
@@ -200,6 +200,12 @@ function SlipLightbox({ sessionToken, branchName, photos, slips, index, onIndex,
                     <dl className="mt-2 space-y-0.5 border-t border-white/10 pt-2 text-xs">
                       <div className="flex justify-between"><dt className="text-white/60">Items add up to</dt><dd className="tabular-nums">{peso(slip.computed_total)}</dd></div>
                       <div className="flex justify-between font-semibold"><dt>Written total</dt><dd className="tabular-nums">{peso(slip.written_total)}</dd></div>
+                      {num(slip.discount) > 0 && (
+                        <>
+                          <div className="flex justify-between"><dt className="text-white/60">Discount</dt><dd className="tabular-nums">−{peso(slip.discount)}</dd></div>
+                          <div className="flex justify-between font-semibold"><dt>Amount paid</dt><dd className="tabular-nums">{peso(slip.amount_due)}</dd></div>
+                        </>
+                      )}
                       {(slip.cash_received !== null || slip.change_given !== null) && (
                         <div className="flex justify-between"><dt className="text-white/60">Cash / change</dt><dd className="tabular-nums">{peso(slip.cash_received)} / {peso(slip.change_given)}</dd></div>
                       )}
@@ -285,7 +291,10 @@ function SlipTable({ slips, photos, onOpen }) {
                     <td className="px-3 py-2.5 text-xs text-slate-600">{orderLabel(slip) || '—'}</td>
                     <td className="px-3 py-2.5 text-slate-700"><ItemLines items={slip.items} /></td>
                     <td className={cx('px-3 py-2.5 text-right tabular-nums', slip.issues.includes('total_mismatch') ? 'font-semibold text-rose-700' : 'text-slate-600')}>{peso(slip.computed_total)}</td>
-                    <td className="px-3 py-2.5 text-right font-semibold tabular-nums text-slate-900">{peso(slip.written_total)}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">
+                      <p className="font-semibold text-slate-900">{peso(slip.written_total)}</p>
+                      {num(slip.discount) > 0 && <p className="text-xs text-slate-500">less {peso(slip.discount)} = {peso(slip.amount_due)}</p>}
+                    </td>
                     <td className="px-3 py-2.5"><IssueChips slip={slip} /></td>
                   </tr>
                 )
