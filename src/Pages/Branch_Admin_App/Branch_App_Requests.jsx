@@ -82,7 +82,8 @@ function RequestCard({ item, step, onAction }) {
   const { kind, request } = item
   const isLeave = kind === 'leave'
   const status = isLeave ? leaveStatus(request) : cashAdvanceStatus(request)
-  const actionable = step.needsMe(item)
+  const mine = step.needsMe(item)
+  const actionable = mine || Boolean(step.canAct?.(item))
   const [downloading, setDownloading] = useState(false)
   const [error, setError] = useState('')
 
@@ -100,7 +101,7 @@ function RequestCard({ item, step, onAction }) {
   }
 
   return (
-    <article className={cx('rounded-3xl bg-white p-4 shadow-sm ring-1', actionable ? 'ring-2 ring-gold-300' : 'ring-slate-200/70')}>
+    <article className={cx('rounded-3xl bg-white p-4 shadow-sm ring-1', mine ? 'ring-2 ring-gold-300' : 'ring-slate-200/70')}>
       <div className="flex items-start gap-3">
         <span className={cx('grid size-11 shrink-0 place-items-center rounded-2xl', isLeave ? 'bg-violet-50 text-violet-600' : 'bg-gold-50 text-gold-600')}>
           {isLeave ? <FileText className="size-5" /> : <CircleDollarSign className="size-5" />}

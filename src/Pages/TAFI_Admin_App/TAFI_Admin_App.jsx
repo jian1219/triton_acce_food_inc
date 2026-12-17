@@ -31,8 +31,11 @@ const TABS = [
 const needsTafi = ({ kind, request }) => (kind === 'leave'
   ? request.status === 'pending' && request.approval_stage === 'prepared'
   : isHeadOfficeRequest(request) && ['pending', 'prepared'].includes(request.status))
+// Any other branch cash advance still waiting can also be approved here in one step (for example
+// when the Branch Admin or Store Manager is absent); it is not counted as a to-do.
 const TAFI_STEP = {
   needsMe: needsTafi,
+  canAct: ({ kind, request }) => kind === 'cash_advance' && ['pending', 'prepared'].includes(request.status),
   action: (item) => (item.kind === 'leave' ? 'certify' : 'approve'),
   label: (item) => (item.kind === 'leave' ? 'Certify' : 'Approve'),
   todoLabel: 'To do',

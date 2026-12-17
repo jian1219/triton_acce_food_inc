@@ -39,6 +39,13 @@ function cashAdvanceActionFor(role, request, managers = NO_MANAGERS) {
   return stepFor(role, request, cashAdvanceStepsFor(request).find((s) => s.status === request.status), managers)
 }
 
+// The TAFI Admin can approve or deny any branch's cash advance in one step, whatever it waits
+// for (e.g. the Branch Admin or Store Manager is absent). Not counted as a to-do.
+const TAFI_OVERRIDE_STEP = { action: 'approve', actionLabel: 'Approve now' }
+function tafiOverrideFor(role, kind, request) {
+  return role === 'tafi_admin' && kind !== 'leave' && ['pending', 'prepared'].includes(request.status) ? TAFI_OVERRIDE_STEP : null
+}
+
 // Waiting at the Store Manager step, but it is a Store Manager's own request.
 function waitsForOwnerAsManager(kind, request, managers) {
   if (!managers.ids.has(request.employee_id)) return false
@@ -198,7 +205,9 @@ function ActionModal({ pending, onClose, onDone }) {
 function RequestCard({ kind, request, role, showBranch, onAction, managers }) {
   const isLeave = kind === 'leave'
   const status = isLeave ? leaveStatus(request) : cashAdvanceStatus(request)
-  const step = isLeave ? leaveActionFor(role, request, managers) : cashAdvanceActionFor(role, request, managers)
+  const myStep = isLeave ? leaveActionFor(role, request, managers) : cashAdvanceActionFor(role, request, managers)
+  const override = myStep ? null : tafiOverrideFor(role, kind, request)
+  const step = myStep ?? override
   const ownerActsAsManager = waitsForOwnerAsManager(kind, request, managers)
   const [downloading, setDownloading] = useState(false)
   const [error, setError] = useState('')
@@ -217,7 +226,7 @@ function RequestCard({ kind, request, role, showBranch, onAction, managers }) {
   }
 
   return (
-    <Card className={cx('p-4 sm:p-5', step && 'ring-2 ring-amber-300')}>
+    <Card className={cx('p-4 sm:p-5', myStep && 'ring-2 ring-amber-300')}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -277,6 +286,7 @@ function RequestCard({ kind, request, role, showBranch, onAction, managers }) {
         <Button tone="ghost" icon={Download} loading={downloading} onClick={download} className="text-xs">
           {isLeave ? 'Leave form (PDF)' : 'CA form (PDF)'}
         </Button>
+        {override && <p className="mr-auto text-xs text-slate-500">TAFI Admin can approve now if the {cashAdvanceStatus(request).label.replace('Waiting for ', '')} is not available.</p>}
         {step && (
           <>
             <Button tone="subtle" icon={X} className="text-xs" onClick={() => onAction({ kind, request, action: 'reject', label: 'Deny' })}>
