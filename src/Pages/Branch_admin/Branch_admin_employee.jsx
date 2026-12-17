@@ -463,7 +463,7 @@ export default function BranchAdminEmployee({ branchName = 'Bansasi Branch', bra
 
 				<div className="bei-columns">
 					<div className="bei-column">
-						<InfoCard icon={User} title="Personal information">
+						<InfoCard icon={User} title="Personal information" className="is-personal">
 							<dl className="bei-fields">
 								<InfoField label="Address" icon={MapPin} value={currentProfile.address} wide />
 								<InfoField label="Birthday" icon={Cake} value={currentProfile.birthday ? formatBirthday(currentProfile.birthday) : ''} />
@@ -475,7 +475,7 @@ export default function BranchAdminEmployee({ branchName = 'Bansasi Branch', bra
 								<InfoField label="Email" icon={Mail} value={currentProfile.email} wide />
 							</dl>
 						</InfoCard>
-						<InfoCard icon={IdCard} title="Government IDs">
+						<InfoCard icon={IdCard} title="Government IDs" className="is-ids">
 							<dl className="bei-fields is-ids">
 								<InfoField label="TIN" value={currentProfile.tinNumber} />
 								<InfoField label="SSS" value={currentProfile.sssNumber} />
@@ -485,7 +485,7 @@ export default function BranchAdminEmployee({ branchName = 'Bansasi Branch', bra
 						</InfoCard>
 					</div>
 					<div className="bei-column">
-						<InfoCard icon={Briefcase} title="Employment">
+						<InfoCard icon={Briefcase} title="Employment" className="is-employment">
 							<dl className="bei-fields">
 								<InfoField label="Position" value={selectedEmployee.position} />
 								<InfoField label="Employment status" value={currentProfile.employmentClassification} />

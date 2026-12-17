@@ -1016,7 +1016,7 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 						)}
 
 						{!readOnly && isEditingIdentity && (
-							<InfoCard icon={IdCard} title="Edit name, employee ID and position">
+							<InfoCard icon={IdCard} title="Edit name, employee ID and position" className="is-ids">
 								<form className="employee-personal-form" onSubmit={saveEmployeeIdentity}>
 									<label>
 										<span>Employee ID</span>
@@ -1104,7 +1104,7 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 						</div>
 
 						{!readOnly && isEditingProfile ? (
-							<InfoCard icon={User} title="Edit personal and employment information">
+							<InfoCard icon={User} title="Edit personal and employment information" className="is-personal">
 							<form className="employee-personal-form" onSubmit={saveEmployeeProfile}>
 								<label className="employee-personal-address">
 									<span>Address</span>
@@ -1346,6 +1346,7 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 									<InfoCard
 										icon={User}
 										title="Personal information"
+										className="is-personal"
 										action={!readOnly && (
 											<button
 												type="button"
@@ -1372,7 +1373,7 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 											<InfoField label="Email" icon={Mail} value={selectedEmployee.email} wide />
 										</dl>
 									</InfoCard>
-									<InfoCard icon={IdCard} title="Government IDs">
+									<InfoCard icon={IdCard} title="Government IDs" className="is-ids">
 										<dl className="bei-fields is-ids">
 											<InfoField label="TIN" value={selectedEmployee.tin_number} />
 											<InfoField label="SSS" value={selectedEmployee.sss_number} />
@@ -1380,7 +1381,7 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 											<InfoField label="PhilHealth" value={selectedEmployee.philhealth_number} />
 										</dl>
 									</InfoCard>
-									<InfoCard icon={Wallet} title="Weekly contributions">
+									<InfoCard icon={Wallet} title="Weekly contributions" className="is-contrib">
 										{isLoadingEmployeeContribution ? (
 											<p className="employee-detail-empty" role="status">Loading weekly contributions…</p>
 										) : employeeContributionError ? (
@@ -1410,7 +1411,7 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 									</InfoCard>
 								</div>
 								<div className="bei-column">
-									<InfoCard icon={Briefcase} title="Employment">
+									<InfoCard icon={Briefcase} title="Employment" className="is-employment">
 										<dl className="bei-fields">
 											<InfoField label="Branch" value={selectedEmployee.branch_name === 'TAFI - HO' ? 'TAFI' : selectedEmployee.branch_name} />
 											<InfoField label="Position" value={selectedEmployee.employee_position} />
@@ -1446,6 +1447,7 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 									<InfoCard
 										icon={Wallet}
 										title="Payroll"
+										className="is-payroll"
 										action={!readOnly && !isEditingDailyRate && (
 											<button
 												type="button"
