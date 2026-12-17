@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Download, Eye, FileText, Trash2, Upload, X } from 'lucide-react'
+import { AlertTriangle, ClipboardCheck, Download, Eye, FileSignature, FileText, FolderOpen, Search, Trash2, Upload, UploadCloud, X } from 'lucide-react'
 import {
 	deleteTafiAdminEmployeeDocument,
 	getBranchEmployeeDocument,
@@ -38,11 +38,20 @@ const acceptedFileTypes = [
 ].join(',')
 
 const documentCategories = [
-	{ id: 'incident_report', label: 'Incident Report' },
-	{ id: 'investigation_report', label: 'Investigation Report' },
-	{ id: 'employee_contract', label: 'Employee Contract Records' },
-	{ id: 'employee_evaluation', label: 'Employee Evaluation Records' }
+	{ id: 'incident_report', label: 'Incident Report', icon: AlertTriangle, tone: 'is-incident' },
+	{ id: 'investigation_report', label: 'Investigation Report', icon: Search, tone: 'is-investigation' },
+	{ id: 'employee_contract', label: 'Employee Contract Records', icon: FileSignature, tone: 'is-contract' },
+	{ id: 'employee_evaluation', label: 'Employee Evaluation Records', icon: ClipboardCheck, tone: 'is-evaluation' }
 ]
+
+// Short file-type badge from the file name: PDF, DOC or IMG.
+function fileKind(fileName = '') {
+	const extension = String(fileName).split('.').pop()?.toLowerCase() ?? ''
+	if (extension === 'pdf') return { label: 'PDF', className: 'is-pdf' }
+	if (['doc', 'docx'].includes(extension)) return { label: 'DOC', className: 'is-doc' }
+	if (['jpg', 'jpeg', 'png', 'webp'].includes(extension)) return { label: 'IMG', className: 'is-img' }
+	return { label: extension.toUpperCase().slice(0, 4) || 'FILE', className: '' }
+}
 
 function readFileAsBase64(file) {
 	return new Promise((resolve, reject) => {
@@ -99,6 +108,7 @@ export default function TafiEmployeeDocuments({
 	readOnly = false
 }) {
 	const isBranchAdmin = Boolean(branchEmployeeCode)
+	const [isDragging, setIsDragging] = useState(false)
 	const [documents, setDocuments] = useState([])
 	const [selectedCategory, setSelectedCategory] = useState(documentCategories[0].id)
 	const [selectedFile, setSelectedFile] = useState(null)
@@ -331,10 +341,17 @@ export default function TafiEmployeeDocuments({
 		setDeleteMessage(`${selectedRecord.file_name} was deleted.`)
 	}
 
+	const pickFile = (file) => {
+		setSelectedFile(file ?? null)
+		setUploadError('')
+		setUploadMessage('')
+	}
+
 	return (
-		<section className="employee-detail-panel employee-personal-details employee-document-records">
-			<div className="employee-detail-panel-heading">
-				<div>
+		<section className="employee-detail-panel employee-personal-details employee-document-records edr">
+			<div className="edr-head">
+				<span className="edr-head-icon"><FolderOpen size={20} aria-hidden="true" /></span>
+				<div className="edr-head-text">
 					<h4>Employee Records</h4>
 					<p>
 						{readOnly
@@ -344,48 +361,67 @@ export default function TafiEmployeeDocuments({
 								: 'Upload and manage incident, investigation, contract, and evaluation records for this employee.'}
 					</p>
 				</div>
+				{!isLoading && !loadError && (
+					<span className="edr-total">{documents.length} file{documents.length === 1 ? '' : 's'}</span>
+				)}
 			</div>
 
 			{!readOnly && (
-				<form className="employee-document-upload-form" onSubmit={handleUpload}>
-				<label>
-					<span>Record type</span>
-					<select
-						value={selectedCategory}
-						onChange={(event) => setSelectedCategory(event.target.value)}
-						disabled={isUploading}
-					>
-						{documentCategories.map((category) => (
-							<option key={category.id} value={category.id}>{category.label}</option>
-						))}
-					</select>
-				</label>
-				<label>
-					<span>File (PDF, Word, JPEG, PNG, or WebP · max 20 MB)</span>
-					<input
-						type="file"
-						accept={acceptedFileTypes}
-						disabled={isUploading}
-						onChange={(event) => {
-							setSelectedFile(event.currentTarget.files?.[0] ?? null)
-							setUploadError('')
-							setUploadMessage('')
-							event.currentTarget.value = ''
+				<form className="edr-upload" onSubmit={handleUpload}>
+					<label className="edr-type">
+						<span>Record type</span>
+						<select
+							value={selectedCategory}
+							onChange={(event) => setSelectedCategory(event.target.value)}
+							disabled={isUploading}
+						>
+							{documentCategories.map((category) => (
+								<option key={category.id} value={category.id}>{category.label}</option>
+							))}
+						</select>
+					</label>
+					<label
+						className={`edr-drop${isDragging ? ' is-dragging' : ''}${selectedFile ? ' has-file' : ''}`}
+						onDragOver={(event) => {
+							event.preventDefault()
+							if (!isUploading) setIsDragging(true)
 						}}
-					/>
-				</label>
-				<button type="submit" className="add-employee-submit" disabled={isUploading || !selectedFile}>
-					<Upload size={16} aria-hidden="true" />
-					{isUploading ? 'Uploading…' : 'Upload file'}
-				</button>
+						onDragLeave={() => setIsDragging(false)}
+						onDrop={(event) => {
+							event.preventDefault()
+							setIsDragging(false)
+							if (!isUploading) pickFile(event.dataTransfer.files?.[0])
+						}}
+					>
+						<input
+							type="file"
+							accept={acceptedFileTypes}
+							disabled={isUploading}
+							onChange={(event) => {
+								pickFile(event.currentTarget.files?.[0])
+								event.currentTarget.value = ''
+							}}
+						/>
+						<UploadCloud size={24} aria-hidden="true" />
+						{selectedFile ? (
+							<span className="edr-drop-text">
+								<strong>{selectedFile.name}</strong>
+								<small>{formatFileSize(selectedFile.size)} · click to choose another file</small>
+							</span>
+						) : (
+							<span className="edr-drop-text">
+								<strong>Choose a file or drag it here</strong>
+								<small>PDF, Word, JPEG, PNG or WebP · max 20 MB</small>
+							</span>
+						)}
+					</label>
+					<button type="submit" className="edr-upload-button" disabled={isUploading || !selectedFile}>
+						<Upload size={16} aria-hidden="true" />
+						{isUploading ? 'Uploading…' : 'Upload'}
+					</button>
 				</form>
 			)}
 
-			{!readOnly && selectedFile && (
-				<p className="employee-document-selected-file">
-					Selected: {selectedFile.name} ({formatFileSize(selectedFile.size)})
-				</p>
-			)}
 			{!readOnly && uploadError && <p className="employee-document-message error" role="alert">{uploadError}</p>}
 			{!readOnly && uploadMessage && <p className="employee-document-message success" role="status">{uploadMessage}</p>}
 			{!readOnly && deleteMessage && <p className="employee-document-message success" role="status">{deleteMessage}</p>}
@@ -394,68 +430,77 @@ export default function TafiEmployeeDocuments({
 			{isLoading ? (
 				<p className="employee-detail-empty" role="status">Loading employee records…</p>
 			) : !loadError ? (
-				<div className="employee-document-category-list">
+				<div className="edr-grid">
 					{documentCategories.map((category) => {
 						const categoryDocuments = documents.filter((record) => record.document_type === category.id)
+						const CategoryIcon = category.icon
 						return (
-							<section className="employee-document-category" key={category.id}>
-								<h5>{category.label}</h5>
+							<section className={`edr-category ${category.tone}`} key={category.id}>
+								<header className="edr-category-head">
+									<span className="edr-category-icon"><CategoryIcon size={17} aria-hidden="true" /></span>
+									<h5>{category.label}</h5>
+									<span className="edr-count">{categoryDocuments.length}</span>
+								</header>
 								{categoryDocuments.length ? (
-									<ul className="employee-document-list">
-										{categoryDocuments.map((record) => (
-											<li className="employee-document-row" key={record.document_id}>
-												<div className="employee-document-info">
-													<FileText size={18} aria-hidden="true" />
-													<div>
-														<strong>{record.file_name}</strong>
+									<ul className="edr-files">
+										{categoryDocuments.map((record) => {
+											const kind = fileKind(record.file_name)
+											const busy = viewingId === record.document_id || downloadingId === record.document_id
+											return (
+												<li className="edr-file" key={record.document_id}>
+													<span className={`edr-file-badge ${kind.className}`}>{kind.label}</span>
+													<div className="edr-file-info">
+														<strong title={record.file_name}>{record.file_name}</strong>
 														<span>
 															{formatFileSize(Number(record.file_size_bytes))}
 															{' · '}
 															{formatUploadedAt(record.uploaded_at)}
 														</span>
 													</div>
-												</div>
-												<div className="employee-document-actions">
-													<button
-														type="button"
-														className="employee-document-download"
-														disabled={viewingId === record.document_id || downloadingId === record.document_id}
-														onClick={() => handleView(record)}
-													>
-														<Eye size={16} aria-hidden="true" />
-														{viewingId === record.document_id ? 'Loading…' : 'View'}
-													</button>
-													<button
-														type="button"
-														className="employee-document-download"
-														disabled={viewingId === record.document_id || downloadingId === record.document_id}
-														onClick={() => handleDownload(record)}
-													>
-														<Download size={16} aria-hidden="true" />
-														{downloadingId === record.document_id ? 'Preparing…' : 'Download'}
-													</button>
-													{!readOnly && !isBranchAdmin && (
+													<div className="edr-file-actions">
 														<button
 															type="button"
-															className="employee-document-delete"
-															disabled={isDeleting || viewingId === record.document_id || downloadingId === record.document_id}
-															aria-label={`Delete ${record.file_name}`}
-															onClick={() => {
-																setRecordToDelete(record)
-																setDeleteError('')
-																setDeleteMessage('')
-															}}
+															className="edr-icon-button"
+															title="View"
+															aria-label={`View ${record.file_name}`}
+															disabled={busy}
+															onClick={() => handleView(record)}
 														>
-															<Trash2 size={16} aria-hidden="true" />
-															Delete
+															{viewingId === record.document_id ? '…' : <Eye size={16} aria-hidden="true" />}
 														</button>
-													)}
-												</div>
-											</li>
-										))}
+														<button
+															type="button"
+															className="edr-icon-button"
+															title="Download"
+															aria-label={`Download ${record.file_name}`}
+															disabled={busy}
+															onClick={() => handleDownload(record)}
+														>
+															{downloadingId === record.document_id ? '…' : <Download size={16} aria-hidden="true" />}
+														</button>
+														{!readOnly && !isBranchAdmin && (
+															<button
+																type="button"
+																className="edr-icon-button is-danger"
+																title="Delete"
+																aria-label={`Delete ${record.file_name}`}
+																disabled={isDeleting || busy}
+																onClick={() => {
+																	setRecordToDelete(record)
+																	setDeleteError('')
+																	setDeleteMessage('')
+																}}
+															>
+																<Trash2 size={16} aria-hidden="true" />
+															</button>
+														)}
+													</div>
+												</li>
+											)
+										})}
 									</ul>
 								) : (
-									<p className="employee-detail-empty">No files have been added.</p>
+									<p className="edr-empty"><FileText size={16} aria-hidden="true" /> No files yet</p>
 								)}
 							</section>
 						)
