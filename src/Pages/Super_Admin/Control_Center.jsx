@@ -48,7 +48,7 @@ const AUDIT_LABEL = {
   password_changed: 'Password changed', sessions_revoked: 'Signed out everywhere', branch_created: 'Branch created',
   branch_updated: 'Branch updated', account_deleted: 'Account deleted',
   facial_punch_deleted: 'Attendance scan deleted', face_enrollment_requested: 'Face enrollment sent to tablet',
-  face_enrollment_cancelled: 'Face enrollment cancelled',
+  face_enrollment_cancelled: 'Face enrollment cancelled', face_enrollment_deleted: 'Face enrollment deleted',
 }
 
 function RoleBadge({ role }) {

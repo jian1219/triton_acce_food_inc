@@ -35,6 +35,8 @@ export const controlApi = {
   tabletEnrollmentStatus: (branchId) => call('sa_tablet_enrollment_status', { p_branch_id: branchId }),
   requestFaceEnrollment: (branchId, employeeCode, consent, slot) =>
     call('sa_create_facial_enrollment_request', { p_branch_id: branchId, p_employee_code: employeeCode, p_consent: consent, p_profile_slot: slot }),
+  deleteFaceEnrollment: (branchId, employeeCode, slot) =>
+    call('sa_delete_face_enrollment', { p_branch_id: branchId, p_employee_code: employeeCode, p_profile_slot: slot }),
   cancelFaceEnrollment: (requestId) => call('sa_cancel_facial_enrollment_request', { p_request_id: requestId }),
   deleteFacialPunch: (branchId, date, employeeCode, punchNumber) =>
     call('sa_delete_facial_punch', { p_branch_id: branchId, p_attendance_date: date, p_employee_code: employeeCode, p_punch_number: punchNumber }),

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Check, LoaderCircle, ScanFace, Search, Send, Tablet, X } from 'lucide-react'
+import { Check, LoaderCircle, ScanFace, Search, Send, Tablet, Trash2, X } from 'lucide-react'
 import { Alert, Badge, Button, Card, EmptyState, Input, Modal, Select, cx } from '../../components/ui'
 import { controlApi } from '../../lib/controlApi'
 
@@ -41,6 +41,9 @@ export default function RemoteEnrollment({ branches }) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [viewPhoto, setViewPhoto] = useState(null) // { src, title, description }
+  const [removing, setRemoving] = useState(null) // employee whose enrollment is about to be deleted
+  const [removeSlot, setRemoveSlot] = useState('')
+  const [deleting, setDeleting] = useState(false)
 
   const loadEmployees = useCallback(async (id) => {
     if (!id) return
@@ -116,6 +119,31 @@ export default function RemoteEnrollment({ branches }) {
       setError(err.message)
     } finally {
       setSending(false)
+    }
+  }
+
+  const openRemove = (employee) => {
+    setRemoving(employee)
+    setRemoveSlot('')
+    setError('')
+  }
+
+  const remove = async () => {
+    setDeleting(true)
+    setError('')
+    setNotice('')
+    try {
+      const slot = removeSlot ? Number(removeSlot) : null
+      const count = await controlApi.deleteFaceEnrollment(branchId, removing.employee_code, slot)
+      setNotice(count
+        ? `${removing.employee_name}: ${slot ? `look ${slot}` : 'all face enrollment'} deleted.${slot ? '' : ' They must be enrolled again before the tablet recognizes them.'}`
+        : `${removing.employee_name} had nothing to delete.`)
+      setRemoving(null)
+      await loadEmployees(branchId)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -216,11 +244,47 @@ export default function RemoteEnrollment({ branches }) {
                   onClick={() => openSend(employee)}>
                   {employee.profile_count ? 'Enroll again' : 'Enroll'}
                 </Button>
+                {employee.profile_count > 0 && (
+                  <Button tone="ghost" icon={Trash2} className="px-2 text-rose-600 hover:bg-rose-50"
+                    aria-label={`Delete face enrollment of ${employee.employee_name}`} title="Delete face enrollment"
+                    onClick={() => openRemove(employee)} />
+                )}
               </li>
             ))}
           </ul>
         </Card>
       )}
+
+      <Modal open={Boolean(removing)} onClose={() => setRemoving(null)}
+        title={removing ? `Delete face enrollment of ${removing.employee_name}` : ''}
+        description="Deletes the face template and enrollment photo. Attendance records and scan photos stay."
+        footer={(
+          <>
+            <Button tone="subtle" onClick={() => setRemoving(null)}>Keep</Button>
+            <Button tone="danger" icon={Trash2} loading={deleting} onClick={remove}>Delete</Button>
+          </>
+        )}>
+        {removing && (
+          <div className="space-y-4">
+            <Alert>{error}</Alert>
+            {removing.profile_count > 1 && (
+              <label className="block text-sm">
+                <span className="mb-1 block font-medium text-slate-700">What to delete</span>
+                <Select value={removeSlot} onChange={(e) => setRemoveSlot(e.target.value)}>
+                  <option value="">All looks (start over)</option>
+                  <option value="1">Look 1 only</option>
+                  <option value="2">Look 2 only</option>
+                </Select>
+              </label>
+            )}
+            <p className="text-sm text-slate-600">
+              {removeSlot
+                ? `The tablet will still recognize ${removing.employee_name} with the other look.`
+                : `The tablet will no longer recognize ${removing.employee_name} until they are enrolled again. This cannot be undone.`}
+            </p>
+          </div>
+        )}
+      </Modal>
 
       <Modal open={Boolean(viewPhoto)} onClose={() => setViewPhoto(null)} title={viewPhoto?.title ?? ''}
         description={viewPhoto?.description ?? ''} width="max-w-md">
