@@ -70,7 +70,6 @@ const TafiMenuSalesUsage = lazy(() => import('./TAFI_Menu_Sales_Usage'))
 const TafiRoyaltyFeeBilling = lazy(() => import('./TAFI_Royalty_Fee_Billing'))
 const TafiConnectEmployeeAccount = lazy(() => import('./TAFI_Connect_Employee_Account'))
 const TafiConnect = lazy(() => import('./TAFI_Connect'))
-const TafiOperations = lazy(() => import('./TAFI_Operations'))
 const TafiPayslip = lazy(() => import('./TAFI_Payslip'))
 const TafiAutomaticFacialAttendance = lazy(() => import('./TAFI_Automatic_Facial_Attendance'))
 
@@ -93,7 +92,6 @@ const legacyTafiConnectPageIds = ['connect-discovery', 'announcements', 'connect
 function getInitialDashboardPage() {
 	try {
 		const savedPage = window.sessionStorage.getItem('tafi-admin-dashboard-page')
-		if (savedPage === 'branch-inventory-checking') return 'operations'
 		return legacyTafiConnectPageIds.includes(savedPage) ? 'tafi-connect' : 'overview'
 	} catch (error) {
 		console.error('Unable to read the saved TAFI Admin dashboard page.', error)
@@ -186,8 +184,7 @@ const navigationGroups = [
 	group('tafi-connect', 'TAFI Connect', Smartphone, [
 		{ id: 'connect-all', label: 'TAFI Connect', items: [
 			page('tafi-connect', 'TAFI Connect', Compass),
-			page('employee-accounts', 'Employee Account', Users),
-			page('operations', 'Operations', Package)
+			page('employee-accounts', 'Employee Account', Users)
 		] }
 	])
 ]
@@ -205,7 +202,6 @@ const simplePages = {
 	'payroll-all': TafiAllBranchPayroll,
 	'tafi-connect': TafiConnect,
 	'employee-accounts': TafiConnectEmployeeAccount,
-	operations: TafiOperations,
 	'automatic-facial-attendance': TafiAutomaticFacialAttendance,
 	rankings: TafiRankings,
 	inventory: TafiInventory,
