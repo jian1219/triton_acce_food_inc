@@ -23653,3 +23653,102 @@ button.bei-chip.is-action:hover { background: rgba(255, 255, 255, 0.18); }
   .edr-upload-button { min-height: 42px; }
   .edr-grid { grid-template-columns: 1fr; }
 }
+
+/* ---------------------------------------------------------------------------------------------
+   TAFI Admin employee list: branches as a bar across the top, so the list uses the full width.
+   --------------------------------------------------------------------------------------------- */
+.tafi-employee-view {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.tafi-branch-sidebar {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.tafi-branch-sidebar .tafi-branch-panel {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 14px;
+  border-color: #e5e9f0;
+  border-radius: 16px;
+}
+
+.tafi-branch-sidebar .tafi-employee-section-heading {
+  flex: none;
+  margin: 0;
+}
+
+.tafi-branch-sidebar .tafi-employee-section-heading h2 {
+  margin: 0;
+  color: #64748b;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.tafi-branch-sidebar .tafi-employee-section-heading p {
+  display: none;
+}
+
+.tafi-branch-sidebar .tafi-branch-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tafi-branch-sidebar .tafi-branch-option {
+  width: auto;
+  gap: 8px;
+  padding: 7px 8px 7px 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  background: #fff;
+  color: #334155;
+  font-size: 0.86rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.tafi-branch-sidebar .tafi-branch-option:hover {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.tafi-branch-sidebar .tafi-branch-option.active {
+  border-color: transparent;
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 8px 16px -10px rgba(37, 99, 235, 0.9);
+}
+
+.tafi-branch-sidebar .tafi-branch-count {
+  background: #f1f5f9;
+  color: #475569;
+  font-weight: 700;
+}
+
+.tafi-branch-sidebar .tafi-branch-option.active .tafi-branch-count {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+
+@media (max-width: 900px) {
+  .tafi-branch-sidebar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tafi-branch-sidebar .tafi-branch-panel {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
+}
