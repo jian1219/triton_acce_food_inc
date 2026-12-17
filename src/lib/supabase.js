@@ -3672,6 +3672,32 @@ export async function listAccountantBranchCDJEntries(sessionToken, branchId) {
   }
 }
 
+export async function createAccountantBranchCDJEntry(sessionToken, branchId, entry) {
+  try {
+    const supabaseClient = await getSupabaseClient()
+    return await supabaseClient.rpc('accountant_create_branch_cdj_entry', {
+      p_session_token: sessionToken,
+      p_branch_id: branchId,
+      p_date: entry.date,
+      p_ref_no: entry.refNo,
+      p_disbursement_voucher_no: entry.disbursementVoucherNo,
+      p_description: entry.description,
+      p_account_titles: entry.accountTitle,
+      p_payee_supplier: entry.payeeSupplier,
+      p_tin: entry.tin,
+      p_cash: entry.cash,
+      p_bank_transfer: entry.bankTransfer,
+      p_gcash: entry.gcash,
+      p_cwt: entry.cwt
+    })
+  } catch (error) {
+    return {
+      data: null,
+      error: error instanceof Error ? error : new Error('Unable to add the branch expense.')
+    }
+  }
+}
+
 export async function updateAccountantBranchCDJEntry(sessionToken, branchId, entry) {
   try {
     const supabaseClient = await getSupabaseClient()

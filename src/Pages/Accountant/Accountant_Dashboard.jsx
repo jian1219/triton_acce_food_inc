@@ -4,6 +4,7 @@ import { Navigate } from 'react-router-dom'
 import { Barcode, Boxes, CalendarRange, ClipboardList, Fish, Landmark, LayoutDashboard, Package, Receipt, ReceiptText, ShoppingCart, Wallet } from 'lucide-react'
 import {
 	listAccountantBranchCDJEntries,
+	createAccountantBranchCDJEntry,
 	listAccountantInventoryBranches
 } from '../../lib/supabase'
 import WorkspaceShell from '../../components/WorkspaceShell'
@@ -111,7 +112,7 @@ export default function AccountantDashboard() {
 			case 'barcode': return <AccountantBarcode sessionToken={sessionToken} />
 			case 'branch-stock-records': return <AccountantBranchStockRecords sessionToken={sessionToken} />
 			case 'branch-stock-card': return <AccountantBranchStockCard sessionToken={sessionToken} />
-			case 'branch-cdj': return <AccountantBranchCDJ sessionToken={sessionToken} />
+			case 'branch-cdj': return <AccountantBranchCDJ sessionToken={sessionToken} createEntry={createAccountantBranchCDJEntry} />
 			case 'refund-replacement': return <AccountantRefundReplacement sessionToken={sessionToken} />
 			case 'tafi-cdj': return <AccountantTafiCDJ sessionToken={sessionToken} canEditEntries canDeleteEntries />
 			case 'ap-subsidiary-ledger': return <AccountantAPSubsidiaryLedger sessionToken={sessionToken} />

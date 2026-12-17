@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
-import { Pencil, ReceiptText, Trash2, X } from 'lucide-react'
+import { Pencil, Plus, ReceiptText, Trash2, X } from 'lucide-react'
 import { ExpenseSnapshot, FinanceBranchHero } from '../../components/financeWorkspace'
 import { ExpenseMonthlySummary } from '../../components/monthlySummary'
 import { useConfirm } from '../../lib/ConfirmationContext'
@@ -108,6 +108,9 @@ const paymentFields = [
   { name: 'cwt', label: 'CWT' }
 ]
 
+// editingEntryId value while the dialog is adding a new expense instead of editing one.
+const NEW_ENTRY = 'new'
+
 const getAmountInputValue = (amount) => {
   const value = Number(amount)
   return Number.isFinite(value) && value !== 0 ? value.toFixed(2) : ''
@@ -120,6 +123,7 @@ export default function AccountantBranchCDJ({
   listDailySummaries = listAccountantBranchDailySummaryCDJ,
   updateEntry = updateAccountantBranchCDJEntry,
   deleteEntry = deleteAccountantBranchCDJEntry,
+  createEntry = null,
   sessionRoleLabel = 'Accountant'
 }) {
   const confirm = useConfirm()
@@ -291,6 +295,15 @@ export default function AccountantBranchCDJ({
   }), [filteredEntries])
 
   const selectedBranch = branches.find((branch) => branch.branch_id === selectedBranchId)
+  const isAddingEntry = editingEntryId === NEW_ENTRY
+
+  const handleAddEntry = () => {
+    setEditingEntryId(NEW_ENTRY)
+    setEditForm(createEmptyEntryForm())
+    setActiveSection('journal')
+    setJournalActionError('')
+    setJournalActionMessage('')
+  }
 
   const handleBranchChange = (branchId) => {
     setEntries([])
@@ -368,13 +381,15 @@ export default function AccountantBranchCDJ({
     }
 
     setIsSavingEntry(true)
-    const { error } = await updateEntry(sessionToken, selectedBranchId, {
-      id: editingEntryId,
+    const entry = {
       ...editForm,
       description: editForm.description.trim(),
       payeeSupplier: editForm.payeeSupplier.trim(),
       ...amounts
-    })
+    }
+    const { error } = isAddingEntry
+      ? await createEntry(sessionToken, selectedBranchId, entry)
+      : await updateEntry(sessionToken, selectedBranchId, { id: editingEntryId, ...entry })
     if (error) {
       setJournalActionError(error.message)
       setIsSavingEntry(false)
@@ -387,10 +402,10 @@ export default function AccountantBranchCDJ({
     const refreshError = await refreshBranchData(selectedBranchId)
     setIsSavingEntry(false)
     if (refreshError) {
-      setJournalActionError(`Entry updated, but the journal could not fully refresh: ${refreshError}`)
+      setJournalActionError(`${isAddingEntry ? 'Expense added' : 'Entry updated'}, but the journal could not fully refresh: ${refreshError}`)
       return
     }
-    setJournalActionMessage('Cash disbursement entry updated.')
+    setJournalActionMessage(isAddingEntry ? 'Expense added.' : 'Cash disbursement entry updated.')
   }
 
   const handleDeleteEntry = async (entry) => {
@@ -435,6 +450,17 @@ export default function AccountantBranchCDJ({
         onSelectBranch={handleBranchChange}
         isLoadingBranches={isLoadingBranches}
         disabled={isSavingEntry || Boolean(deletingEntryId)}
+        actions={createEntry && selectedBranch && !branchError && (
+          <button
+            type="button"
+            className="branch-cdj-add-entry"
+            disabled={isSavingEntry || Boolean(deletingEntryId) || Boolean(editingEntryId)}
+            onClick={handleAddEntry}
+          >
+            <Plus size={17} aria-hidden="true" />
+            Add expense
+          </button>
+        )}
       >
         {selectedBranch && !branchError && (
           <ExpenseSnapshot entries={entries} isLoading={isLoadingEntries} error={entriesError} />
@@ -537,7 +563,7 @@ export default function AccountantBranchCDJ({
                 <header className="accountant-cdj-edit-heading">
                   <div>
                     <p className="employee-info-eyebrow">{selectedBranch.branch_name}</p>
-                    <h4 id="accountant-cdj-edit-title">Edit Cash Disbursement Entry</h4>
+                    <h4 id="accountant-cdj-edit-title">{isAddingEntry ? 'Add Expense' : 'Edit Cash Disbursement Entry'}</h4>
                   </div>
                   <button
                     type="button"
@@ -643,7 +669,9 @@ export default function AccountantBranchCDJ({
                 </strong>
               </div>
               <button type="submit" disabled={isSavingEntry || Boolean(deletingEntryId)}>
-                {isSavingEntry ? 'Updating…' : 'Update Entry'}
+                {isSavingEntry
+                  ? (isAddingEntry ? 'Saving…' : 'Updating…')
+                  : (isAddingEntry ? 'Save Expense' : 'Update Entry')}
               </button>
               <button type="button" disabled={isSavingEntry || Boolean(deletingEntryId)} onClick={handleCancelEdit}>
                 Cancel
