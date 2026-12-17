@@ -286,7 +286,7 @@ export default function StoreManagerPhoneApp() {
   }[current.id]
 
   return (
-    <div className="min-h-screen bg-slate-100 pb-20">
+    <div className="min-h-screen bg-slate-100 pb-[calc(var(--badge-clear)+1rem)]">
       <header className="bg-[linear-gradient(160deg,#0a4a4b_0%,#0b5556_45%,#073a3b_100%)] px-5 pb-16 pt-[max(1.25rem,env(safe-area-inset-top))] text-white">
         <div className="mx-auto flex max-w-xl items-center justify-between">
           <BrandMark size="sm" />

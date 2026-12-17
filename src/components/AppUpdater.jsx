@@ -103,7 +103,7 @@ export default function AppUpdater() {
   if (!ready || dismissed) return null
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[1000] flex justify-center p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[1000] flex justify-center p-3 pb-[var(--badge-clear)]">
       <div role="status" className="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl bg-[linear-gradient(160deg,#0a4a4b_0%,#0b5556_45%,#073a3b_100%)] px-4 py-3 text-white shadow-2xl ring-1 ring-gold-400/40">
         <span className="grid size-9 shrink-0 place-items-center rounded-full bg-gold-400 text-brand-950">
           <RefreshCw className="size-4" aria-hidden="true" />

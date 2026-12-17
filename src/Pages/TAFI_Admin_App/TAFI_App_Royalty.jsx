@@ -179,7 +179,7 @@ function MonthSheet({ row, token, onClose, onCountChange }) {
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-xl space-y-4 px-4 py-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <div className="mx-auto max-w-xl space-y-4 px-4 pt-4 pb-[var(--badge-clear)]">
           <Alert>{error}</Alert>
           <Alert tone="green">{notice}</Alert>
           {receipts === null ? (
