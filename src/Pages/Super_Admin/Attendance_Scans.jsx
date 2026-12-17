@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Camera, ChevronLeft, ChevronRight, ImageOff, LogIn, LogOut, Search } from 'lucide-react'
+import { Camera, ChevronLeft, ChevronRight, ImageOff, LoaderCircle, LogIn, LogOut, Search, Trash2 } from 'lucide-react'
 import { Alert, Badge, Card, EmptyState, Input, Modal, Select, cx } from '../../components/ui'
 import { controlApi } from '../../lib/controlApi'
+import { useConfirm } from '../../lib/ConfirmationContext'
 
 function manilaToday() {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
@@ -20,11 +21,12 @@ const timeOf = (value) => new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Man
 const longDate = (date) => new Intl.DateTimeFormat('en-PH', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))
 const punchLabel = (scan) => `${scan.punch_type === 'in' ? 'Time in' : 'Time out'}${scan.shift_block === 2 ? ' · 2nd shift' : ''}`
 
-function ScanCard({ scan, onOpen }) {
+function ScanCard({ scan, onOpen, onDelete, deleting }) {
   const isIn = scan.punch_type === 'in'
   return (
+    <div className="relative w-28 shrink-0">
     <button type="button" onClick={() => scan.photo && onOpen(scan)} disabled={!scan.photo}
-      className="group w-28 shrink-0 overflow-hidden rounded-2xl bg-slate-50 text-left ring-1 ring-slate-200 transition enabled:hover:ring-amber-400">
+      className="group w-full overflow-hidden rounded-2xl bg-slate-50 text-left ring-1 ring-slate-200 transition enabled:hover:ring-amber-400">
       <div className="relative aspect-[3/4] bg-slate-200">
         {scan.photo
           ? <img src={scan.photo} alt={`${scan.employee_name}, ${punchLabel(scan)}`} className="size-full object-cover" loading="lazy" />
@@ -39,6 +41,13 @@ function ScanCard({ scan, onOpen }) {
         <p className="truncate text-[10px] text-slate-500">{punchLabel(scan)}</p>
       </div>
     </button>
+    <button type="button" onClick={() => onDelete(scan)} disabled={deleting}
+      className="absolute right-1.5 top-1.5 grid size-7 place-items-center rounded-full bg-white/90 text-rose-600 shadow ring-1 ring-rose-200 transition hover:bg-rose-600 hover:text-white disabled:opacity-60"
+      aria-label={`Delete ${punchLabel(scan)} and later scans for ${scan.employee_name}`}
+      title={scan.punch_number === 1 ? 'Delete this and later scans (restart the day)' : 'Delete this and later scans'}>
+      {deleting ? <LoaderCircle className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
+    </button>
+    </div>
   )
 }
 
@@ -48,6 +57,10 @@ export default function AttendanceScans({ branches }) {
   const [query, setQuery] = useState('')
   const [state, setState] = useState({ loading: true, error: '', rows: [] })
   const [open, setOpen] = useState(null)
+  const [reload, setReload] = useState(0)
+  const [deletingId, setDeletingId] = useState(null)
+  const [notice, setNotice] = useState('')
+  const confirm = useConfirm()
 
   useEffect(() => {
     let active = true
@@ -55,7 +68,34 @@ export default function AttendanceScans({ branches }) {
       .then((rows) => active && setState({ loading: false, error: '', rows: rows ?? [] }))
       .catch((error) => active && setState({ loading: false, error: error.message, rows: [] }))
     return () => { active = false }
-  }, [date, branchId])
+  }, [date, branchId, reload])
+
+  // Deletes this punch and every later punch of the employee that day, so scanning starts again from it.
+  const deleteScan = async (scan) => {
+    const restart = scan.punch_number === 1
+    const accepted = await confirm({
+      title: restart ? 'Restart this employee’s day?' : 'Delete this scan and later scans?',
+      message: restart
+        ? `Delete all of ${scan.employee_name}'s scans on ${longDate(date)}. Attendance saved from them is removed, and the next scan on the tablet counts as a fresh time in. This cannot be undone.`
+        : `Delete ${scan.employee_name}'s ${punchLabel(scan).toLowerCase()} and any later scans on ${longDate(date)}. Attendance is recalculated, and the next scan on the tablet records this punch again. This cannot be undone.`,
+      confirmLabel: restart ? 'Delete and restart' : 'Delete scans',
+    })
+    if (!accepted) return
+    setDeletingId(scan.punch_id)
+    setNotice('')
+    setState((s) => ({ ...s, error: '' }))
+    try {
+      await controlApi.deleteFacialPunch(scan.branch_id, date, scan.employee_code, scan.punch_number)
+      setNotice(restart
+        ? `${scan.employee_name}'s day was cleared. They can time in again on the tablet.`
+        : `${scan.employee_name}'s ${punchLabel(scan).toLowerCase()} and later scans were deleted.`)
+      setReload((n) => n + 1)
+    } catch (error) {
+      setState((s) => ({ ...s, error: error.message }))
+    } finally {
+      setDeletingId(null)
+    }
+  }
 
   const changeDate = (next) => {
     setState((s) => ({ ...s, loading: true }))
@@ -109,9 +149,11 @@ export default function AttendanceScans({ branches }) {
 
       <p className="text-sm text-slate-500">
         {longDate(date)} · Every face scan from the attendance tablets, with the photo taken at that moment. Photos are kept for 60 days.
+        Use the trash button on a scan to delete it and every later scan of that employee that day. Deleting the first time in restarts their day.
       </p>
 
       <Alert>{state.error}</Alert>
+      <Alert tone="green">{notice}</Alert>
 
       {state.loading ? (
         <Card className="p-8 text-center text-sm text-slate-500">Loading scans…</Card>
@@ -131,7 +173,7 @@ export default function AttendanceScans({ branches }) {
                   <p className="text-xs text-slate-500">{employee.position || 'Employee'} · {employee.code}</p>
                 </div>
                 <div className="flex gap-3 overflow-x-auto pb-1">
-                  {employee.scans.map((scan) => <ScanCard key={scan.punch_id} scan={scan} onOpen={setOpen} />)}
+                  {employee.scans.map((scan) => <ScanCard key={scan.punch_id} scan={scan} onOpen={setOpen} onDelete={deleteScan} deleting={deletingId === scan.punch_id} />)}
                 </div>
               </li>
             ))}

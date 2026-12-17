@@ -31,6 +31,8 @@ export const controlApi = {
     call('sa_save_branch', { p_branch_id: branchId || null, p_name: name, p_location: location }),
   auditLog: (limit = 300) => call('sa_audit_log', { p_limit: limit }),
   attendanceScans: (date, branchId) => call('sa_list_attendance_scans', { p_date: date, p_branch_id: branchId || null }),
+  deleteFacialPunch: (branchId, date, employeeCode, punchNumber) =>
+    call('sa_delete_facial_punch', { p_branch_id: branchId, p_attendance_date: date, p_employee_code: employeeCode, p_punch_number: punchNumber }),
 }
 
 // Strong random password that meets the server rule (10+ chars, letters and numbers).
