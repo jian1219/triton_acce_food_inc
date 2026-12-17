@@ -1,15 +1,13 @@
 import { useState } from 'react'
-import { BarChart3, BellRing, ChevronRight, FileSpreadsheet, Megaphone } from 'lucide-react'
+import { BarChart3, BellRing, ChevronRight, FileSpreadsheet } from 'lucide-react'
 import TafiOverviewAnalytics from './TAFI_Overview_Analytics'
 import TafiOverviewAlerts from './TAFI_Overview_Alerts'
-import TafiOverviewAnnouncement from './TAFI_Overview_Announcement'
 import TafiOverviewReport from './TAFI_Overview_Report'
 
 const overviewSections = [
   { id: 'report', label: 'Sales & Expense Report', hint: 'All branches, month vs month', icon: FileSpreadsheet },
   { id: 'branch-analytics', label: 'Branch Analytics', hint: 'One branch in detail', icon: BarChart3 },
-  { id: 'workspace-info', label: 'Alerts & Tasks', hint: 'Stock, prices, requests', icon: BellRing },
-  { id: 'announcements', label: 'Announcements', hint: 'News for every branch', icon: Megaphone }
+  { id: 'workspace-info', label: 'Alerts & Tasks', hint: 'Stock, prices, requests', icon: BellRing }
 ]
 
 export default function TafiOverview({ sessionToken, onNavigate }) {
@@ -27,8 +25,6 @@ export default function TafiOverview({ sessionToken, onNavigate }) {
           <TafiOverviewReport sessionToken={sessionToken} />
         ) : activeSection === 'workspace-info' ? (
           <TafiOverviewAlerts sessionToken={sessionToken} onNavigate={onNavigate} />
-        ) : activeSection === 'announcements' ? (
-          <TafiOverviewAnnouncement />
         ) : (
           <TafiOverviewAnalytics sessionToken={sessionToken} />
         )}

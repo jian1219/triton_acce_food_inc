@@ -5,18 +5,15 @@ import {
   CalendarDays,
   ClipboardCheck,
   ClipboardList,
-  Megaphone,
   Receipt,
   Wallet
 } from 'lucide-react'
 import { cx } from '../../components/ui'
-import BranchOverviewAnnouncement from './Branch_Overview_Announcement'
 import BranchOverviewAnalytics from './Branch_Overview_Analytics'
 import BranchMissingDailyInputs from './Branch_Missing_Daily_Inputs'
 
 const overviewSections = [
   { id: 'workspace-info', label: 'Daily checklist', icon: ClipboardCheck },
-  { id: 'announcements', label: 'Announcements', icon: Megaphone },
   { id: 'branch-analytics', label: 'Branch analytics', icon: BarChart3 }
 ]
 
@@ -102,7 +99,6 @@ export default function BranchOverview({ branchAdmin, onNavigate }) {
         {activeSection === 'workspace-info' && (
           <BranchMissingDailyInputs sessionToken={branchAdmin?.session_token} />
         )}
-        {activeSection === 'announcements' && <BranchOverviewAnnouncement />}
         {activeSection === 'branch-analytics' && (
           <BranchOverviewAnalytics sessionToken={branchAdmin?.session_token} />
         )}
