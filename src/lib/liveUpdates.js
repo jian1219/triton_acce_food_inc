@@ -17,6 +17,7 @@ export const LIVE = {
   inventoryLog: 'branch_inventory_daily_log',
   attendance: 'employee_attendance',
   orderSlips: 'branch_order_slip_photo',
+  orderSlipReadings: 'branch_order_slip_reading',
 }
 
 const EVERYTHING = '*'
