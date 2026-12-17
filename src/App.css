@@ -22087,6 +22087,11 @@ fieldset.employee-emergency-contact-box {
 }
 
 /* Roster cards */
+/* TAFI Admin uses the same employee list; its Add employee button sits under the intro. */
+.bei-hero-text .add-employee-button {
+  margin-top: 14px;
+}
+
 .bei-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));

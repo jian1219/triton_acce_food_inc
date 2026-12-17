@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { ChevronRight, Search, Users } from 'lucide-react'
 import {
 	createTafiAdminEmployee,
 	listTafiAdminAttendance,
@@ -151,6 +152,62 @@ function readPhotoAsBase64(file) {
 	})
 }
 
+const todayStatusLabels = {
+	not_marked: 'Not marked',
+	present: 'Present',
+	present_late: 'Present (Late)',
+	half_day: 'Half Day',
+	absent: 'Absent',
+	maternity_leave: 'Maternity Leave',
+	paternity_leave: 'Paternity Leave',
+	authorized_leave: 'Authorized Leave',
+	birthday_leave: 'Birthday Leave',
+	sick_leave: 'Sick Leave',
+	emergency_leave: 'Emergency Leave',
+	vl_with_pay: 'Leave with Pay',
+	vl_without_pay: 'VL without Pay',
+	day_off: 'Day Off'
+}
+
+const statusTone = (label) => {
+	const value = String(label ?? '').toLowerCase()
+	if (value === 'present') return 'present'
+	if (value.includes('late')) return 'late'
+	if (value.includes('half')) return 'half'
+	if (value === 'absent') return 'absent'
+	if (value === 'day off') return 'off'
+	if (value.includes('leave') || value.includes('vl ')) return 'leave'
+	return 'none'
+}
+
+const statusFilters = [
+	{ value: 'all', label: 'All' },
+	{ value: 'present', label: 'Present' },
+	{ value: 'late', label: 'Late' },
+	{ value: 'absent', label: 'Absent' },
+	{ value: 'leave', label: 'On leave' },
+	{ value: 'none', label: 'Not marked' }
+]
+
+const avatarPalettes = ['is-amber', 'is-teal', 'is-rose', 'is-indigo', 'is-emerald', 'is-slate']
+
+const getInitials = (name) => String(name ?? '')
+	.replace(/,/g, ' ')
+	.split(/\s+/)
+	.filter(Boolean)
+	.slice(0, 2)
+	.map((part) => part.charAt(0).toUpperCase())
+	.join('') || '?'
+
+const getAvatarPalette = (id) => {
+	const hash = [...String(id ?? '')].reduce((total, character) => total + character.charCodeAt(0), 0)
+	return avatarPalettes[hash % avatarPalettes.length]
+}
+
+function StatusPill({ label }) {
+	return <span className={`bei-status is-${statusTone(label)}`}>{label}</span>
+}
+
 export default function TafiEmployee({ sessionToken, readOnly = false }) {
 	const [branches, setBranches] = useState([])
 	const [employees, setEmployees] = useState([])
@@ -160,6 +217,8 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 	const [positionFilter, setPositionFilter] = useState('All positions')
 	const [employmentStatusFilter, setEmploymentStatusFilter] = useState('all')
 	const [employeeSortOrder, setEmployeeSortOrder] = useState('asc')
+	const [statusFilter, setStatusFilter] = useState('all')
+	const [todayStatusByCode, setTodayStatusByCode] = useState(() => new Map())
 	const [isLoading, setIsLoading] = useState(true)
 	const [errorMessage, setErrorMessage] = useState('')
 	const [isAddFormOpen, setIsAddFormOpen] = useState(false)
@@ -223,6 +282,23 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 		}
 	}, [sessionToken, readOnly])
 
+	// Today's attendance of every branch, for the status on each employee card.
+	useEffect(() => {
+		let isCurrent = true
+		const loadTodayAttendance = async () => {
+			const { data } = readOnly
+				? await listGuestEmployeeAttendance(sessionToken, null, todayDateKey, todayDateKey)
+				: await listTafiAdminAttendance(sessionToken, null, todayDateKey, todayDateKey)
+			if (!isCurrent) return
+			setTodayStatusByCode(new Map((data ?? []).map((record) => [record.employee_code, record.status])))
+		}
+		if (sessionToken) loadTodayAttendance()
+		return () => {
+			isCurrent = false
+		}
+	}, [sessionToken, readOnly])
+	const todayStatusOf = (employee) => todayStatusLabels[todayStatusByCode.get(employee.employee_code)] ?? 'Not marked'
+
 	const selectedBranch = branches.find((branch) => branch.branch_id === selectedBranchId)
 	const filteredEmployees = useMemo(
 		() => selectedBranchId === 'all'
@@ -239,14 +315,19 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 		const normalizedSearch = searchTerm.trim().toLowerCase()
 
 		return filteredEmployees.filter((employee) => {
-			const matchesSearch = `${employee.employee_name} ${employee.employee_code}`
+			const matchesSearch = `${employee.employee_name} ${employee.employee_code} ${employee.employee_position ?? ''}`
 				.toLowerCase()
 				.includes(normalizedSearch)
+			const tone = statusTone(todayStatusLabels[todayStatusByCode.get(employee.employee_code)] ?? 'Not marked')
+			const matchesStatus = statusFilter === 'all'
+				|| tone === statusFilter
+				|| (statusFilter === 'present' && tone === 'half')
+				|| (statusFilter === 'leave' && tone === 'off')
 			const matchesPosition = positionFilter === 'All positions'
 				|| employee.employee_position === positionFilter
 			const matchesEmploymentStatus = employmentStatusFilter === 'all'
 				|| employee.employment_status === employmentStatusFilter
-			return matchesSearch && matchesPosition && matchesEmploymentStatus
+			return matchesSearch && matchesPosition && matchesEmploymentStatus && matchesStatus
 		}).sort((first, second) => {
 			const nameOrder = first.employee_name.localeCompare(
 				second.employee_name,
@@ -258,7 +339,16 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 				? first.employee_code.localeCompare(second.employee_code, undefined, { numeric: true }) * order
 				: nameOrder * order
 		})
-	}, [filteredEmployees, searchTerm, positionFilter, employmentStatusFilter, employeeSortOrder])
+	}, [filteredEmployees, searchTerm, positionFilter, employmentStatusFilter, employeeSortOrder, statusFilter, todayStatusByCode])
+	const todayCounts = filteredEmployees.reduce((counts, employee) => {
+		const tone = statusTone(todayStatusLabels[todayStatusByCode.get(employee.employee_code)] ?? 'Not marked')
+		if (tone === 'present' || tone === 'half') counts.present += 1
+		else if (tone === 'late') counts.late += 1
+		else if (tone === 'absent') counts.absent += 1
+		else if (tone === 'leave' || tone === 'off') counts.leave += 1
+		else counts.none += 1
+		return counts
+	}, { present: 0, late: 0, absent: 0, leave: 0, none: 0 })
 	const selectedEmployee = filteredEmployees.find((employee) => employee.employee_id === selectedEmployeeId)
 	const selectedEmployeeBranchId = selectedEmployee?.branch_id
 	const selectedEmployeeCode = selectedEmployee?.employee_code
@@ -1555,186 +1645,200 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 					</article>
 				) : (
 					<>
-						<div className="tafi-employee-section-heading">
-							<div>
-								<h2 id="tafi-employee-heading">
-									{selectedBranch?.branch_name ?? 'Employees'}
-								</h2>
-								<p>
-									{isLoading
-										? 'Loading employees...'
-										: `${employeeResults.length} employee${employeeResults.length === 1 ? '' : 's'}`}
-								</p>
-							</div>
-							{!readOnly && (
-								<button
-									type="button"
-									className="add-employee-button"
-									disabled={isLoading || !branches.length || isSavingEmployee}
-									onClick={() => {
-										setEmployeeFormError('')
-										setNewEmployeeBranchId(selectedBranchId === 'all' ? '' : selectedBranchId)
-										setIsAddFormOpen((isOpen) => !isOpen)
-									}}
-								>
-									{isSavingEmployee ? 'Saving…' : isAddFormOpen ? 'Cancel' : 'Add employee'}
-								</button>
+						<section className="bei">
+							<header className="bei-hero">
+								<div className="bei-hero-text">
+									<p className="bei-eyebrow">{selectedBranch?.branch_name === 'TAFI - HO' ? 'TAFI' : selectedBranch?.branch_name ?? 'All branches'}</p>
+									<h3 id="tafi-employee-heading">Employee Information</h3>
+									<p>{selectedBranchId === 'all' ? 'Every branch roster' : 'Branch roster'} and today’s attendance. Click an employee to see the full profile.</p>
+									{!readOnly && (
+										<button
+											type="button"
+											className="add-employee-button"
+											disabled={isLoading || !branches.length || isSavingEmployee}
+											onClick={() => {
+												setEmployeeFormError('')
+												setNewEmployeeBranchId(selectedBranchId === 'all' ? '' : selectedBranchId)
+												setIsAddFormOpen((isOpen) => !isOpen)
+											}}
+										>
+											{isSavingEmployee ? 'Saving…' : isAddFormOpen ? 'Cancel' : 'Add employee'}
+										</button>
+									)}
+								</div>
+								<div className="bei-hero-stats">
+									<div className="bei-hero-stat is-total">
+										<Users size={16} aria-hidden="true" />
+										<strong>{filteredEmployees.length}</strong>
+										<span>Employees</span>
+									</div>
+									<div className="bei-hero-stat is-present"><strong>{todayCounts.present}</strong><span>Present</span></div>
+									<div className="bei-hero-stat is-late"><strong>{todayCounts.late}</strong><span>Late</span></div>
+									<div className="bei-hero-stat is-absent"><strong>{todayCounts.absent}</strong><span>Absent</span></div>
+									<div className="bei-hero-stat is-leave"><strong>{todayCounts.leave}</strong><span>Leave / off</span></div>
+									<div className="bei-hero-stat is-none"><strong>{todayCounts.none}</strong><span>Not marked</span></div>
+								</div>
+							</header>
+
+							{isLoading && <p className="contribution-message" role="status">Loading employees from the database…</p>}
+							{errorMessage && <p className="contribution-message error" role="alert">{errorMessage}</p>}
+							{!readOnly && isAddFormOpen && (
+								<form className="add-employee-form tafi-employee-create-form" onSubmit={addEmployee}>
+									<label>
+										<span>Employee ID</span>
+										<input
+											required
+											value={newEmployeeCode}
+											onChange={(event) => setNewEmployeeCode(event.target.value)}
+											placeholder="Enter employee ID"
+										/>
+									</label>
+									<label>
+										<span>Full name</span>
+										<input
+											required
+											value={newEmployeeName}
+											onChange={(event) => setNewEmployeeName(event.target.value)}
+											placeholder="Enter employee name"
+										/>
+									</label>
+									<label>
+										<span>Position</span>
+										<input
+											required
+											value={newEmployeePosition}
+											onChange={(event) => setNewEmployeePosition(event.target.value)}
+											placeholder="Enter job position"
+										/>
+									</label>
+									<label>
+										<span>Branch</span>
+										<select
+											required
+											value={newEmployeeBranchId}
+											onChange={(event) => setNewEmployeeBranchId(event.target.value)}
+										>
+											<option value="">Select a branch</option>
+											{branches.map((branch) => (
+												<option key={branch.branch_id} value={branch.branch_id}>
+													{branch.branch_name}
+												</option>
+											))}
+										</select>
+									</label>
+									<button type="submit" className="add-employee-submit" disabled={isSavingEmployee}>
+										{isSavingEmployee ? 'Saving…' : 'Save employee'}
+									</button>
+									{employeeFormError && <p className="add-employee-error" role="alert">{employeeFormError}</p>}
+								</form>
 							)}
-						</div>
 
-						<div className="employee-directory-tools tafi-employee-directory-tools">
-							<label className="employee-search-label">
-								<span>Search employees</span>
-								<input
-									type="search"
-									placeholder="Name or employee ID"
-									value={searchTerm}
-									onChange={(event) => setSearchTerm(event.target.value)}
-								/>
-							</label>
-							<label className="employee-filter-label">
-								<span>Position</span>
-								<select value={positionFilter} onChange={(event) => setPositionFilter(event.target.value)}>
-									<option>All positions</option>
-									{positions.map((position) => <option key={position}>{position}</option>)}
-								</select>
-							</label>
-							<label className="employee-filter-label">
-								<span>Employment status</span>
-								<select
-									value={employmentStatusFilter}
-									onChange={(event) => setEmploymentStatusFilter(event.target.value)}
-								>
-									<option value="all">All statuses</option>
-									<option value="active">Active</option>
-									<option value="resign">Resign</option>
-									<option value="awol">AWOL</option>
-									<option value="terminated">Terminated</option>
-									<option value="suspended">Suspended</option>
-									<option value="inactive">Inactive (legacy)</option>
-								</select>
-							</label>
-							<label className="employee-filter-label">
-								<span>Sort by name</span>
-								<select
-									value={employeeSortOrder}
-									onChange={(event) => setEmployeeSortOrder(event.target.value)}
-								>
-									<option value="asc">Ascending (A–Z)</option>
-									<option value="desc">Descending (Z–A)</option>
-								</select>
-							</label>
-						</div>
-
-						{errorMessage && <p className="tafi-employee-error" role="alert">{errorMessage}</p>}
-						{!readOnly && isAddFormOpen && (
-							<form className="add-employee-form tafi-employee-create-form" onSubmit={addEmployee}>
-								<label>
-									<span>Employee ID</span>
+							<div className="bei-toolbar">
+								<label className="bei-search">
+									<Search size={16} aria-hidden="true" />
 									<input
-										required
-										value={newEmployeeCode}
-										onChange={(event) => setNewEmployeeCode(event.target.value)}
-										placeholder="Enter employee ID"
+										type="search"
+										placeholder="Search name, employee ID, or position"
+										aria-label="Search employees"
+										value={searchTerm}
+										onChange={(event) => setSearchTerm(event.target.value)}
 									/>
 								</label>
-								<label>
-									<span>Full name</span>
-									<input
-										required
-										value={newEmployeeName}
-										onChange={(event) => setNewEmployeeName(event.target.value)}
-										placeholder="Enter employee name"
-									/>
-								</label>
-								<label>
+								<label className="bei-select">
 									<span>Position</span>
-									<input
-										required
-										value={newEmployeePosition}
-										onChange={(event) => setNewEmployeePosition(event.target.value)}
-										placeholder="Enter job position"
-									/>
-								</label>
-								<label>
-									<span>Branch</span>
-									<select
-										required
-										value={newEmployeeBranchId}
-										onChange={(event) => setNewEmployeeBranchId(event.target.value)}
-									>
-										<option value="">Select a branch</option>
-										{branches.map((branch) => (
-											<option key={branch.branch_id} value={branch.branch_id}>
-												{branch.branch_name}
-											</option>
-										))}
+									<select value={positionFilter} onChange={(event) => setPositionFilter(event.target.value)}>
+										<option>All positions</option>
+										{positions.map((position) => <option key={position}>{position}</option>)}
 									</select>
 								</label>
-								<button type="submit" className="add-employee-submit" disabled={isSavingEmployee}>
-									{isSavingEmployee ? 'Saving…' : 'Save employee'}
-								</button>
-								{employeeFormError && <p className="add-employee-error" role="alert">{employeeFormError}</p>}
-							</form>
-						)}
-						{!isLoading && !errorMessage && (
-							employeeResults.length ? (
-								<div className="tafi-employee-table-wrap">
-									<table className="tafi-employee-table">
-										<thead>
-											<tr>
-												<th className="tafi-employee-name-cell">Name</th>
-												<th>Employee ID</th>
-												<th>Position</th>
-												<th>Status</th>
-												{selectedBranchId === 'all' && <th>Branch</th>}
-											</tr>
-										</thead>
-										<tbody>
-											{employeeResults.map((employee) => (
-												<tr key={employee.employee_id}>
-													<td className="tafi-employee-name-cell">
-														<button
-															type="button"
-															className="tafi-employee-name-button"
-															onClick={() => {
-																setSelectedEmployeeId(employee.employee_id)
-																setProfileForm(getEmployeeProfile(employee))
-																setIsEditingProfile(false)
-																setProfileError('')
-																setProfileMessage('')
-																setIsEditingIdentity(false)
-																setIdentityError('')
-																setIdentityMessage('')
-																setIsEditingDailyRate(false)
-																setDailyRateError('')
-																setDailyRateMessage('')
-															}}
-														>
-															{employee.employee_name}
-														</button>
-													</td>
-													<td>{employee.employee_code}</td>
-													<td>{employee.employee_position}</td>
-													<td>
-														{employmentStatusLabels[employee.employment_status] ?? employee.employment_status}
-													</td>
-													{selectedBranchId === 'all' && <td>{employee.branch_name}</td>}
-												</tr>
-											))}
-										</tbody>
-									</table>
+								<label className="bei-select">
+									<span>Status</span>
+									<select value={employmentStatusFilter} onChange={(event) => setEmploymentStatusFilter(event.target.value)}>
+										<option value="all">All statuses</option>
+										<option value="active">Active</option>
+										<option value="resign">Resign</option>
+										<option value="awol">AWOL</option>
+										<option value="terminated">Terminated</option>
+										<option value="suspended">Suspended</option>
+										<option value="inactive">Inactive (legacy)</option>
+									</select>
+								</label>
+								<label className="bei-select">
+									<span>Sort</span>
+									<select value={employeeSortOrder} onChange={(event) => setEmployeeSortOrder(event.target.value)}>
+										<option value="asc">Name A–Z</option>
+										<option value="desc">Name Z–A</option>
+									</select>
+								</label>
+								<div className="bei-filter-chips" role="group" aria-label="Filter by today’s attendance">
+									{statusFilters.map((filter) => (
+										<button
+											key={filter.value}
+											type="button"
+											className={statusFilter === filter.value ? 'is-active' : ''}
+											aria-pressed={statusFilter === filter.value}
+											onClick={() => setStatusFilter(filter.value)}
+										>
+											{filter.label}
+										</button>
+									))}
 								</div>
-							) : (
-								<p className="tafi-employee-empty">
+							</div>
+
+							{!isLoading && !errorMessage && (employeeResults.length === 0 ? (
+								<p className="bei-empty">
 									{filteredEmployees.length
 										? 'No employees match your search or selected filters.'
 										: branches.length
 											? 'There are no employees for this branch.'
 											: 'No branches have been created yet.'}
 								</p>
-							)
-						)}
+							) : (
+								<ul className="bei-grid">
+									{employeeResults.map((employee) => (
+										<li key={employee.employee_id}>
+											<button
+												type="button"
+												className="bei-employee-card"
+												aria-label={`View details for ${employee.employee_name}`}
+												onClick={() => {
+													setSelectedEmployeeId(employee.employee_id)
+													setProfileForm(getEmployeeProfile(employee))
+													setIsEditingProfile(false)
+													setProfileError('')
+													setProfileMessage('')
+													setIsEditingIdentity(false)
+													setIdentityError('')
+													setIdentityMessage('')
+													setIsEditingDailyRate(false)
+													setDailyRateError('')
+													setDailyRateMessage('')
+												}}
+											>
+												<span className={`bei-avatar ${getAvatarPalette(employee.employee_code)}`}>{getInitials(employee.employee_name)}</span>
+												<span className="bei-employee-text">
+													<strong title={employee.employee_name}>{employee.employee_name}</strong>
+													<span>{employee.employee_position || 'No position'}</span>
+													<small>
+														{employee.employee_code}
+														{employee.employment_classification ? ` · ${employee.employment_classification}` : ''}
+														{selectedBranchId === 'all' && employee.branch_name ? ` · ${employee.branch_name === 'TAFI - HO' ? 'TAFI' : employee.branch_name}` : ''}
+														{employee.employment_status && employee.employment_status !== 'active'
+															? ` · ${employmentStatusLabels[employee.employment_status] ?? employee.employment_status}`
+															: ''}
+													</small>
+												</span>
+												<span className="bei-employee-side">
+													<StatusPill label={todayStatusOf(employee)} />
+													<ChevronRight size={16} aria-hidden="true" className="bei-employee-arrow" />
+												</span>
+											</button>
+										</li>
+									))}
+								</ul>
+							))}
+							<p className="bei-count">Showing {employeeResults.length} of {filteredEmployees.length} employees</p>
+						</section>
 					</>
 				)}
 			</section>
