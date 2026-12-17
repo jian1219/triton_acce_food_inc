@@ -14,6 +14,18 @@ const STATUS_TEXT = {
   expired: { label: 'Expired (not done within 10 minutes)', tone: 'slate' },
 }
 
+const when = (value) => (value ? new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '')
+
+function PhotoThumb({ src, label, onOpen }) {
+  if (!src) return null
+  return (
+    <button type="button" onClick={onOpen} title={`${label} · tap to enlarge`}
+      className="h-14 w-11 shrink-0 overflow-hidden rounded-xl ring-1 ring-slate-200 transition hover:ring-amber-400">
+      <img src={src} alt={label} className="size-full object-cover" loading="lazy" />
+    </button>
+  )
+}
+
 const lookText = (count) => (count === 0 ? 'Not enrolled' : count === 1 ? 'Enrolled · 1 look' : 'Enrolled · 2 looks')
 
 export default function RemoteEnrollment({ branches }) {
@@ -28,6 +40,7 @@ export default function RemoteEnrollment({ branches }) {
   const [cancelling, setCancelling] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [viewPhoto, setViewPhoto] = useState(null) // { src, title, description }
 
   const loadEmployees = useCallback(async (id) => {
     if (!id) return
@@ -54,6 +67,8 @@ export default function RemoteEnrollment({ branches }) {
         if (lastStatus && lastStatus !== 'completed' && row?.status === 'completed') {
           setNotice(`${row.employee_name} is enrolled. They can now time in and out on the tablet.`)
           loadEmployees(branchId)
+          // The enrollment photo arrives a few seconds after the face template.
+          window.setTimeout(() => { if (active) loadEmployees(branchId) }, 12_000)
         }
         lastStatus = row?.status ?? null
       } catch (err) {
@@ -145,7 +160,8 @@ export default function RemoteEnrollment({ branches }) {
 
       <p className="text-sm text-slate-500">
         Choose a branch and an employee, then send. The branch&apos;s attendance tablet must be open. It shows an alert within about
-        10 seconds, and the employee taps <strong>Start</strong> and follows the steps on the tablet. A request expires after 10 minutes.
+        10 seconds, and the employee taps <strong>Start</strong> and follows the steps on the tablet. At the end the tablet takes a clear
+        enrollment photo, shown here next to the employee. A request expires after 10 minutes.
       </p>
 
       <Alert>{error || employees.error}</Alert>
@@ -177,10 +193,19 @@ export default function RemoteEnrollment({ branches }) {
           <ul className="divide-y divide-slate-100">
             {list.map((employee) => (
               <li key={employee.employee_code} className="flex items-center gap-3 px-5 py-3">
-                <span className={cx('grid size-10 shrink-0 place-items-center rounded-2xl',
-                  employee.profile_count ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500')}>
-                  {employee.profile_count ? <Check className="size-5" /> : <ScanFace className="size-5" />}
-                </span>
+                {employee.photo_1 || employee.photo_2 ? (
+                  <div className="flex gap-1.5">
+                    <PhotoThumb src={employee.photo_1} label={`${employee.employee_name} · look 1`}
+                      onOpen={() => setViewPhoto({ src: employee.photo_1, title: employee.employee_name, description: `Look 1 · enrolled ${when(employee.photo_1_at)}` })} />
+                    <PhotoThumb src={employee.photo_2} label={`${employee.employee_name} · look 2`}
+                      onOpen={() => setViewPhoto({ src: employee.photo_2, title: employee.employee_name, description: `Look 2 · enrolled ${when(employee.photo_2_at)}` })} />
+                  </div>
+                ) : (
+                  <span className={cx('grid size-10 shrink-0 place-items-center rounded-2xl',
+                    employee.profile_count ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500')}>
+                    {employee.profile_count ? <Check className="size-5" /> : <ScanFace className="size-5" />}
+                  </span>
+                )}
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium text-slate-900">{employee.employee_name}</p>
                   <p className="truncate text-xs text-slate-500">{employee.employee_position || 'Employee'} · {employee.employee_code}</p>
@@ -196,6 +221,11 @@ export default function RemoteEnrollment({ branches }) {
           </ul>
         </Card>
       )}
+
+      <Modal open={Boolean(viewPhoto)} onClose={() => setViewPhoto(null)} title={viewPhoto?.title ?? ''}
+        description={viewPhoto?.description ?? ''} width="max-w-md">
+        {viewPhoto && <img src={viewPhoto.src} alt={viewPhoto.title} className="mx-auto w-full max-w-xs rounded-2xl object-cover" />}
+      </Modal>
 
       <Modal open={Boolean(pick)} onClose={() => setPick(null)} title={pick ? `Enroll ${pick.employee_name}` : ''}
         description="The request goes to this branch's attendance tablet."
@@ -220,7 +250,7 @@ export default function RemoteEnrollment({ branches }) {
             )}
             <label className="flex items-start gap-3 rounded-2xl bg-slate-50 p-3 text-sm text-slate-700 ring-1 ring-slate-200">
               <input type="checkbox" className="mt-0.5 size-4 accent-amber-500" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-              <span>The employee agrees to face enrollment for attendance. Only a face template (numbers) is saved, not a photo.</span>
+              <span>The employee agrees to face enrollment for attendance: a face template and one enrollment photo are saved.</span>
             </label>
           </div>
         )}

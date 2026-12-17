@@ -7,7 +7,7 @@ import DeviceGate from '../../components/DeviceGate'
 import { BrandMark, Button, cx } from '../../components/ui'
 import { useAuth } from '../../lib/auth'
 import { writeWorkspace } from '../../lib/session'
-import { findFaceMatch } from '../../lib/localFaceRecognition'
+import { combineFaceEmbeddings, findFaceMatch } from '../../lib/localFaceRecognition'
 import ManagerDrawer from './attendance/ManagerDrawer'
 import { ENROLL_STEPS, captureEnrollment, useFaceCamera } from './attendance/faceCapture'
 import { NEXT_TEXT, RESULT_TEXT, STATUS_TEXT, beep, manilaTime, manilaToday, tabletApi } from './attendance/tabletApi'
@@ -15,6 +15,11 @@ import { NEXT_TEXT, RESULT_TEXT, STATUS_TEXT, beep, manilaTime, manilaToday, tab
 const SCAN_COOLDOWN_MS = 60_000 // the same person is not scanned twice within a minute
 const ERROR_COOLDOWN_MS = 20_000
 const MIN_FACE_WIDTH = 0.16 // face must fill this much of the frame (walking past far away is ignored)
+// Accuracy: only match a face turned at most this much from the camera (side views match poorly),
+// and only save after this many frames in a row agree. Those frames are then averaged into one
+// steadier template and matched again, so one lucky frame cannot punch the wrong person.
+const MAX_MATCH_YAW = 0.35
+const CONFIRM_FRAMES = 3
 // Daily learning: only very sure matches teach the tablet today's look.
 const LEARN_MIN_SIMILARITY = 0.78
 const LEARN_MIN_MARGIN = 0.1
@@ -51,11 +56,9 @@ function recoverSession() {
 
 // Small portrait JPEG of what the camera sees right now (mirrored, like the screen), for the
 // scan log. About 240 x 320 px, ~10-20 KB.
-function snapshotOf(video) {
+function snapshotOf(video, { width = 240, height = 320, quality = 0.7 } = {}) {
   try {
     if (!video?.videoWidth) return null
-    const width = 240
-    const height = 320
     const canvas = document.createElement('canvas')
     canvas.width = width
     canvas.height = height
@@ -66,7 +69,7 @@ function snapshotOf(video) {
     ctx.translate(width, 0)
     ctx.scale(-1, 1)
     ctx.drawImage(video, (width - dw) / 2, (height - dh) / 2, dw, dh)
-    return canvas.toDataURL('image/jpeg', 0.7)
+    return canvas.toDataURL('image/jpeg', quality)
   } catch {
     return null
   }
@@ -160,7 +163,7 @@ function ResultCard({ result, onClose }) {
   )
 }
 
-function EnrollOverlay({ target, phase, step, hint, error, onStart, onCancel, onRetry }) {
+function EnrollOverlay({ target, phase, step, hint, error, photo, onStart, onCancel, onRetry }) {
   const [agreed, setAgreed] = useState(false)
   return (
     <div className="absolute inset-0 z-20 flex flex-col justify-between p-5 sm:p-8">
@@ -182,10 +185,11 @@ function EnrollOverlay({ target, phase, step, hint, error, onStart, onCancel, on
             <li>• Only <strong>{target.name}</strong> in front of the camera.</li>
             <li>• Good light on the face, hair away from the eyes, no mask or cap.</li>
             <li>• Follow the 5 steps: look straight, turn a little, look straight…</li>
+            <li>• At the end the tablet takes one clear photo of the face for the records.</li>
           </ul>
           <label className="mt-4 flex items-start gap-3 rounded-2xl bg-slate-50 p-3 text-sm text-slate-700 ring-1 ring-slate-200">
             <input type="checkbox" className="mt-0.5 size-5 accent-amber-500" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
-            <span>The employee is here and agrees to face enrollment for attendance. Only a face template is saved, not a photo.</span>
+            <span>The employee is here and agrees to face enrollment for attendance: a face template and one enrollment photo are saved.</span>
           </label>
           <Button className="mt-4 w-full py-3" icon={ScanFace} disabled={!agreed} onClick={onStart}>Start capture</Button>
         </div>
@@ -213,9 +217,18 @@ function EnrollOverlay({ target, phase, step, hint, error, onStart, onCancel, on
         </div>
       )}
 
+      {phase === 'photo' && (
+        <div className="mx-auto w-full max-w-lg rounded-3xl bg-slate-950/75 p-5 text-center text-white backdrop-blur">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-400">Enrollment photo</p>
+          <p className="mt-2 text-2xl font-semibold">{hint || 'Look straight at the camera'}</p>
+          <p className="mt-1 text-xs text-slate-400">Face template saved. Now one clear photo for the records.</p>
+        </div>
+      )}
+
       {phase === 'done' && (
         <div className="mx-auto w-full max-w-md rounded-3xl bg-white p-6 text-center shadow-2xl">
           <span className="mx-auto grid size-16 place-items-center rounded-full bg-emerald-500 text-white"><CheckCircle2 className="size-9" /></span>
+          {photo && <img src={photo} alt={`Enrollment photo of ${target.name}`} className="mx-auto mt-3 h-40 w-30 rounded-2xl object-cover ring-1 ring-slate-200" />}
           <h3 className="mt-3 text-lg font-semibold text-slate-900">{target.name} is enrolled</h3>
           <p className="mt-1 text-sm text-slate-600">They can now time in and out by looking at the camera.</p>
           <Button className="mt-4 w-full py-3" onClick={onCancel}>Done</Button>
@@ -314,7 +327,7 @@ function AttendanceKiosk({ workspace }) {
 
   const cooldown = useRef(new Map())
   const busyRef = useRef(false)
-  const lastMatch = useRef({ code: null, count: 0, misses: 0 })
+  const lastMatch = useRef({ code: null, count: 0, misses: 0, embeddings: [] })
 
   const idleRef = useRef(true)
   useEffect(() => { idleRef.current = !busy && !result && !enroll && !managerOpen }, [busy, result, enroll, managerOpen])
@@ -539,7 +552,7 @@ function AttendanceKiosk({ workspace }) {
         if (frame?.count) delay = 120
 
         if (!frame || frame.count === 0) {
-          lastMatch.current = { code: null, count: 0, misses: 0 }
+          lastMatch.current = { code: null, count: 0, misses: 0, embeddings: [] }
           setHint('')
         } else if (frame.count > 1) {
           setHint('One person at a time, please')
@@ -547,23 +560,34 @@ function AttendanceKiosk({ workspace }) {
           setHint('Come a little closer')
         } else if (!frame.embedding) {
           // quick check only: the full read follows on the next tick
+        } else if (canMatch && frame.yaw !== null && Math.abs(frame.yaw) > MAX_MATCH_YAW) {
+          lastMatch.current = { code: null, count: 0, misses: lastMatch.current.misses, embeddings: [] }
+          setHint('Look straight at the camera')
         } else if (canMatch) {
           const match = matchFrame(frame)
           if (!match) {
-            lastMatch.current = { code: null, count: 0, misses: lastMatch.current.misses + 1 }
+            lastMatch.current = { code: null, count: 0, misses: lastMatch.current.misses + 1, embeddings: [] }
             setHint(lastMatch.current.misses >= 4 ? 'Face not recognized — ask the manager to enroll you' : 'Hold still…')
           } else if ((cooldown.current.get(match.employeeCode) ?? 0) > Date.now()) {
             const name = rosterByCode.get(match.employeeCode)?.employee_name ?? ''
             setHint(`${name} — already scanned just now`)
           } else {
             const same = lastMatch.current.code === match.employeeCode
-            lastMatch.current = { code: match.employeeCode, count: same ? lastMatch.current.count + 1 : 1, misses: 0 }
+            const embeddings = [...(same ? lastMatch.current.embeddings : []), frame.embedding]
+            lastMatch.current = { code: match.employeeCode, count: embeddings.length, misses: 0, embeddings }
             setHint('Hold still…')
-            // Two matching frames in a row before saving, so a passing glance is not a punch.
-            if (lastMatch.current.count >= 2) {
-              lastMatch.current = { code: null, count: 0, misses: 0 }
-              setHint('')
-              await punch(match.employeeCode, match, frame.embedding)
+            // Several agreeing frames in a row, then the averaged face must still match the same person.
+            if (embeddings.length >= CONFIRM_FRAMES) {
+              lastMatch.current = { code: null, count: 0, misses: 0, embeddings: [] }
+              let fused = null
+              try { fused = combineFaceEmbeddings(embeddings) } catch { fused = null }
+              const confirmed = fused ? matchFrame({ embedding: fused }) : null
+              if (confirmed?.employeeCode === match.employeeCode) {
+                setHint('')
+                await punch(confirmed.employeeCode, confirmed, fused)
+              } else {
+                setHint('Hold still…')
+              }
             }
           }
         } else if (!settings.autoScan) {
@@ -636,14 +660,43 @@ function AttendanceKiosk({ workspace }) {
         await tabletApi.saveFace(token, unlock?.token, target.code, target.slot, embedding)
         setUnlock((current) => current && ({ ...current, expires_at: new Date(Date.now() + 10 * 60000).toISOString() }))
       }
+      refreshFaces().catch(() => {})
+      const photo = await takeEnrollPhoto(controller)
+      if (controller.aborted) return
+      if (photo) tabletApi.saveFacePhoto(token, target.code, target.slot, photo).catch(() => {})
       if (settings.sound) beep('ok')
-      await refreshFaces().catch(() => {})
-      setEnroll((current) => current && ({ ...current, phase: 'done' }))
+      setEnroll((current) => current && ({ ...current, phase: 'done', photo }))
     } catch (error) {
       if (controller.aborted) return
       if (/unlock/i.test(error.message)) setUnlock(null)
       setEnroll((current) => current && ({ ...current, phase: 'error', error: error.message }))
     }
+  }
+
+  // Clear photo after enrollment: waits (up to 8 s) for one face looking straight and close enough,
+  // counts down, then takes a 480 x 640 picture.
+  const takeEnrollPhoto = async (controller) => {
+    const say = (hint) => setEnroll((current) => current && ({ ...current, phase: 'photo', hint }))
+    say('Look straight at the camera')
+    const deadline = Date.now() + 8000
+    let steady = 0
+    while (Date.now() < deadline && steady < 3) {
+      if (controller.aborted) return null
+      const frame = await read().catch(() => null)
+      const good = frame?.count === 1 && (frame.box?.width ?? 0) >= MIN_FACE_WIDTH
+        && frame.yaw !== null && Math.abs(frame.yaw) <= 0.15
+      placeBox(frame?.box ?? null)
+      steady = good ? steady + 1 : 0
+      if (!good) say(frame?.count > 1 ? 'Only one person, please' : 'Look straight at the camera')
+      await new Promise((resolve) => window.setTimeout(resolve, 200))
+    }
+    for (const count of ['3', '2', '1']) {
+      if (controller.aborted) return null
+      say(`Photo in ${count}…`)
+      await new Promise((resolve) => window.setTimeout(resolve, 600))
+    }
+    placeBox(null)
+    return snapshotOf(videoRef.current, { width: 480, height: 640, quality: 0.85 })
   }
 
   const closeEnroll = async () => {
@@ -851,7 +904,7 @@ function AttendanceKiosk({ workspace }) {
           )}
 
           {enroll && (
-            <EnrollOverlay target={enroll.target} phase={enroll.phase} step={enroll.step} hint={enroll.hint} error={enroll.error}
+            <EnrollOverlay target={enroll.target} phase={enroll.phase} step={enroll.step} hint={enroll.hint} error={enroll.error} photo={enroll.photo}
               onStart={runEnroll} onRetry={runEnroll} onCancel={closeEnroll} />
           )}
 

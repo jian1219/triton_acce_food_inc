@@ -18,6 +18,11 @@ export const tabletApi = {
     call('attendance_tablet_save_punch_photo', {
       p_session_token: token, p_employee_code: employeeCode, p_photo_base64: photo, p_similarity: similarity ?? null,
     }),
+  // Clear photo taken right after a look is enrolled (Super Admin sees it in Remote face enrollment)
+  saveFacePhoto: (token, employeeCode, slot, photo) =>
+    call('attendance_tablet_save_face_photo', {
+      p_session_token: token, p_employee_code: employeeCode, p_profile_slot: slot, p_photo_base64: photo,
+    }),
   // Keep today's face as a learning sample (accepted once a day, right after a recorded scan)
   learnFace: (token, employeeCode, embedding) =>
     call('attendance_tablet_learn_face', { p_session_token: token, p_employee_code: employeeCode, p_embedding: embedding }),

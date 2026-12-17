@@ -223,7 +223,7 @@ export default function ManagerDrawer({
                 </label>
                 <p className="flex gap-2 px-1 text-xs text-slate-500">
                   <Fingerprint className="mt-0.5 size-4 shrink-0" />
-                  Only a face template (numbers) is saved, never a photo. Each employee can have 2 looks, for example with and without glasses.
+                  A face template (numbers) and one enrollment photo are saved; recognition uses only the template. Each employee can have 2 looks, for example with and without glasses.
                   The tablet also learns each employee's recent look from their first sure scan of the day (last 7 days). “Redo” starts the learning over.
                 </p>
                 <Button tone="subtle" icon={LogOut} className="w-full py-3" onClick={onSignOut}>Sign out this tablet</Button>
