@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { CircleDollarSign, Receipt, Target } from 'lucide-react'
+import { Receipt, Target } from 'lucide-react'
 import {
   listBranchCDJEntries,
   listBranchCashReceiptsJournalEntries,
@@ -151,123 +151,6 @@ function formatCurrency(cents) {
   return currencyFormatter.format(cents / 100)
 }
 
-function getChartMessage({ error, isLoading, hasData }) {
-  if (error) return 'Unavailable'
-  if (isLoading) return 'Loading'
-  return hasData ? '' : 'No data'
-}
-
-function DonutChart({ items, error, isLoading, label, emptyMessage }) {
-  const total = sumValues(items)
-  const hasData = total > 0
-  const radius = 47
-  const circumference = 2 * Math.PI * radius
-  let offset = 0
-  const message = getChartMessage({ error, isLoading, hasData })
-
-  return (
-    <div className="branch-analytics-donut-layout">
-      <svg className="branch-analytics-donut" viewBox="0 0 140 140" role="img" aria-label={label}>
-        <circle cx="70" cy="70" r={radius} fill="none" stroke="#e9efec" strokeWidth="19" />
-        {hasData && items.filter((item) => item.value > 0).map((item) => {
-          const length = (item.value / total) * circumference
-          const segment = (
-            <circle
-              key={item.key}
-              cx="70"
-              cy="70"
-              r={radius}
-              fill="none"
-              stroke={item.color}
-              strokeWidth="19"
-              strokeDasharray={`${length} ${circumference - length}`}
-              strokeDashoffset={-offset}
-              transform="rotate(-90 70 70)"
-            />
-          )
-          offset += length
-          return segment
-        })}
-        <text x="70" y="66" textAnchor="middle" className="branch-analytics-donut-caption">
-          {hasData ? 'TOTAL' : message}
-        </text>
-        {hasData && (
-          <text x="70" y="83" textAnchor="middle" className="branch-analytics-donut-total">
-            {compactCurrencyFormatter.format(total / 100)}
-          </text>
-        )}
-      </svg>
-      {hasData ? (
-        <ul className="branch-analytics-legend">
-          {items.map((item) => (
-            <li key={item.key}>
-              <span className="branch-analytics-legend-label">
-                <span className="branch-analytics-legend-dot" style={{ backgroundColor: item.color }} />
-                {item.label}
-              </span>
-              <strong>{formatCurrency(item.value)}</strong>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="branch-analytics-chart-empty">
-          {error ? 'Data unavailable' : isLoading ? 'Loading records…' : emptyMessage}
-        </p>
-      )}
-    </div>
-  )
-}
-
-function BarChart({ items, error, isLoading, label }) {
-  const maximum = Math.max(...items.map((item) => item.value), 0)
-  const hasData = maximum > 0
-  const chartTop = 18
-  const chartBottom = 174
-  const chartHeight = chartBottom - chartTop
-  const slotWidth = 544 / items.length
-  const barWidth = 36
-  const message = getChartMessage({ error, isLoading, hasData })
-
-  return (
-    <svg
-      className="branch-analytics-bar-chart"
-      viewBox="0 0 600 214"
-      role="img"
-      aria-label={label}
-    >
-      {[chartTop, chartTop + chartHeight / 3, chartTop + (chartHeight * 2) / 3, chartBottom].map((y) => (
-        <line key={y} x1="30" x2="574" y1={y} y2={y} className="branch-analytics-grid-line" />
-      ))}
-      {items.map((item, index) => {
-        const height = hasData ? Math.max(0, (item.value / maximum) * chartHeight) : 0
-        const x = 30 + index * slotWidth + (slotWidth - barWidth) / 2
-        return (
-          <g key={item.key}>
-            {height > 0 && (
-              <rect
-                x={x}
-                y={chartBottom - height}
-                width={barWidth}
-                height={height}
-                rx="6"
-                className="branch-analytics-bar"
-              />
-            )}
-            <text x={x + barWidth / 2} y="199" textAnchor="middle" className="branch-analytics-axis-label">
-              {item.label}
-            </text>
-          </g>
-        )
-      })}
-      {!hasData && (
-        <text x="302" y="102" textAnchor="middle" className="branch-analytics-empty-label">
-          {message}
-        </text>
-      )}
-    </svg>
-  )
-}
-
 function DailyTargetChart({ items, monthLabel, error, isLoading }) {
   const maximum = error || isLoading
     ? 0
@@ -384,78 +267,6 @@ function DailyTargetChart({ items, monthLabel, error, isLoading }) {
   )
 }
 
-function ChartCard({ title, subtitle, children }) {
-  return (
-    <article className="branch-analytics-chart-card">
-      <header>
-        <h4>{title}</h4>
-        <span>{subtitle}</span>
-      </header>
-      {children}
-    </article>
-  )
-}
-
-function AnalyticsGroup({
-  title,
-  subtitle,
-  icon: Icon,
-  totalLabel,
-  total,
-  recordCount,
-  mixItems,
-  monthlyItems,
-  error,
-  isLoading,
-  periodLabel,
-  kind
-}) {
-  return (
-    <section className={`branch-analytics-group branch-analytics-group-${kind}`}>
-      <header className="branch-analytics-group-header">
-        <span className="branch-analytics-group-icon">
-          <Icon size={19} aria-hidden="true" />
-        </span>
-        <div>
-          <p>{subtitle}</p>
-          <h3>{title}</h3>
-        </div>
-        <div className="branch-analytics-group-total">
-          <span>{totalLabel}</span>
-          <strong>{error ? 'Unavailable' : isLoading ? 'Loading…' : formatCurrency(total)}</strong>
-        </div>
-      </header>
-      {error && <p className="branch-analytics-error" role="alert">{error}</p>}
-      <div className="branch-analytics-charts">
-        <ChartCard title={`${title} mix`} subtitle="By payment method">
-          <DonutChart
-            items={mixItems}
-            error={error}
-            isLoading={isLoading}
-            label={`${title} payment method mix`}
-            emptyMessage={`No ${title.toLowerCase()} data recorded yet.`}
-          />
-        </ChartCard>
-        <ChartCard title={`${title} trend`} subtitle={periodLabel}>
-          <BarChart
-            items={monthlyItems}
-            error={error}
-            isLoading={isLoading}
-            label={`${title} totals by month`}
-          />
-        </ChartCard>
-      </div>
-      <p className="branch-analytics-record-count">
-        {error
-          ? 'Entry count unavailable'
-          : isLoading
-            ? 'Loading journal entries…'
-            : `${recordCount} journal ${recordCount === 1 ? 'entry' : 'entries'}`}
-      </p>
-    </section>
-  )
-}
-
 function TargetAchievement({
   targetError,
   isLoading,
@@ -476,10 +287,12 @@ function TargetAchievement({
     ? selectedMonth
     : monthOptions[monthOptions.length - 1]?.key ?? ''
   const selectedMonthLabel = monthOptions.find((month) => month.key === selectedMonthKey)?.label ?? ''
-  const dailyItems = useMemo(
-    () => getDailyTargetEntries(targets, selectedMonthKey),
-    [targets, selectedMonthKey]
-  )
+  const dailyItems = useMemo(() => {
+    const all = getDailyTargetEntries(targets, selectedMonthKey)
+    let last = -1
+    all.forEach((item, index) => { if (item.target !== null || item.achieved !== null) last = index })
+    return last < 0 ? all : all.slice(0, Math.max(last + 1, 7))
+  }, [targets, selectedMonthKey])
   const dailyTargetCount = dailyItems.filter((item) => item.target !== null).length
   const dailySalesCount = dailyItems.filter((item) => item.achieved !== null).length
   const progress = Math.min(Math.max(achievementRate ?? 0, 0), 100)
@@ -596,6 +409,187 @@ function TargetAchievement({
               : `${dailyTargetCount} target days · ${dailySalesCount} with recorded gross sales`}
         </p>
       </div>
+    </section>
+  )
+}
+
+// ---- Sales & Expense (one section: six-month totals, monthly comparison, payment methods) ----
+const SALES_COLOR = '#00908a'
+const EXPENSE_COLOR = '#d9772b'
+
+function MonthlySalesExpenseChart({ items }) {
+  const [hover, setHover] = useState(null)
+  const W = 640
+  const H = 230
+  const pad = { l: 52, r: 10, t: 10, b: 28 }
+  const plotW = W - pad.l - pad.r
+  const plotH = H - pad.t - pad.b
+  const max = Math.max(1, ...items.flatMap((m) => [m.sales, m.expense]))
+  const ticks = [0, 0.5, 1].map((f) => max * f)
+  const band = plotW / Math.max(items.length, 1)
+  const barW = Math.min(24, (band - 14) / 2)
+  const y = (v) => pad.t + plotH - (v / max) * plotH
+  const column = (x0, value, color, dim) => {
+    const h = (value / max) * plotH
+    if (h <= 0) return null
+    const r = Math.min(4, h, barW / 2)
+    const y0 = pad.t + plotH
+    return <path d={`M${x0},${y0} L${x0},${y0 - h + r} Q${x0},${y0 - h} ${x0 + r},${y0 - h} L${x0 + barW - r},${y0 - h} Q${x0 + barW},${y0 - h} ${x0 + barW},${y0 - h + r} L${x0 + barW},${y0} Z`} fill={color} opacity={dim ? 0.4 : 1} />
+  }
+  const active = hover !== null ? items[hover] : null
+  return (
+    <div className="relative">
+      <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label="Net sales and expenses by month">
+        {ticks.map((t) => (
+          <g key={t}>
+            <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="#e2e8f0" strokeWidth="1" />
+            <text x={pad.l - 6} y={y(t) + 4} textAnchor="end" fontSize="11" fill="#64748b">{compactCurrencyFormatter.format(t / 100)}</text>
+          </g>
+        ))}
+        {items.map((m, i) => {
+          const cx = pad.l + band * i + band / 2
+          const dim = hover !== null && hover !== i
+          return (
+            <g key={m.key}>
+              {column(cx - barW - 1, m.sales, SALES_COLOR, dim)}
+              {column(cx + 1, m.expense, EXPENSE_COLOR, dim)}
+              <text x={cx} y={H - 9} textAnchor="middle" fontSize="11" fill="#64748b">{m.label}</text>
+              <rect x={cx - band / 2} y={pad.t} width={band} height={plotH} fill="transparent" tabIndex={0}
+                aria-label={`${m.label}: net sales ${formatCurrency(m.sales)}, expenses ${formatCurrency(m.expense)}`}
+                onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(i)} onBlur={() => setHover(null)} />
+            </g>
+          )
+        })}
+        <line x1={pad.l} x2={W - pad.r} y1={pad.t + plotH} y2={pad.t + plotH} stroke="#cbd5e1" strokeWidth="1" />
+      </svg>
+      {active && (
+        <div className="pointer-events-none absolute top-0 z-10 rounded-xl bg-slate-900 px-3 py-2 text-xs text-white shadow-lg"
+          style={{ left: `${Math.min(70, Math.max(2, ((pad.l + band * hover) / W) * 100))}%` }}>
+          <p className="font-semibold">{active.label}</p>
+          <p>Net sales: {formatCurrency(active.sales)}</p>
+          <p>Expenses: {formatCurrency(active.expense)}</p>
+          <p>Net: {formatCurrency(active.sales - active.expense)}</p>
+        </div>
+      )}
+      <div className="mt-2 flex flex-wrap gap-4 text-xs text-slate-600">
+        <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: SALES_COLOR }} /> Net sales</span>
+        <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: EXPENSE_COLOR }} /> Expenses</span>
+      </div>
+    </div>
+  )
+}
+
+// Payment methods as share bars: the row label names the method; one colour per card.
+function MethodShares({ title, subtitle, items, color, emptyMessage }) {
+  const total = items.reduce((sum, item) => sum + item.value, 0)
+  return (
+    <article className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+      <div className="mb-4 flex items-baseline justify-between gap-3">
+        <h4 className="font-semibold text-slate-900">{title}</h4>
+        <span className="text-xs text-slate-500">{subtitle}</span>
+      </div>
+      {total <= 0 ? <p className="text-sm text-slate-500">{emptyMessage}</p> : (
+        <ul className="space-y-3">
+          {items.map((item) => {
+            const share = (item.value / total) * 100
+            return (
+              <li key={item.key}>
+                <div className="flex items-baseline justify-between gap-3 text-sm">
+                  <span className="font-medium text-slate-700">{item.label}</span>
+                  <span className="tabular-nums text-slate-900">{formatCurrency(item.value)} <span className="text-xs text-slate-500">· {share.toFixed(1)}%</span></span>
+                </div>
+                <div className="mt-1.5 h-2 rounded-full bg-slate-100">
+                  <div className="h-full rounded-full" style={{ width: `${share}%`, background: color }} />
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </article>
+  )
+}
+
+function SalesExpenseSection({ months, monthlySales, monthlyExpenses, salesMix, expenseMix, salesCount, expenseCount, error, isLoading, periodLabel }) {
+  const items = months.map((month, index) => ({
+    ...month,
+    sales: monthlySales[index]?.value ?? 0,
+    expense: monthlyExpenses[index]?.value ?? 0,
+  }))
+  const sales = items.reduce((sum, m) => sum + m.sales, 0)
+  const expense = items.reduce((sum, m) => sum + m.expense, 0)
+  const ratio = sales > 0 ? (expense / sales) * 100 : null
+  const tiles = [
+    { label: 'Net sales', value: formatCurrency(sales), note: `${salesCount} journal ${salesCount === 1 ? 'entry' : 'entries'}`, color: SALES_COLOR },
+    { label: 'Expenses', value: formatCurrency(expense), note: `${expenseCount} journal ${expenseCount === 1 ? 'entry' : 'entries'}`, color: EXPENSE_COLOR },
+    { label: 'Net (sales − expenses)', value: formatCurrency(sales - expense), note: sales > 0 ? `${(((sales - expense) / sales) * 100).toFixed(1)}% margin` : 'No sales yet' },
+    { label: 'Expense ratio', value: ratio === null ? '—' : `${ratio.toFixed(1)}%`, note: 'Expenses ÷ net sales' },
+  ]
+
+  return (
+    <section className="space-y-4 rounded-2xl bg-slate-50/60 p-0">
+      <div className="flex flex-wrap items-end justify-between gap-3 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+        <div className="flex items-center gap-3">
+          <span className="grid size-10 place-items-center rounded-xl bg-brand-50 text-brand-700"><Receipt className="size-5" aria-hidden="true" /></span>
+          <div>
+            <h3 className="text-lg font-semibold text-slate-900">Sales & Expense</h3>
+            <p className="text-sm text-slate-500">Cash Receipts Journal and Cash Disbursement Journal · {periodLabel}</p>
+          </div>
+        </div>
+      </div>
+      {error && <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">{error}</p>}
+      {isLoading ? <p className="text-sm text-slate-500">Loading journals…</p> : (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {tiles.map((tile) => (
+              <div key={tile.label} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
+                <p className="flex items-center gap-2 text-sm font-medium text-slate-500">
+                  {tile.color && <span className="size-2.5 rounded-sm" style={{ background: tile.color }} aria-hidden="true" />}
+                  {tile.label}
+                </p>
+                <p className="mt-2 text-xl font-semibold tabular-nums text-slate-900">{tile.value}</p>
+                <p className="mt-0.5 text-xs text-slate-500">{tile.note}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <article className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+              <h4 className="font-semibold text-slate-900">Monthly sales vs expenses</h4>
+              <p className="mb-3 text-xs text-slate-500">Hover a month for the amounts</p>
+              <MonthlySalesExpenseChart items={items} />
+            </article>
+            <article className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+              <h4 className="px-5 pt-5 font-semibold text-slate-900">By month</h4>
+              <table className="mt-3 w-full text-sm tabular-nums">
+                <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                  <tr>
+                    <th className="px-5 py-2 text-left font-semibold">Month</th>
+                    <th className="px-2 py-2 text-right font-semibold">Net sales</th>
+                    <th className="px-2 py-2 text-right font-semibold">Expenses</th>
+                    <th className="px-5 py-2 text-right font-semibold">Net</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-slate-700">
+                  {[...items].reverse().map((m) => (
+                    <tr key={m.key}>
+                      <td className="px-5 py-2 text-left font-medium text-slate-800">{m.label}</td>
+                      <td className="px-2 py-2 text-right">{formatCurrency(m.sales)}</td>
+                      <td className="px-2 py-2 text-right">{formatCurrency(m.expense)}</td>
+                      <td className={`px-5 py-2 text-right font-semibold ${m.sales - m.expense < 0 ? 'text-rose-700' : 'text-slate-900'}`}>{formatCurrency(m.sales - m.expense)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </article>
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <MethodShares title="Sales by payment method" subtitle={periodLabel} items={salesMix} color={SALES_COLOR} emptyMessage="No sales recorded yet." />
+            <MethodShares title="Expenses by payment method" subtitle={periodLabel} items={expenseMix} color={EXPENSE_COLOR} emptyMessage="No expenses recorded yet." />
+          </div>
+        </>
+      )}
     </section>
   )
 }
@@ -730,8 +724,6 @@ export default function BranchOverviewAnalytics({
     [achievedTargetEntries, months]
   )
   const periodLabel = `Six months through ${months[months.length - 1]?.label ?? ''}`
-  const salesTotal = sumValues(monthlySales)
-  const expenseTotal = sumValues(monthlyExpenses)
   const salesRecordCount = countEntriesInMonths(analytics.sales, months)
   const expenseRecordCount = countEntriesInMonths(analytics.expenses, months)
   const targetRecordCount = countEntriesInMonths(configuredTargets, months)
@@ -777,36 +769,18 @@ export default function BranchOverviewAnalytics({
         targets={analytics.targets}
         fallbackMonth={months[months.length - 1]?.key}
       />
-      <div className="branch-analytics-groups">
-        <AnalyticsGroup
-          title="Sales"
-          subtitle="Cash Receipts Journal"
-          icon={Receipt}
-          totalLabel="Net sales"
-          total={salesTotal}
-          recordCount={salesRecordCount}
-          mixItems={salesMix}
-          monthlyItems={monthlySales}
-          error={analytics.salesError}
-          isLoading={analytics.isLoading}
-          periodLabel={periodLabel}
-          kind="sales"
-        />
-        <AnalyticsGroup
-          title="Expense"
-          subtitle="Cash Disbursement Journal"
-          icon={CircleDollarSign}
-          totalLabel="Journal expenses"
-          total={expenseTotal}
-          recordCount={expenseRecordCount}
-          mixItems={expenseMix}
-          monthlyItems={monthlyExpenses}
-          error={analytics.expenseError}
-          isLoading={analytics.isLoading}
-          periodLabel={periodLabel}
-          kind="expense"
-        />
-      </div>
+      <SalesExpenseSection
+        months={months}
+        monthlySales={monthlySales}
+        monthlyExpenses={monthlyExpenses}
+        salesMix={salesMix}
+        expenseMix={expenseMix}
+        salesCount={salesRecordCount}
+        expenseCount={expenseRecordCount}
+        error={[analytics.salesError, analytics.expenseError].filter(Boolean).join(' ')}
+        isLoading={analytics.isLoading}
+        periodLabel={periodLabel}
+      />
     </section>
   )
 }
