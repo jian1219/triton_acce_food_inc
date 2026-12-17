@@ -23752,3 +23752,18 @@ button.bei-chip.is-action:hover { background: rgba(255, 255, 255, 0.18); }
     gap: 10px;
   }
 }
+
+/* Temporary employee picture (until a real profile photo is uploaded). */
+.bei-avatar.is-placeholder,
+.bei-profile-avatar.is-placeholder {
+  background: #e2e8f0;
+}
+
+.bei-avatar.is-placeholder img,
+.bei-profile-avatar.is-placeholder img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}

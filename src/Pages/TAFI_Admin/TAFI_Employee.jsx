@@ -41,6 +41,9 @@ import {
 import { recordLegend, statusCodeClassNames, statusCodes } from '../attendanceStatusDisplay'
 import TafiEmployeeDocuments from './TAFI_Employee_Documents'
 
+// Temporary picture shown until an employee has an uploaded profile photo.
+const EMPLOYEE_PLACEHOLDER_PHOTO = '/employee-placeholder.svg'
+
 const today = new Date()
 const todayDateKey = [
 	today.getFullYear(),
@@ -200,21 +203,6 @@ const statusFilters = [
 	{ value: 'leave', label: 'On leave' },
 	{ value: 'none', label: 'Not marked' }
 ]
-
-const avatarPalettes = ['is-amber', 'is-teal', 'is-rose', 'is-indigo', 'is-emerald', 'is-slate']
-
-const getInitials = (name) => String(name ?? '')
-	.replace(/,/g, ' ')
-	.split(/\s+/)
-	.filter(Boolean)
-	.slice(0, 2)
-	.map((part) => part.charAt(0).toUpperCase())
-	.join('') || '?'
-
-const getAvatarPalette = (id) => {
-	const hash = [...String(id ?? '')].reduce((total, character) => total + character.charCodeAt(0), 0)
-	return avatarPalettes[hash % avatarPalettes.length]
-}
 
 function StatusPill({ label }) {
 	return <span className={`bei-status is-${statusTone(label)}`}>{label}</span>
@@ -935,7 +923,7 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 											<img src={currentEmployeePhoto.imageUrl} alt="" />
 										</button>
 									) : (
-										<span className={`bei-profile-avatar ${getAvatarPalette(selectedEmployee.employee_code)}`}>{getInitials(selectedEmployee.employee_name)}</span>
+										<span className="bei-profile-avatar is-placeholder"><img src={EMPLOYEE_PLACEHOLDER_PHOTO} alt="" /></span>
 									)}
 									{!readOnly && (
 										<label className="bei-photo-upload">
@@ -1803,8 +1791,8 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 												}}
 											>
 												<span className="bei-card-top">
-													<span className={`bei-avatar ${getAvatarPalette(employee.employee_code)}`}>
-														{getInitials(employee.employee_name)}
+													<span className="bei-avatar is-placeholder">
+														<img src={EMPLOYEE_PLACEHOLDER_PHOTO} alt="" />
 														<i className="bei-avatar-dot" aria-hidden="true" />
 													</span>
 													<StatusPill label={todayStatusOf(employee)} />
