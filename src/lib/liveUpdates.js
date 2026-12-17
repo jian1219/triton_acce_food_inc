@@ -16,6 +16,7 @@ export const LIVE = {
   announcements: 'tafi_connect_announcement',
   inventoryLog: 'branch_inventory_daily_log',
   attendance: 'employee_attendance',
+  orderSlips: 'branch_order_slip_photo',
 }
 
 const EVERYTHING = '*'

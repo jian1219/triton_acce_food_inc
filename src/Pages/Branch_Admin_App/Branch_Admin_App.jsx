@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { ChevronRight, CircleDollarSign, ClipboardCheck, FileText, Home, IdCard, KeyRound, LogOut, Monitor, PackageCheck, Settings, Smartphone, Store } from 'lucide-react'
+import { Camera, ChevronRight, CircleDollarSign, ClipboardCheck, FileText, Home, IdCard, KeyRound, LogOut, Monitor, PackageCheck, Settings, Smartphone, Store } from 'lucide-react'
 import DeviceGate from '../../components/DeviceGate'
 import PhoneNotifications from '../../components/PhoneNotifications'
 import { MySignature } from '../../components/SignaturePad'
@@ -13,6 +13,7 @@ import { Panel, Row, Stat, useLoad } from '../Employee_Account/employeeUi'
 import BranchAppRequests from './Branch_App_Requests'
 import BranchAppInventory from './Branch_App_Inventory'
 import BranchAppMe from './Branch_App_Me'
+import BranchAppOrderSlips from './Branch_App_Order_Slips'
 import { inventoryApi, loadBranchRequests, needsBranchAdmin } from './branchAppData'
 import AnnouncementsPanel from '../../components/PhoneAnnouncements'
 import { LIVE } from '../../lib/liveUpdates'
@@ -21,6 +22,7 @@ const TABS = [
   { id: 'home', label: 'Home', icon: Home, title: 'Home' },
   { id: 'requests', label: 'Requests', icon: ClipboardCheck, title: 'Requests' },
   { id: 'inventory', label: 'Inventory', icon: PackageCheck, title: 'Daily inventory log' },
+  { id: 'slips', label: 'Slips', icon: Camera, title: 'Order slips' },
   { id: 'me', label: 'Me', icon: IdCard, title: 'My Info' },
   { id: 'profile', label: 'Account', icon: Settings, title: 'Account' },
 ]
@@ -74,6 +76,16 @@ function BranchHome({ requests, inventory, employee, onNavigate }) {
           <span className="block text-xs text-slate-400">{items.length - logged > 0 ? `${items.length - logged} item${items.length - logged === 1 ? '' : 's'} not logged yet` : 'Everything is logged'}</span>
         </span>
         <ChevronRight className="size-5 text-slate-500" />
+      </button>
+
+      <button type="button" onClick={() => onNavigate('slips')}
+        className="flex w-full items-center gap-4 rounded-3xl bg-white p-4 text-left shadow-sm ring-1 ring-slate-200/70 active:scale-[0.99]">
+        <span className="grid size-12 place-items-center rounded-2xl bg-gold-100 text-gold-700"><Camera className="size-6" /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold text-slate-900">Order slips</span>
+          <span className="block text-xs text-slate-500">Take photos of today’s order slips</span>
+        </span>
+        <ChevronRight className="size-5 text-slate-300" />
       </button>
 
       {employee.data && (
@@ -197,6 +209,7 @@ function BranchAppShell() {
     home: <BranchHome requests={requests} inventory={inventoryView} employee={employee} onNavigate={navigate} />,
     requests: <BranchAppRequests requests={requests} onChanged={requests.reload} />,
     inventory: <BranchAppInventory token={token} inventory={inventoryView} onSaved={onInventorySaved} />,
+    slips: <BranchAppOrderSlips token={token} />,
     me: <BranchAppMe employee={employee} />,
     profile: <BranchProfile profile={profile} onSignOut={signOut} />,
   }[current.id]
@@ -226,10 +239,10 @@ function BranchAppShell() {
 
       {/* Navigation sits at the top so nothing in a screen corner (like a host badge) can cover it. */}
       <nav className="sticky top-0 z-30 -mt-12 px-4 pt-[max(0.5rem,env(safe-area-inset-top))]" aria-label="Branch Admin app">
-        <div className="mx-auto grid max-w-xl grid-cols-5 gap-1 rounded-3xl bg-white/95 p-1.5 shadow-lg ring-1 ring-slate-200/70 backdrop-blur">
+        <div className="mx-auto grid max-w-xl grid-cols-6 gap-0.5 rounded-3xl bg-white/95 p-1.5 shadow-lg ring-1 ring-slate-200/70 backdrop-blur">
           {TABS.map(({ id, label, icon: Icon }) => (
             <button key={id} type="button" onClick={() => navigate(id)} aria-current={tab === id ? 'page' : undefined}
-              className={cx('relative flex flex-col items-center gap-1 rounded-2xl py-2 text-[11px] font-medium transition',
+              className={cx('relative flex min-w-0 flex-col items-center gap-1 rounded-2xl py-2 text-[10.5px] font-medium transition',
                 tab === id ? 'bg-gold-100 text-gold-700' : 'text-slate-500 hover:bg-slate-50')}>
               <Icon className="size-5" aria-hidden="true" />
               {label}
@@ -252,7 +265,7 @@ export default function BranchAdminApp() {
       roles={['branch_admin']}
       icon={Store}
       title="Branch Admin"
-      description="Prepare employee requests and log the daily inventory from your phone."
+      description="Prepare employee requests, log the daily inventory and photograph order slips from your phone."
       manifest="/branch-admin.webmanifest"
       appTitle="Triton Branch Admin"
       submitLabel="Sign in"

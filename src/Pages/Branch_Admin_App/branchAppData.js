@@ -1,3 +1,4 @@
+import { supabase } from '../../lib/client'
 import { workflowApi } from '../../lib/workflowApi'
 import {
   listBranchAdminInventoryDailyLog,
@@ -31,4 +32,18 @@ export const inventoryApi = {
   dates: (token) => unwrap(listBranchAdminInventoryUsageDates(token)),
   history: (token, date) => unwrap(listBranchAdminInventoryUsageHistory(token, date)),
   record: (token, branchInventoryId, quantity) => unwrap(recordBranchAdminInventoryDailyUsage(token, branchInventoryId, quantity)),
+}
+
+const rpc = (name, args) => unwrap(supabase.rpc(name, args))
+
+// Daily order slip photos (migration 20261218280000_branch_order_slips).
+export const orderSlipApi = {
+  dates: (token) => rpc('branch_admin_list_order_slip_dates', { p_session_token: token, p_limit: 90 }),
+  list: (token, date) => rpc('branch_admin_list_order_slips', { p_session_token: token, p_slip_date: date }),
+  get: async (token, id) => (await rpc('branch_admin_get_order_slip', { p_session_token: token, p_photo_id: id }))[0] ?? null,
+  remove: (token, id) => rpc('branch_admin_delete_order_slip', { p_session_token: token, p_photo_id: id }),
+  upload: (token, { date, fileName, contentType, fileBase64, thumbBase64 }) => rpc('branch_admin_upload_order_slip', {
+    p_session_token: token, p_slip_date: date, p_file_name: fileName, p_content_type: contentType,
+    p_file_base64: fileBase64, p_thumb_base64: thumbBase64,
+  }),
 }
