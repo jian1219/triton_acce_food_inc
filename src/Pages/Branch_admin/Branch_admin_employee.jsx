@@ -623,7 +623,7 @@ export default function BranchAdminEmployee({ branchName = 'Bansasi Branch', bra
 
 												return (
 													<div
-														className={`employee-attendance-day${className}`}
+														className={`employee-attendance-day${className}${dateKey === todayDateKey ? ' is-today' : ''}${dateKey > todayDateKey ? ' is-future' : ''}${(firstWeekday + index) % 7 === 0 ? ' is-sunday' : ''}`}
 														key={dateKey}
 														title={`${dateKey}: ${statusDetail?.description ?? (status ? 'Not marked' : 'No record')}${lateMinutes === null ? '' : `, ${lateMinutes} minutes late`}${displayedShiftLabel ? `, ${displayedShiftLabel}` : ''}`}
 													>

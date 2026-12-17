@@ -23050,3 +23050,252 @@ button.bei-chip.is-action:hover { background: rgba(255, 255, 255, 0.18); }
   .bei .bei-profile-identity h3 { font-size: 1.4rem; }
   .bei .bei-today { min-width: 0; }
 }
+
+/* ---------------------------------------------------------------------------------------------
+   Employee profile: attendance record v2. Status colors keep the company codes (P, L, HD, A, ...),
+   shown as a tinted tile with a solid label instead of a fully filled square.
+   --------------------------------------------------------------------------------------------- */
+.bei .employee-detail-panel {
+  padding: 22px;
+  border: 1px solid var(--bei-line);
+  border-radius: 20px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 30px -26px rgba(15, 23, 42, 0.45);
+}
+
+.bei .employee-detail-panel-heading {
+  align-items: center;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #eef2f7;
+}
+
+.bei .employee-detail-panel-heading h4 {
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.bei .employee-attendance-month-filter {
+  grid-auto-flow: column;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 12px;
+  border: 1px solid #dbe3ee;
+  border-radius: 999px;
+  background: #f8fafc;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.bei .employee-attendance-month-filter input {
+  min-height: 32px;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  font-weight: 700;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+/* Legend as small chips */
+.bei .employee-attendance-legend { gap: 6px; }
+
+.bei .employee-attendance-legend span {
+  padding: 3px 9px 3px 7px;
+  border: 1px solid #e8edf3;
+  border-radius: 999px;
+  background: #fff;
+  color: #475569;
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+
+.bei .employee-attendance-legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.12);
+}
+
+/* Shift month record */
+.bei .employee-shift-month-record {
+  margin: 16px 0;
+  padding: 16px;
+  border: 0;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%);
+}
+
+.bei .employee-shift-month-heading h5 { font-size: 0.88rem; font-weight: 800; }
+
+.bei .employee-shift-month-card {
+  padding: 14px;
+  border: 1px solid #dbeafe;
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.bei .employee-shift-month-card strong {
+  font-size: 1.6rem;
+  font-weight: 800;
+}
+
+/* Summary as pills */
+.bei .employee-attendance-summary {
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.bei .employee-attendance-summary span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.bei .employee-attendance-summary strong { font-size: 0.85rem; font-weight: 800; }
+.bei .employee-attendance-summary span:nth-child(1) { background: #dcfce7; color: #166534; }
+.bei .employee-attendance-summary span:nth-child(2) { background: #ffedd5; color: #9a3412; }
+.bei .employee-attendance-summary span:nth-child(3) { background: #fee2e2; color: #991b1b; }
+.bei .employee-attendance-summary span:nth-child(4) { background: #ede9fe; color: #5b21b6; }
+.bei .employee-attendance-summary span:nth-child(5) { background: #dbeafe; color: #1e40af; }
+.bei .employee-attendance-summary span:nth-child(6) { background: #fef3c7; color: #92400e; }
+.bei .employee-attendance-summary span strong { color: inherit; }
+
+/* Calendar */
+.bei .employee-attendance-calendar {
+  gap: 8px;
+  padding: 14px;
+  border-radius: 18px;
+  background: #f8fafc;
+}
+
+.bei .employee-attendance-weekday {
+  padding: 2px 2px 6px;
+  color: #94a3b8;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.bei .employee-attendance-weekday:first-child { color: #f87171; }
+
+.bei .employee-attendance-day {
+  --code: #cbd5e1;
+  --code-text: #0f172a;
+  position: relative;
+  min-height: 78px;
+  align-content: end;
+  justify-items: center;
+  gap: 5px;
+  padding: 24px 4px 8px;
+  border: 1px solid color-mix(in srgb, var(--code) 45%, #ffffff);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--code) 16%, #ffffff);
+  color: #475569;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.bei .employee-attendance-day:hover {
+  z-index: 1;
+  box-shadow: 0 10px 22px -14px rgba(15, 23, 42, 0.55);
+  transform: translateY(-2px);
+}
+
+/* Day number in the corner */
+.bei .employee-attendance-day strong {
+  position: absolute;
+  top: 7px;
+  left: 9px;
+  color: #334155;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+/* Status label as a solid pill in the code color */
+.bei .employee-attendance-day > span:not(.employee-attendance-day-shift) {
+  max-width: 100%;
+  padding: 2px 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--code);
+  color: var(--code-text);
+  font-size: 0.66rem;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bei .employee-attendance-day-shift {
+  color: #475569;
+  font-size: 0.56rem;
+  font-weight: 700;
+}
+
+.bei .employee-attendance-day.p { --code: #4ade80; --code-text: #14532d; }
+.bei .employee-attendance-day.l { --code: #fb923c; --code-text: #431407; }
+.bei .employee-attendance-day.half-day { --code: #14532d; --code-text: #ffffff; }
+.bei .employee-attendance-day.a { --code: #dc2626; --code-text: #ffffff; }
+.bei .employee-attendance-day.ml { --code: #ffc0cb; --code-text: #831843; }
+.bei .employee-attendance-day.pl { --code: #ee82ee; --code-text: #4a044e; }
+.bei .employee-attendance-day.authorized-leave { --code: #8b4513; --code-text: #ffffff; }
+.bei .employee-attendance-day.sl { --code: #f43f5e; --code-text: #ffffff; }
+.bei .employee-attendance-day.el { --code: #f97316; --code-text: #ffffff; }
+.bei .employee-attendance-day.bl { --code: #87ceeb; --code-text: #0c4a6e; }
+.bei .employee-attendance-day.vlp { --code: #facc15; --code-text: #422006; }
+.bei .employee-attendance-day.vlwp { --code: #2563eb; --code-text: #ffffff; }
+.bei .employee-attendance-day.day-off { --code: #9acd32; --code-text: #1a2e05; }
+
+/* No record: plain white tile with a dash */
+.bei .employee-attendance-day.no-record {
+  border-color: #e8edf3;
+  background: #ffffff;
+}
+
+.bei .employee-attendance-day.no-record > span:not(.employee-attendance-day-shift) {
+  background: transparent;
+  color: #cbd5e1;
+}
+
+.bei .employee-attendance-day.is-sunday strong { color: #ef4444; }
+
+.bei .employee-attendance-day.is-future {
+  border-style: dashed;
+  background: transparent;
+  opacity: 0.55;
+}
+
+.bei .employee-attendance-day.is-today {
+  border-color: var(--bei-accent);
+  box-shadow: 0 0 0 2px var(--bei-accent), 0 10px 22px -14px rgba(29, 78, 216, 0.7);
+}
+
+.bei .employee-attendance-day.is-today::after {
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--bei-accent);
+  color: #fff;
+  font-size: 0.5rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  content: "TODAY";
+}
+
+.bei .employee-attendance-legend i.late { background: #fb923c; }
+.bei .employee-attendance-legend i.present { background: #4ade80; }
+.bei .employee-attendance-legend i.vlp { background: #facc15; }
+
+@media (max-width: 640px) {
+  .bei .employee-attendance-calendar { gap: 4px; padding: 8px; }
+  .bei .employee-attendance-day { min-height: 60px; padding: 20px 2px 6px; border-radius: 10px; }
+  .bei .employee-attendance-day > span:not(.employee-attendance-day-shift) { padding: 1px 5px; font-size: 0.56rem; }
+  .bei .employee-attendance-day.is-today::after { display: none; }
+}
