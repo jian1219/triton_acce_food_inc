@@ -51,7 +51,12 @@
 
 html.ws-theme,
 html.ws-theme body {
-  background: #f1f5f9;
+  /* Soft blue-grey with a faint blue glow top right and a gold glow bottom left. */
+  background:
+    radial-gradient(1100px 520px at 100% -8%, rgb(59 130 246 / 0.10), transparent 62%),
+    radial-gradient(900px 480px at -8% 108%, rgb(245 158 11 / 0.09), transparent 60%),
+    linear-gradient(180deg, #f5f7fc 0%, #edf1f8 100%);
+  background-attachment: fixed;
   font-family: "Inter Variable", "Segoe UI", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
@@ -180,4 +185,12 @@ html.ws-theme body {
   background: #fff;
   color: #0f172a;
   box-shadow: inset 0 2px 0 #f59e0b;
+}
+
+/* Workspace sidebar: deep navy instead of near-black. */
+.ws-theme .ws-sidebar {
+  background:
+    radial-gradient(420px 260px at 0% 0%, rgb(245 158 11 / 0.10), transparent 70%),
+    linear-gradient(180deg, #0c1d44 0%, #102657 52%, #0e2350 100%);
+  box-shadow: 1px 0 0 rgb(255 255 255 / 0.04), 12px 0 32px -24px rgb(2 6 23 / 0.6);
 }
