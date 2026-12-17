@@ -12,6 +12,7 @@ import { useAuth } from '../../lib/auth'
 import { controlApi, generatePassword, passwordProblem } from '../../lib/controlApi'
 import { ROLE_LABEL } from '../../lib/session'
 import AttendanceScans from './Attendance_Scans'
+import RemoteEnrollment from './Remote_Enrollment'
 
 const ROLE_META = {
   super_admin: { icon: Crown, tone: 'violet' },
@@ -36,6 +37,7 @@ const NAV = [
   { id: 'branches', label: 'Branches', icon: Store },
   { id: 'devices', label: 'Devices', icon: MonitorSmartphone },
   { id: 'scans', label: 'Attendance scans', icon: Camera },
+  { id: 'enroll', label: 'Remote face enrollment', icon: ScanFace },
   { id: 'sessions', label: 'Active sessions', icon: Activity },
   { id: 'audit', label: 'Audit log', icon: History },
 ]
@@ -45,6 +47,8 @@ const AUDIT_LABEL = {
   account_disabled: 'Account disabled', account_enabled: 'Account enabled', password_reset: 'Password reset',
   password_changed: 'Password changed', sessions_revoked: 'Signed out everywhere', branch_created: 'Branch created',
   branch_updated: 'Branch updated', account_deleted: 'Account deleted',
+  facial_punch_deleted: 'Attendance scan deleted', face_enrollment_requested: 'Face enrollment sent to tablet',
+  face_enrollment_cancelled: 'Face enrollment cancelled',
 }
 
 function RoleBadge({ role }) {
@@ -818,6 +822,7 @@ export default function ControlCenter() {
           )}
 
           {section === 'scans' && <AttendanceScans branches={data.branches} />}
+          {section === 'enroll' && <RemoteEnrollment branches={data.branches} />}
 
           {section === 'sessions' && (
             <Card>

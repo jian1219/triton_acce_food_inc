@@ -167,7 +167,7 @@ function EnrollOverlay({ target, phase, step, hint, error, onStart, onCancel, on
       <div className="flex items-start justify-between gap-4">
         <div className="rounded-2xl bg-slate-950/70 px-4 py-3 text-white backdrop-blur">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-400">
-            {target.requestId ? 'Enrollment from TAFI Admin' : 'Face enrollment'} · {target.slot === 2 ? 'Look 2' : 'Everyday look'}
+            {target.requestId ? 'Remote enrollment request' : 'Face enrollment'} · {target.slot === 2 ? 'Look 2' : 'Everyday look'}
           </p>
           <p className="text-lg font-semibold">{target.name}</p>
           <p className="text-xs text-slate-300">{target.code}</p>
@@ -404,7 +404,7 @@ function AttendanceKiosk({ workspace }) {
     return () => document.removeEventListener('fullscreenchange', onChange)
   }, [])
 
-  // Enrollment requests sent from the TAFI Admin dashboard.
+  // Enrollment requests sent remotely (TAFI Admin or Super Admin).
   useEffect(() => {
     if (enroll) return undefined
     let cancelled = false
@@ -423,6 +423,12 @@ function AttendanceKiosk({ workspace }) {
       window.clearInterval(timer)
     }
   }, [token, enroll])
+
+  // Alert sound once when a new remote enrollment request shows up.
+  const requestId = request?.request_id
+  useEffect(() => {
+    if (requestId && settings.sound) beep('ok')
+  }, [requestId, settings.sound])
 
   const rosterByCode = useMemo(() => new Map(roster.map((e) => [e.employee_code, e])), [roster])
   const progressByCode = useMemo(() => new Map(progress.map((p) => [p.employee_code, p])), [progress])
@@ -853,7 +859,7 @@ function AttendanceKiosk({ workspace }) {
 
           {request && !enroll && (
             <div className="absolute inset-x-4 top-32 z-10 rounded-3xl md:landscape:top-4 bg-white p-4 text-slate-900 shadow-2xl">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-600">TAFI Admin request</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-600">Enrollment request</p>
               <p className="mt-1 font-semibold">Enroll {request.employee_name}</p>
               <p className="text-xs text-slate-500">{request.profile_slot === 2 ? 'Second look' : 'Everyday look'} · {request.employee_code}</p>
               <div className="mt-3 flex gap-2">
