@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ChevronRight, Download, FileText, ImageIcon, Megaphone, X } from 'lucide-react'
 import { supabase } from '../lib/client'
 import { formatDate } from '../lib/workflowApi'
+import { LIVE } from '../lib/liveUpdates'
 import { Panel, useLoad } from '../Pages/Employee_Account/employeeUi'
 import { cx } from './ui'
 
@@ -132,7 +133,7 @@ function AllAnnouncements({ announcements, seenAt, onClose, onViewImage }) {
 
 // Latest announcements for a phone app's Home screen. Shows nothing until there is one.
 export default function AnnouncementsPanel() {
-  const announcements = useLoad(() => call('app_list_announcements', { p_limit: 30 }), [])
+  const announcements = useLoad(() => call('app_list_announcements', { p_limit: 30 }), [], { live: [LIVE.announcements] })
   // What counted as "seen" when this screen opened; opening it marks everything as seen.
   const [seenAt] = useState(() => window.localStorage.getItem(SEEN_KEY))
   useEffect(() => {

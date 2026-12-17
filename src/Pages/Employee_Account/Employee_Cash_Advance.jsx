@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Download, Plus, X } from 'lucide-react'
 import { Alert, Badge, Button, Field, Input, inputClass } from '../../components/ui'
 import { downloadCashAdvanceForm } from '../../lib/requestForms'
+import { LIVE } from '../../lib/liveUpdates'
 import { HEAD_OFFICE_BRANCH, cashAdvanceStatus, employeeApi, formatDate, peso, signRequest, workflowApi } from '../../lib/workflowApi'
 import SignatureField from '../../components/SignaturePad'
 import { Panel, Stat, useLoad } from './employeeUi'
@@ -61,8 +62,8 @@ function RequestForm({ profile, onDone, onCancel }) {
 
 export default function EmployeeCashAdvance({ profile }) {
   const [showForm, setShowForm] = useState(false)
-  const loans = useLoad(() => employeeApi.cashAdvances(), [])
-  const requests = useLoad(async () => (await workflowApi.listCashAdvances() ?? []).filter((row) => row.employee_id === profile.id), [profile.id])
+  const loans = useLoad(() => employeeApi.cashAdvances(), [], { live: [LIVE.cashAdvances] })
+  const requests = useLoad(async () => (await workflowApi.listCashAdvances() ?? []).filter((row) => row.employee_id === profile.id), [profile.id], { live: [LIVE.cashAdvances] })
   const [actionError, setActionError] = useState('')
   const [busyId, setBusyId] = useState('')
 

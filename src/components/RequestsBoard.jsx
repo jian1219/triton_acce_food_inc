@@ -9,6 +9,7 @@ import {
 } from '../lib/workflowApi'
 import { downloadCashAdvanceForm, downloadLeaveForm } from '../lib/requestForms'
 import SignatureField from './SignaturePad'
+import { LIVE, useLiveRefresh } from '../lib/liveUpdates'
 
 const ROLE_NAMES = {
   branch_admin: 'Branch Admin', store_manager: 'Store Manager', tafi_admin: 'TAFI Admin', owner: 'Owner',
@@ -299,8 +300,9 @@ export default function RequestsBoard({ role, kinds = ['cash_advance', 'leave'],
   const [signWarning, setSignWarning] = useState('')
   const [managers, setManagers] = useState(NO_MANAGERS)
 
-  const load = useCallback(async () => {
-    setLoading(true)
+  // quiet: a live update, so keep showing the current list while it reloads.
+  const load = useCallback(async ({ quiet = false } = {}) => {
+    if (!quiet) setLoading(true)
     setError('')
     try {
       const filter = { branchId: branchId || null }
@@ -319,6 +321,7 @@ export default function RequestsBoard({ role, kinds = ['cash_advance', 'leave'],
   useEffect(() => {
     load()
   }, [load])
+  useLiveRefresh([LIVE.cashAdvances, LIVE.leaves], () => load({ quiet: true }))
 
   useEffect(() => {
     let active = true

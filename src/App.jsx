@@ -4,6 +4,7 @@ import { AuthProvider, FullScreenLoader, RequireRole } from './lib/auth'
 import { ConfirmationProvider } from './lib/ConfirmationProvider'
 import Portal from './Pages/Portal'
 import Login from './Pages/Login'
+import AppUpdater from './components/AppUpdater'
 
 // Workspaces load on demand, so the login screen and the device screens stay small and fast.
 const ControlCenter = lazy(() => import('./Pages/Super_Admin/Control_Center'))
@@ -58,6 +59,7 @@ function App() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>
+          <AppUpdater />
         </BrowserRouter>
       </ConfirmationProvider>
     </AuthProvider>

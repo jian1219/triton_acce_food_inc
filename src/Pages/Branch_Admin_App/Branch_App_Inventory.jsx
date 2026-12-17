@@ -4,6 +4,7 @@ import { Alert, cx, inputClass } from '../../components/ui'
 import { formatDate } from '../../lib/workflowApi'
 import { Panel, useLoad } from '../Employee_Account/employeeUi'
 import { inventoryApi } from './branchAppData'
+import { LIVE } from '../../lib/liveUpdates'
 
 const qty = (value) => Number(value ?? 0).toLocaleString('en-PH', { maximumFractionDigits: 3 })
 
@@ -92,10 +93,10 @@ function UsageItem({ item, logged, token, onSaved }) {
 }
 
 function UsageHistory({ token }) {
-  const dates = useLoad(() => inventoryApi.dates(token), [token])
+  const dates = useLoad(() => inventoryApi.dates(token), [token], { live: [LIVE.inventoryLog] })
   const [date, setDate] = useState('')
   const selected = date || dates.data?.[0]?.usage_date || ''
-  const rows = useLoad(() => (selected ? inventoryApi.history(token, selected) : Promise.resolve([])), [token, selected])
+  const rows = useLoad(() => (selected ? inventoryApi.history(token, selected) : Promise.resolve([])), [token, selected], { live: [LIVE.inventoryLog] })
 
   return (
     <Panel title="Past logs" action={dates.data?.length ? (

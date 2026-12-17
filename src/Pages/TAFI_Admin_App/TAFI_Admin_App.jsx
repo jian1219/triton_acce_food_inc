@@ -14,6 +14,7 @@ import BranchAppRequests from '../Branch_Admin_App/Branch_App_Requests'
 import BranchAppMe from '../Branch_Admin_App/Branch_App_Me'
 import { ChangePassword } from '../Branch_Admin_App/Branch_Admin_App'
 import { loadBranchRequests } from '../Branch_Admin_App/branchAppData'
+import { LIVE } from '../../lib/liveUpdates'
 import TafiAppRoyalty from './TAFI_App_Royalty'
 import { useRoyaltyMonths } from './royaltyData'
 
@@ -145,7 +146,7 @@ export function TafiAppShell() {
   const [profile] = useState(() => getWorkspaceProfile())
   const token = profile?.session_token
   const [tab, setTab] = useSessionStorageState('tafi-admin-app-tab', 'home', TABS.map((item) => item.id))
-  const requests = useLoad(() => loadBranchRequests(), [])
+  const requests = useLoad(() => loadBranchRequests(), [], { live: [LIVE.cashAdvances, LIVE.leaves] })
   const royalty = useRoyaltyMonths(token, Number(manilaToday().slice(0, 4)))
   // The admin's own employee record ("Me" tab); an error means the account is not linked yet.
   const employee = useLoad(() => employeeApi.profile(), [])

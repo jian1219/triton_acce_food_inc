@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { cx } from '../../components/ui'
 import { employeeApi, leaveTypeLabel } from '../../lib/workflowApi'
 import { getAttendanceDayValue } from '../Branch_admin/branchAttendanceRecords'
+import { LIVE } from '../../lib/liveUpdates'
 import { Panel, useLoad } from './employeeUi'
 
 const STATUS = {
@@ -37,7 +38,7 @@ export default function EmployeeAttendance() {
   const [thisMonth] = useState(() => monthKeyOf(new Date()))
   const [monthKey, setMonthKey] = useState(thisMonth)
   const info = monthInfo(monthKey)
-  const attendance = useLoad(() => employeeApi.attendance(info.start, info.end), [info.start, info.end])
+  const attendance = useLoad(() => employeeApi.attendance(info.start, info.end), [info.start, info.end], { live: [LIVE.attendance] })
 
   const byDate = useMemo(
     () => Object.fromEntries((attendance.data ?? []).map((record) => [record.attendance_date, record])),

@@ -14,6 +14,7 @@ import { ChangePassword } from '../Branch_Admin_App/Branch_Admin_App'
 import { loadBranchRequests } from '../Branch_Admin_App/branchAppData'
 import { getBranchEmployees } from '../Branch_admin/branchEmployees'
 import AnnouncementsPanel from '../../components/PhoneAnnouncements'
+import { LIVE } from '../../lib/liveUpdates'
 
 const TABS = [
   { id: 'home', label: 'Home', icon: Home, title: 'Home' },
@@ -254,14 +255,14 @@ export default function StoreManagerPhoneApp() {
   const [profile] = useState(() => getWorkspaceProfile())
   const token = profile?.session_token
   const [tab, setTab] = useSessionStorageState('tafi-store-manager-app-tab', 'home', TABS.map((item) => item.id))
-  const requests = useLoad(() => loadBranchRequests(), [])
+  const requests = useLoad(() => loadBranchRequests(), [], { live: [LIVE.cashAdvances, LIVE.leaves] })
   // Which employee is the signed-in Store Manager, so their own requests are not theirs to approve.
   const managers = useLoad(() => workflowApi.storeManagerEmployees(), [])
   const team = useLoad(async () => {
     const { employees, error } = await getBranchEmployees(token)
     if (error) throw new Error(error.message)
     return employees
-  }, [token])
+  }, [token], { live: [LIVE.attendance] })
   // The manager's own employee record ("Me" tab); an error means the account is not linked yet.
   const employee = useLoad(() => employeeApi.profile(), [])
   const photo = useLoad(async () => (employee.data ? employeeApi.photo() : null), [employee.data])

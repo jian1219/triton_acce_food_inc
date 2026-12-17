@@ -15,6 +15,7 @@ import BranchAppInventory from './Branch_App_Inventory'
 import BranchAppMe from './Branch_App_Me'
 import { inventoryApi, loadBranchRequests, needsBranchAdmin } from './branchAppData'
 import AnnouncementsPanel from '../../components/PhoneAnnouncements'
+import { LIVE } from '../../lib/liveUpdates'
 
 const TABS = [
   { id: 'home', label: 'Home', icon: Home, title: 'Home' },
@@ -160,7 +161,7 @@ function BranchAppShell() {
   const [profile] = useState(() => getWorkspaceProfile())
   const token = profile?.session_token
   const [tab, setTab] = useSessionStorageState('tafi-branch-app-tab', 'home', TABS.map((item) => item.id))
-  const requests = useLoad(() => loadBranchRequests(), [])
+  const requests = useLoad(() => loadBranchRequests(), [], { live: [LIVE.cashAdvances, LIVE.leaves] })
   // The admin's own employee record ("Me" tab); an error means the account is not linked yet.
   const employee = useLoad(() => employeeApi.profile(), [])
   const photo = useLoad(async () => (employee.data ? employeeApi.photo() : null), [employee.data])
@@ -169,7 +170,7 @@ function BranchAppShell() {
     const date = items[0]?.usage_date
     const logged = date ? await inventoryApi.history(token, date) : []
     return { items, loggedIds: new Set(logged.map((row) => row.branch_inventory_id)) }
-  }, [token])
+  }, [token], { live: [LIVE.inventoryLog] })
   const current = TABS.find((item) => item.id === tab) ?? TABS[0]
   const todoCount = (requests.data ?? []).filter(needsBranchAdmin).length
 

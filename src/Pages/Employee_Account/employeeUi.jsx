@@ -1,6 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { useEffect, useState } from 'react'
 import { cx } from '../../components/ui'
+import { useLiveRefresh } from '../../lib/liveUpdates'
 
 export function Panel({ title, action, children, className }) {
   return (
@@ -49,8 +50,10 @@ export function Row({ label, value }) {
 }
 
 // Loads once (and again when `deps` change). Returns { data, error, loading, reload }.
-export function useLoad(loader, deps = []) {
+// live: tables (see LIVE in lib/liveUpdates) whose changes reload the data quietly, without "Loading…".
+export function useLoad(loader, deps = [], { live } = {}) {
   const [state, setState] = useState({ data: null, error: '', loading: true, version: 0 })
+  useLiveRefresh(live, () => setState((s) => ({ ...s, version: s.version + 1 })))
   useEffect(() => {
     let active = true
     loader()

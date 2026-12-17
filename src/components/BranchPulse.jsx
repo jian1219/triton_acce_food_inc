@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { AlertTriangle, CircleDollarSign, ClipboardCheck, RefreshCw, Users } from 'lucide-react'
 import { Alert, Badge, Button, Card, cx } from './ui'
 import { peso, workflowApi } from '../lib/workflowApi'
+import { LIVE, useLiveRefresh } from '../lib/liveUpdates'
 
 // Waiting counts that belong to a role.
 export function waitingFor(role, row) {
@@ -16,6 +17,7 @@ export function waitingFor(role, row) {
 
 export function useBranchOverview(branchId = null) {
   const [state, setState] = useState({ rows: [], loading: true, error: '', reload: 0 })
+  useLiveRefresh([LIVE.cashAdvances, LIVE.leaves, LIVE.attendance], () => setState((s) => ({ ...s, reload: s.reload + 1 })))
   useEffect(() => {
     let active = true
     workflowApi.branchOverview(branchId)

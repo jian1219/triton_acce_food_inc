@@ -4,6 +4,7 @@ import { Alert, Badge, Button, Field, Input, Select, inputClass } from '../../co
 import { downloadLeaveForm } from '../../lib/requestForms'
 import { LEAVE_TYPES, dayCount, employeeApi, formatDate, leaveStatus, leaveTypeLabel, signRequest, workflowApi } from '../../lib/workflowApi'
 import SignatureField from '../../components/SignaturePad'
+import { LIVE } from '../../lib/liveUpdates'
 import { Panel, useLoad } from './employeeUi'
 
 const todayKey = () => {
@@ -78,8 +79,8 @@ function LeaveForm({ isRegular, available, onDone, onCancel }) {
 
 export default function EmployeeLeave({ profile }) {
   const [showForm, setShowForm] = useState(false)
-  const summary = useLoad(() => employeeApi.leaveSummary(), [])
-  const requests = useLoad(async () => (await workflowApi.listLeaves() ?? []).filter((row) => row.employee_id === profile.id), [profile.id])
+  const summary = useLoad(() => employeeApi.leaveSummary(), [], { live: [LIVE.leaves] })
+  const requests = useLoad(async () => (await workflowApi.listLeaves() ?? []).filter((row) => row.employee_id === profile.id), [profile.id], { live: [LIVE.leaves] })
   const [busyId, setBusyId] = useState('')
   const [actionError, setActionError] = useState('')
   const isRegular = profile.employment_classification === 'Regular'
