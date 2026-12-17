@@ -64,7 +64,7 @@ function UsageItem({ item, logged, token, onSaved }) {
 
       <div className="mt-3 flex items-center gap-2">
         <div className="flex flex-1 items-center rounded-2xl bg-slate-100 p-1">
-          <button type="button" onClick={() => step(-1)} disabled={usage <= 0} className="grid size-11 place-items-center rounded-xl text-slate-600 disabled:opacity-30" aria-label="Less">
+          <button type="button" onClick={() => step(-1)} disabled={usage <= 0} className="grid size-11 shrink-0 place-items-center rounded-xl text-slate-600 disabled:opacity-30" aria-label="Less">
             <Minus className="size-5" />
           </button>
           <input
@@ -76,13 +76,13 @@ function UsageItem({ item, logged, token, onSaved }) {
             className="min-w-0 flex-1 bg-transparent text-center text-xl font-semibold tabular-nums text-slate-900 outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
             aria-label={`Used today: ${item.item_description}`}
           />
-          <span className="pr-2 text-xs text-slate-500">{item.unit_of_measure}</span>
-          <button type="button" onClick={() => step(1)} className="grid size-11 place-items-center rounded-xl bg-white text-slate-900 shadow-sm" aria-label="More">
+          <span className="max-w-[4.5rem] shrink truncate pr-2 text-xs text-slate-500" title={item.unit_of_measure}>{item.unit_of_measure}</span>
+          <button type="button" onClick={() => step(1)} className="grid size-11 shrink-0 place-items-center rounded-xl bg-white text-slate-900 shadow-sm" aria-label="More">
             <Plus className="size-5" />
           </button>
         </div>
         <button type="button" onClick={save} disabled={busy || !dirty}
-          className={cx('h-[52px] rounded-2xl px-5 text-sm font-semibold transition', dirty ? 'bg-amber-400 text-slate-950 shadow-sm' : 'bg-slate-100 text-slate-400')}>
+          className={cx('h-[52px] shrink-0 rounded-2xl px-5 text-sm font-semibold transition', dirty ? 'bg-amber-400 text-slate-950 shadow-sm' : 'bg-slate-100 text-slate-400')}>
           {busy ? '…' : 'Save'}
         </button>
       </div>
@@ -158,7 +158,7 @@ export default function BranchAppInventory({ token, inventory, onSaved }) {
       <div className="sticky top-[5.5rem] z-20 space-y-2 rounded-3xl bg-slate-100/95 py-1 backdrop-blur">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Find stock…" className={cx(inputClass, 'rounded-2xl bg-white py-3 pl-10')} aria-label="Find stock" />
+          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Find stock…" className={cx(inputClass, 'rounded-2xl bg-white py-3 pl-10 text-base')} aria-label="Find stock" />
         </div>
         <div className="grid grid-cols-3 gap-1 rounded-2xl bg-white p-1 shadow-sm ring-1 ring-slate-200/70">
           {[['todo', `Not yet (${items.length - loggedIds.size})`], ['done', `Logged (${loggedIds.size})`], ['all', 'All']].map(([id, label]) => (
