@@ -18,8 +18,8 @@ export function Panel({ title, action, children, className }) {
 
 export function Stat({ label, value, hint, tone = 'slate', onClick }) {
   const tones = {
-    amber: 'from-amber-400 to-amber-500 text-slate-950',
-    dark: 'from-slate-800 to-slate-950 text-white',
+    amber: 'from-gold-400 to-gold-500 text-brand-950',
+    dark: 'from-brand-700 to-brand-900 text-white',
     green: 'from-emerald-500 to-emerald-600 text-white',
     violet: 'from-violet-500 to-violet-600 text-white',
     slate: 'from-white to-white text-slate-900 ring-1 ring-slate-200',

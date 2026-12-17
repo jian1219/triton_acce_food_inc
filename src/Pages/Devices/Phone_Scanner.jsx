@@ -161,14 +161,14 @@ function ScannerApp({ workspace }) {
   const isIn = mode === 'in'
 
   return (
-    <div className="min-h-screen bg-slate-950 pb-10 text-white">
-      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-white/5 bg-slate-950/90 px-4 py-3 backdrop-blur">
-        <span className="grid size-9 place-items-center rounded-xl bg-amber-400 text-slate-950"><ScanBarcode className="size-5" /></span>
+    <div className="min-h-screen bg-[linear-gradient(160deg,#0a4a4b_0%,#0b5556_45%,#073a3b_100%)] pb-10 text-white">
+      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-white/5 bg-brand-900/90 px-4 py-3 backdrop-blur">
+        <span className="grid size-9 place-items-center rounded-xl bg-gold-400 text-brand-950"><ScanBarcode className="size-5" /></span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">{workspace.branch_name ?? workspace.profile.branch_name}</p>
-          <p className="truncate text-xs text-slate-400">{workspace.full_name}</p>
+          <p className="truncate text-xs text-brand-100/75">{workspace.full_name}</p>
         </div>
-        <button type="button" onClick={() => { stopCamera(); signOut() }} className="rounded-xl p-2 text-slate-400 hover:bg-white/5 hover:text-white" aria-label="Sign out">
+        <button type="button" onClick={() => { stopCamera(); signOut() }} className="rounded-xl p-2 text-brand-100/75 hover:bg-white/5 hover:text-white" aria-label="Sign out">
           <LogOut className="size-5" />
         </button>
       </header>
@@ -197,7 +197,7 @@ function ScannerApp({ workspace }) {
             <input
               type="number" inputMode="numeric" min="1" step="1" value={quantity}
               onChange={(e) => setQuantity(e.target.value)}
-              className="w-16 rounded-xl border-0 bg-white/10 py-2 text-center text-lg font-semibold text-white focus:ring-2 focus:ring-amber-400 focus:outline-none"
+              className="w-16 rounded-xl border-0 bg-white/10 py-2 text-center text-lg font-semibold text-white focus:ring-2 focus:ring-gold-400 focus:outline-none"
               aria-label="Quantity"
             />
             <button type="button" onClick={() => setQuantity((q) => Number(q) + 1)} className="grid size-10 place-items-center rounded-xl bg-white/10 active:scale-95" aria-label="Increase quantity"><Plus className="size-4" /></button>
@@ -222,7 +222,7 @@ function ScannerApp({ workspace }) {
           )}
           <div className="absolute inset-x-0 bottom-0 flex justify-center p-3">
             <button type="button" onClick={cameraOn ? stopCamera : startCamera}
-              className={cx('inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold shadow-lg', cameraOn ? 'bg-white/90 text-slate-900' : 'bg-amber-400 text-slate-950')}>
+              className={cx('inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold shadow-lg', cameraOn ? 'bg-white/90 text-slate-900' : 'bg-gold-400 text-brand-950')}>
               {cameraOn ? <><CameraOff className="size-4" /> Stop camera</> : <><Camera className="size-4" /> Start camera</>}
             </button>
           </div>
@@ -235,7 +235,7 @@ function ScannerApp({ workspace }) {
             <Keyboard className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-500" />
             <input
               value={manualCode} onChange={(e) => setManualCode(e.target.value)} placeholder="Type barcode or use scanner gun"
-              className="w-full rounded-xl border-0 bg-white/5 py-3 pl-9 pr-3 text-sm text-white ring-1 ring-white/10 placeholder:text-slate-500 focus:ring-2 focus:ring-amber-400 focus:outline-none"
+              className="w-full rounded-xl border-0 bg-white/5 py-3 pl-9 pr-3 text-sm text-white ring-1 ring-white/10 placeholder:text-slate-500 focus:ring-2 focus:ring-gold-400 focus:outline-none"
               autoComplete="off" autoCapitalize="off" enterKeyHint="send" aria-label="Barcode"
             />
           </div>
@@ -292,7 +292,7 @@ function ScannerApp({ workspace }) {
         {/* Items on hand */}
         <section className="rounded-2xl bg-white/5 ring-1 ring-white/10">
           <button type="button" onClick={() => setShowItems((v) => !v)} className="flex w-full items-center gap-3 px-4 py-3 text-left">
-            <PackageSearch className="size-5 text-amber-400" />
+            <PackageSearch className="size-5 text-gold-400" />
             <span className="flex-1 text-sm font-medium">Scan items on hand <span className="text-slate-500">({items.length})</span></span>
             <ChevronDown className={cx('size-4 text-slate-400 transition', showItems && 'rotate-180')} />
           </button>
@@ -302,7 +302,7 @@ function ScannerApp({ workspace }) {
                 <div className="relative flex-1">
                   <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-500" />
                   <input value={itemQuery} onChange={(e) => setItemQuery(e.target.value)} placeholder="Search items"
-                    className="w-full rounded-xl border-0 bg-white/5 py-2 pl-9 pr-3 text-sm text-white ring-1 ring-white/10 placeholder:text-slate-500 focus:outline-none focus:ring-amber-400" />
+                    className="w-full rounded-xl border-0 bg-white/5 py-2 pl-9 pr-3 text-sm text-white ring-1 ring-white/10 placeholder:text-slate-500 focus:outline-none focus:ring-gold-400" />
                 </div>
                 <button type="button" onClick={loadItems} className="rounded-xl bg-white/5 px-3 ring-1 ring-white/10" aria-label="Reload items">
                   <RefreshCw className={cx('size-4', loadingItems && 'animate-spin')} />

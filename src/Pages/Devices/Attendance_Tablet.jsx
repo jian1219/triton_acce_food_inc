@@ -146,7 +146,7 @@ function ResultCard({ result, onClose }) {
   const Icon = tone.icon
   return (
     <div className="absolute inset-0 z-20 grid place-items-center bg-slate-950/70 p-6 backdrop-blur-sm" role="status" aria-live="assertive">
-      <div className={cx('w-full max-w-md rounded-[2rem] bg-slate-900 p-8 text-center text-white shadow-2xl ring-4', tone.ring)}>
+      <div className={cx('w-full max-w-md rounded-[2rem] bg-brand-900 p-8 text-center text-white shadow-2xl ring-4', tone.ring)}>
         <span className={cx('mx-auto grid size-24 place-items-center rounded-full text-3xl font-bold text-white', tone.bg)}>
           {result.name ? initialsOf(result.name) : <Icon className="size-12" />}
         </span>
@@ -169,7 +169,7 @@ function EnrollOverlay({ target, phase, step, hint, error, photo, onStart, onCan
     <div className="absolute inset-0 z-20 flex flex-col justify-between p-5 sm:p-8">
       <div className="flex items-start justify-between gap-4">
         <div className="rounded-2xl bg-slate-950/70 px-4 py-3 text-white backdrop-blur">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-400">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-gold-400">
             {target.requestId ? 'Remote enrollment request' : 'Face enrollment'} · {target.slot === 2 ? 'Look 2' : 'Everyday look'}
           </p>
           <p className="text-lg font-semibold">{target.name}</p>
@@ -188,7 +188,7 @@ function EnrollOverlay({ target, phase, step, hint, error, photo, onStart, onCan
             <li>• At the end the tablet takes one clear photo of the face for the records.</li>
           </ul>
           <label className="mt-4 flex items-start gap-3 rounded-2xl bg-slate-50 p-3 text-sm text-slate-700 ring-1 ring-slate-200">
-            <input type="checkbox" className="mt-0.5 size-5 accent-amber-500" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+            <input type="checkbox" className="mt-0.5 size-5 accent-gold-500" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
             <span>The employee is here and agrees to face enrollment for attendance: a face template and one enrollment photo are saved.</span>
           </label>
           <Button className="mt-4 w-full py-3" icon={ScanFace} disabled={!agreed} onClick={onStart}>Start capture</Button>
@@ -196,15 +196,15 @@ function EnrollOverlay({ target, phase, step, hint, error, photo, onStart, onCan
       )}
 
       {phase === 'capturing' && (
-        <div className="mx-auto w-full max-w-lg rounded-3xl bg-slate-950/75 p-5 text-center text-white backdrop-blur">
+        <div className="mx-auto w-full max-w-lg rounded-3xl bg-brand-950/75 p-5 text-center text-white backdrop-blur">
           <div className="flex justify-center gap-2">
             {ENROLL_STEPS.map((item, index) => (
               <span key={item.id} className={cx('h-2 w-10 rounded-full transition',
-                index < step ? 'bg-emerald-400' : index === step ? 'bg-amber-400' : 'bg-white/20')} />
+                index < step ? 'bg-emerald-400' : index === step ? 'bg-gold-400' : 'bg-white/20')} />
             ))}
           </div>
           <p className="mt-4 flex items-center justify-center gap-2 text-2xl font-semibold">
-            {ENROLL_STEPS[step]?.pose !== 'center' && <ArrowLeftRight className="size-6 text-amber-400" />}
+            {ENROLL_STEPS[step]?.pose !== 'center' && <ArrowLeftRight className="size-6 text-gold-400" />}
             {hint}
           </p>
           <p className="mt-1 text-xs text-slate-400">Step {step + 1} of {ENROLL_STEPS.length}</p>
@@ -212,14 +212,14 @@ function EnrollOverlay({ target, phase, step, hint, error, photo, onStart, onCan
       )}
 
       {phase === 'saving' && (
-        <div className="mx-auto flex items-center gap-3 rounded-3xl bg-slate-950/75 px-6 py-4 text-white backdrop-blur">
+        <div className="mx-auto flex items-center gap-3 rounded-3xl bg-brand-950/75 px-6 py-4 text-white backdrop-blur">
           <Loader2 className="size-5 animate-spin" /> Saving face…
         </div>
       )}
 
       {phase === 'photo' && (
-        <div className="mx-auto w-full max-w-lg rounded-3xl bg-slate-950/75 p-5 text-center text-white backdrop-blur">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-400">Enrollment photo</p>
+        <div className="mx-auto w-full max-w-lg rounded-3xl bg-brand-950/75 p-5 text-center text-white backdrop-blur">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-gold-400">Enrollment photo</p>
           <p className="mt-2 text-2xl font-semibold">{hint || 'Look straight at the camera'}</p>
           <p className="mt-1 text-xs text-slate-400">Face template saved. Now one clear photo for the records.</p>
         </div>
@@ -262,7 +262,7 @@ const DtrRow = memo(function DtrRow({ employee, progress, record }) {
       <span className={cx('relative grid size-10 shrink-0 place-items-center rounded-2xl text-xs font-bold',
         inside ? 'bg-emerald-500/20 text-emerald-300' : times.length ? 'bg-sky-500/15 text-sky-300' : 'bg-white/5 text-slate-400')}>
         {initialsOf(employee.employee_name)}
-        {inside && <span className="absolute -right-0.5 -top-0.5 size-3 rounded-full bg-emerald-400 ring-2 ring-slate-900" />}
+        {inside && <span className="absolute -right-0.5 -top-0.5 size-3 rounded-full bg-emerald-400 ring-2 ring-brand-700" />}
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-white">{employee.employee_name}</p>
@@ -779,27 +779,27 @@ function AttendanceKiosk({ workspace }) {
   )
 
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-slate-950 text-white md:landscape:h-[100dvh] md:landscape:overflow-hidden">
+    <div className="flex min-h-[100dvh] flex-col bg-brand-950 text-white md:landscape:h-[100dvh] md:landscape:overflow-hidden">
       {/* Top bar (portrait only; on a landscape tablet these sit in the left column) */}
       <header className="flex items-center gap-3 border-b border-white/5 px-4 py-3 sm:px-6 md:landscape:hidden">
         <BrandMark size="sm" />
         <span className="hidden h-6 w-px bg-white/10 sm:block" />
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold">{branchName}</p>
-          <p className="text-[11px] text-slate-400">Face attendance · DTR</p>
+          <p className="text-[11px] text-brand-100/75">Face attendance · DTR</p>
         </div>
         <div className="ml-auto flex items-center gap-2">
           <span className={cx('hidden items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium sm:inline-flex',
             online ? 'bg-emerald-500/10 text-emerald-300' : 'bg-rose-500/15 text-rose-300')}>
             {online ? <Wifi className="size-3.5" /> : <WifiOff className="size-3.5" />} {online ? 'Online' : 'Offline'}
           </span>
-          <button type="button" onClick={() => setShowList((v) => !v)} className="hidden rounded-xl bg-white/5 p-2.5 text-slate-300 hover:bg-white/10 md:landscape:block" aria-label={showList ? 'Hide today list' : 'Show today list'} title="Today list">
+          <button type="button" onClick={() => setShowList((v) => !v)} className="hidden rounded-xl bg-white/5 p-2.5 text-brand-50/90 hover:bg-white/10 md:landscape:block" aria-label={showList ? 'Hide today list' : 'Show today list'} title="Today list">
             <Users className="size-5" />
           </button>
-          <button type="button" onClick={toggleFullscreen} className="rounded-xl bg-white/5 p-2.5 text-slate-300 hover:bg-white/10" aria-label={fullscreen ? 'Exit full screen' : 'Full screen'} title="Full screen">
+          <button type="button" onClick={toggleFullscreen} className="rounded-xl bg-white/5 p-2.5 text-brand-50/90 hover:bg-white/10" aria-label={fullscreen ? 'Exit full screen' : 'Full screen'} title="Full screen">
             {fullscreen ? <Shrink className="size-5" /> : <Expand className="size-5" />}
           </button>
-          <button type="button" onClick={() => setManagerOpen(true)} className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-3.5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-amber-300">
+          <button type="button" onClick={() => setManagerOpen(true)} className="inline-flex items-center gap-2 rounded-xl bg-gold-400 px-3.5 py-2.5 text-sm font-semibold text-brand-950 hover:bg-gold-300">
             <ShieldCheck className="size-5" /> <span className="hidden sm:inline">Manager</span>
           </button>
         </div>
@@ -834,7 +834,7 @@ function AttendanceKiosk({ workspace }) {
               <button type="button" onClick={toggleFullscreen} className="rounded-xl bg-white/5 p-2.5 text-slate-300 hover:bg-white/10" aria-label={fullscreen ? 'Exit full screen' : 'Full screen'} title="Full screen">
                 {fullscreen ? <Shrink className="size-5" /> : <Expand className="size-5" />}
               </button>
-              <button type="button" onClick={() => setManagerOpen(true)} className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-amber-400 px-3 py-2.5 text-sm font-semibold text-slate-950 hover:bg-amber-300">
+              <button type="button" onClick={() => setManagerOpen(true)} className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-gold-400 px-3 py-2.5 text-sm font-semibold text-brand-950 hover:bg-gold-300">
                 <ShieldCheck className="size-5" /> Manager
               </button>
             </div>
@@ -842,12 +842,12 @@ function AttendanceKiosk({ workspace }) {
         </aside>
 
         {/* Camera */}
-        <section ref={frameRef} className="relative min-h-[60vh] overflow-hidden rounded-[2rem] bg-slate-900 ring-1 ring-white/10 md:landscape:aspect-[3/4] md:landscape:h-full md:landscape:max-w-[55%] md:landscape:min-h-0 md:landscape:shrink-0 md:landscape:rounded-none md:landscape:ring-0">
+        <section ref={frameRef} className="relative min-h-[60vh] overflow-hidden rounded-[2rem] bg-brand-900 ring-1 ring-white/10 md:landscape:aspect-[3/4] md:landscape:h-full md:landscape:max-w-[55%] md:landscape:min-h-0 md:landscape:shrink-0 md:landscape:rounded-none md:landscape:ring-0">
           <div className="absolute inset-0 -scale-x-100">
             <video ref={videoRef} autoPlay muted playsInline className={cx('size-full object-cover', cameraStatus !== 'ready' && cameraStatus !== 'model' && 'opacity-0')} aria-label="Camera" />
             <div ref={boxRef} aria-hidden="true"
               className={cx('pointer-events-none absolute left-0 top-0 rounded-[28%] border-4 opacity-0 transition-[transform,width,height,opacity] duration-200 ease-out will-change-transform',
-                enroll ? 'border-amber-400' : 'border-emerald-400 shadow-[0_0_0_9999px_rgba(2,6,23,0.25)]')} />
+                enroll ? 'border-gold-400' : 'border-emerald-400 shadow-[0_0_0_9999px_rgba(2,6,23,0.25)]')} />
           </div>
 
           {/* Face guide */}
@@ -856,8 +856,8 @@ function AttendanceKiosk({ workspace }) {
           )}
 
           {cameraStatus === 'model' && (
-            <div className="pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-3xl bg-slate-950/75 px-6 py-5 text-center backdrop-blur">
-              <Loader2 className="mx-auto size-8 animate-spin text-amber-400" />
+            <div className="pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-3xl bg-brand-950/75 px-6 py-5 text-center backdrop-blur">
+              <Loader2 className="mx-auto size-8 animate-spin text-gold-400" />
               <p className="mt-3 font-semibold">Getting face recognition ready…</p>
               <p className="mt-1 text-xs text-slate-400">First time on this tablet can take a minute. After that it is quick.</p>
             </div>
@@ -868,7 +868,7 @@ function AttendanceKiosk({ workspace }) {
               <div className="max-w-sm">
                 {cameraStatus === 'starting' ? (
                   <>
-                    <Loader2 className="mx-auto size-10 animate-spin text-amber-400" />
+                    <Loader2 className="mx-auto size-10 animate-spin text-gold-400" />
                     <p className="mt-4 font-semibold">Starting camera…</p>
                     <p className="mt-1 text-sm text-slate-400">Tap “Allow” if the tablet asks to use the camera.</p>
                   </>
@@ -887,7 +887,7 @@ function AttendanceKiosk({ workspace }) {
           {!enroll && (
             <>
               <div className="pointer-events-none absolute left-5 top-5 sm:left-7 sm:top-6 md:landscape:hidden"><ClockFace /></div>
-              <div className="absolute inset-x-0 bottom-0 flex flex-col gap-3 bg-gradient-to-t from-slate-950/95 via-slate-950/60 to-transparent p-5 pt-16 text-center sm:p-6 sm:pt-20">
+              <div className="absolute inset-x-0 bottom-0 flex flex-col gap-3 bg-gradient-to-t from-brand-950/95 via-brand-950/60 to-transparent p-5 pt-16 text-center sm:p-6 sm:pt-20">
                 <div>
                   <p className="text-xl font-semibold leading-snug sm:text-2xl">{settings.autoScan ? 'Look at the camera to time in or out' : 'Stand in front of the camera, then tap Scan'}</p>
                   <p className={cx('mt-1 min-h-5 text-sm', hint.startsWith('Face not') ? 'text-amber-300' : 'text-slate-300')}>
@@ -912,7 +912,7 @@ function AttendanceKiosk({ workspace }) {
 
           {request && !enroll && (
             <div className="absolute inset-x-4 top-32 z-10 rounded-3xl md:landscape:top-4 bg-white p-4 text-slate-900 shadow-2xl">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-600">Enrollment request</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-gold-600">Enrollment request</p>
               <p className="mt-1 font-semibold">Enroll {request.employee_name}</p>
               <p className="text-xs text-slate-500">{request.profile_slot === 2 ? 'Second look' : 'Everyday look'} · {request.employee_code}</p>
               <div className="mt-3 flex gap-2">
@@ -925,7 +925,7 @@ function AttendanceKiosk({ workspace }) {
 
         {/* Today */}
         {showList && (
-          <aside className="flex min-h-[50vh] flex-col overflow-hidden rounded-[2rem] bg-slate-900 ring-1 ring-white/10 md:landscape:m-3 md:landscape:min-h-0 md:landscape:min-w-0 md:landscape:flex-1">
+          <aside className="flex min-h-[50vh] flex-col overflow-hidden rounded-[2rem] bg-brand-900 ring-1 ring-white/10 md:landscape:m-3 md:landscape:min-h-0 md:landscape:min-w-0 md:landscape:flex-1">
             <div className="space-y-3 p-4 md:landscape:hidden">
               {stats}
               {recentList}
@@ -936,7 +936,7 @@ function AttendanceKiosk({ workspace }) {
               <div className="relative ml-auto w-44">
                 <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-slate-500" />
                 <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search"
-                  className="w-full rounded-xl bg-white/5 py-1.5 pl-8 pr-2 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-400" aria-label="Search employees" />
+                  className="w-full rounded-xl bg-white/5 py-1.5 pl-8 pr-2 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-gold-400" aria-label="Search employees" />
               </div>
             </div>
             <ul className="min-h-0 flex-1 divide-y divide-white/5 overflow-y-auto pb-2">

@@ -38,7 +38,7 @@ function UsageItem({ item, logged, token, onSaved }) {
   }
 
   return (
-    <li className={cx('rounded-3xl bg-white p-4 shadow-sm ring-1', logged && !dirty ? 'ring-emerald-200' : dirty ? 'ring-2 ring-amber-300' : 'ring-slate-200/70')}>
+    <li className={cx('rounded-3xl bg-white p-4 shadow-sm ring-1', logged && !dirty ? 'ring-emerald-200' : dirty ? 'ring-2 ring-gold-300' : 'ring-slate-200/70')}>
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <p className="font-semibold leading-snug text-slate-900">{item.item_description}</p>
@@ -52,9 +52,9 @@ function UsageItem({ item, logged, token, onSaved }) {
           <p className="text-[11px] text-slate-500">Beginning</p>
           <p className="font-semibold tabular-nums text-slate-900">{qty(beginning)}</p>
         </div>
-        <div className="rounded-2xl bg-amber-50 py-2">
-          <p className="text-[11px] text-amber-700">Used</p>
-          <p className="font-semibold tabular-nums text-amber-800">{qty(usage)}</p>
+        <div className="rounded-2xl bg-gold-50 py-2">
+          <p className="text-[11px] text-gold-700">Used</p>
+          <p className="font-semibold tabular-nums text-gold-800">{qty(usage)}</p>
         </div>
         <div className={cx('rounded-2xl py-2', ending < 0 ? 'bg-rose-50' : 'bg-slate-50')}>
           <p className="text-[11px] text-slate-500">Ending</p>
@@ -82,7 +82,7 @@ function UsageItem({ item, logged, token, onSaved }) {
           </button>
         </div>
         <button type="button" onClick={save} disabled={busy || !dirty}
-          className={cx('h-[52px] shrink-0 rounded-2xl px-5 text-sm font-semibold transition', dirty ? 'bg-amber-400 text-slate-950 shadow-sm' : 'bg-slate-100 text-slate-400')}>
+          className={cx('h-[52px] shrink-0 rounded-2xl px-5 text-sm font-semibold transition', dirty ? 'bg-gold-400 text-brand-950 shadow-sm' : 'bg-slate-100 text-slate-400')}>
           {busy ? '…' : 'Save'}
         </button>
       </div>
@@ -113,7 +113,7 @@ function UsageHistory({ token }) {
                     <p className="truncate text-sm font-medium text-slate-900">{row.item_description}</p>
                     <p className="text-xs text-slate-500">{qty(row.beginning_stock)} → {qty(row.ending_stock)} {row.unit_of_measure}</p>
                   </div>
-                  <p className="shrink-0 text-sm font-semibold tabular-nums text-amber-700">−{qty(row.usage_quantity)}</p>
+                  <p className="shrink-0 text-sm font-semibold tabular-nums text-gold-700">−{qty(row.usage_quantity)}</p>
                 </li>
               ))}
             </ul>
@@ -144,7 +144,7 @@ export default function BranchAppInventory({ token, inventory, onSaved }) {
     <div className="space-y-4">
       <Panel>
         <div className="flex items-center gap-4">
-          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-slate-900 text-amber-400"><PackageCheck className="size-6" /></span>
+          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-700 text-gold-400"><PackageCheck className="size-6" /></span>
           <div className="min-w-0 flex-1">
             <p className="text-xs text-slate-500">Daily inventory log{usageDate ? ` · ${formatDate(usageDate, { dateStyle: 'full' })}` : ''}</p>
             <p className="text-lg font-semibold text-slate-900">{loggedIds.size} of {items.length} items logged</p>
@@ -163,7 +163,7 @@ export default function BranchAppInventory({ token, inventory, onSaved }) {
         <div className="grid grid-cols-3 gap-1 rounded-2xl bg-white p-1 shadow-sm ring-1 ring-slate-200/70">
           {[['todo', `Not yet (${items.length - loggedIds.size})`], ['done', `Logged (${loggedIds.size})`], ['all', 'All']].map(([id, label]) => (
             <button key={id} type="button" onClick={() => setFilter(id)}
-              className={cx('rounded-xl py-2 text-xs font-semibold transition', filter === id ? 'bg-slate-900 text-white' : 'text-slate-500')}>
+              className={cx('rounded-xl py-2 text-xs font-semibold transition', filter === id ? 'bg-brand-700 text-white' : 'text-slate-500')}>
               {label}
             </button>
           ))}
@@ -172,7 +172,7 @@ export default function BranchAppInventory({ token, inventory, onSaved }) {
           <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
             {categories.map((name) => (
               <button key={name} type="button" onClick={() => setCategory(name)}
-                className={cx('shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold ring-1', category === name ? 'bg-amber-400 text-slate-950 ring-amber-400' : 'bg-white text-slate-600 ring-slate-200')}>
+                className={cx('shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold ring-1', category === name ? 'bg-gold-400 text-brand-950 ring-gold-400' : 'bg-white text-slate-600 ring-slate-200')}>
                 {name}
               </button>
             ))}

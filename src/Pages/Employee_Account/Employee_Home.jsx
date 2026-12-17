@@ -69,7 +69,7 @@ export default function EmployeeHome({ profile, onNavigate }) {
           { id: 'leave', label: 'File leave', icon: CalendarCheck },
         ].map(({ id, label, icon: Icon }) => (
           <button key={id} type="button" onClick={() => onNavigate(id)} className="flex flex-col items-center gap-2 rounded-3xl bg-white py-4 text-xs font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200/70 active:scale-[0.98]">
-            <span className="grid size-10 place-items-center rounded-2xl bg-amber-50 text-amber-600"><Icon className="size-5" /></span>
+            <span className="grid size-10 place-items-center rounded-2xl bg-gold-50 text-gold-600"><Icon className="size-5" /></span>
             {label}
           </button>
         ))}

@@ -27,7 +27,7 @@ export default function BranchAppMe({ employee }) {
         <div className="space-y-3">
           <Alert tone="amber">{employee.error || 'Your employee record could not be loaded.'}</Alert>
           <p className="flex gap-3 text-sm text-slate-600">
-            <IdCard className="mt-0.5 size-5 shrink-0 text-amber-600" />
+            <IdCard className="mt-0.5 size-5 shrink-0 text-gold-600" />
             <span>
               Here you can see your own payslip, attendance, cash advance and leave. Ask the Super Admin to link your
               account to your employee record (Control Center → People &amp; access → Edit).
@@ -51,7 +51,7 @@ export default function BranchAppMe({ employee }) {
           {PAGES.map(({ id, label, icon: Icon }) => (
             <button key={id} type="button" onClick={() => go(id)} aria-current={page === id ? 'page' : undefined}
               className={cx('inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold ring-1 transition',
-                page === id ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-600 ring-slate-200')}>
+                page === id ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-600 ring-slate-200')}>
               <Icon className="size-4" aria-hidden="true" /> {label}
             </button>
           ))}

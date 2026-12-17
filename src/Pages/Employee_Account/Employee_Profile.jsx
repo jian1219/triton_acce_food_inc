@@ -89,7 +89,7 @@ export default function EmployeeProfile({ profile, onSignOut, notifications = fa
 
       <Panel title="Install the app">
         <p className="flex gap-3 text-sm text-slate-600">
-          <Smartphone className="mt-0.5 size-5 shrink-0 text-amber-600" />
+          <Smartphone className="mt-0.5 size-5 shrink-0 text-gold-600" />
           <span>
             Android (Chrome): menu ⋮ → <strong>Install app</strong> or <strong>Add to Home screen</strong>.<br />
             iPhone (Safari): Share → <strong>Add to Home Screen</strong>.

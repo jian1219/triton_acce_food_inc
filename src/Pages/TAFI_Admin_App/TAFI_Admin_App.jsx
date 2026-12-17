@@ -52,7 +52,7 @@ function TafiHome({ requests, royalty, employee, onNavigate }) {
       </div>
 
       <Panel title="Waiting for you" action={todo.length > 0 && (
-        <button type="button" onClick={() => onNavigate('requests')} className="text-xs font-semibold text-amber-700">See all</button>
+        <button type="button" onClick={() => onNavigate('requests')} className="text-xs font-semibold text-gold-700">See all</button>
       )}>
         {requests.loading ? <p className="text-sm text-slate-500">Loading…</p>
           : requests.error ? <p className="text-sm text-rose-600">{requests.error}</p>
@@ -78,8 +78,8 @@ function TafiHome({ requests, royalty, employee, onNavigate }) {
       </Panel>
 
       <button type="button" onClick={() => onNavigate('royalty')}
-        className="flex w-full items-center gap-4 rounded-3xl bg-slate-900 p-4 text-left text-white shadow-sm active:scale-[0.99]">
-        <span className="grid size-12 place-items-center rounded-2xl bg-amber-400 text-slate-950"><Images className="size-6" /></span>
+        className="flex w-full items-center gap-4 rounded-3xl bg-brand-800 p-4 text-left text-white shadow-sm active:scale-[0.99]">
+        <span className="grid size-12 place-items-center rounded-2xl bg-gold-400 text-brand-950"><Images className="size-6" /></span>
         <span className="min-w-0 flex-1">
           <span className="block font-semibold">Royalty fee receipts</span>
           <span className="block truncate text-xs text-slate-400">
@@ -118,13 +118,13 @@ function TafiProfile({ profile, onSignOut }) {
       </Panel>
       <Panel title="On a computer">
         <p className="flex gap-3 text-sm text-slate-600">
-          <Monitor className="mt-0.5 size-5 shrink-0 text-amber-600" />
+          <Monitor className="mt-0.5 size-5 shrink-0 text-gold-600" />
           <span>Payroll, billing, tuna, branch records and everything else are on the full TAFI Admin dashboard. Open <strong>{window.location.origin}/login</strong> on a laptop.</span>
         </p>
       </Panel>
       <Panel title="Install the app">
         <p className="flex gap-3 text-sm text-slate-600">
-          <Smartphone className="mt-0.5 size-5 shrink-0 text-amber-600" />
+          <Smartphone className="mt-0.5 size-5 shrink-0 text-gold-600" />
           <span>
             Android (Chrome): menu ⋮ → <strong>Install app</strong> or <strong>Add to Home screen</strong>.<br />
             iPhone (Safari): Share → <strong>Add to Home Screen</strong>.
@@ -169,21 +169,21 @@ export function TafiAppShell() {
 
   return (
     <div className="min-h-screen bg-slate-100 pb-20">
-      <header className="bg-slate-950 px-5 pb-16 pt-[max(1.25rem,env(safe-area-inset-top))] text-white">
+      <header className="bg-[linear-gradient(160deg,#0a4a4b_0%,#0b5556_45%,#073a3b_100%)] px-5 pb-16 pt-[max(1.25rem,env(safe-area-inset-top))] text-white">
         <div className="mx-auto flex max-w-xl items-center justify-between">
           <BrandMark size="sm" />
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] text-slate-300">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] text-brand-50/90">
             <Building2 className="size-3" /> Head office
           </span>
         </div>
         <div className="mx-auto mt-6 flex max-w-xl items-center gap-4">
-          <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-3xl bg-amber-400 text-xl font-bold text-slate-950 ring-4 ring-white/10">
+          <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-3xl bg-gold-400 text-xl font-bold text-brand-950 ring-4 ring-white/10">
             {photo.data ? <img src={photo.data} alt="" className="size-full object-cover" /> : initials}
           </span>
           <div className="min-w-0">
-            <p className="text-xs text-slate-400">{current.id === 'home' ? 'Welcome back,' : current.title}</p>
+            <p className="text-xs text-brand-100/75">{current.id === 'home' ? 'Welcome back,' : current.title}</p>
             <p className="truncate text-xl font-semibold">{profile?.admin_name || 'TAFI Admin'}</p>
-            <p className="truncate text-xs text-slate-400">
+            <p className="truncate text-xs text-brand-100/75">
               {current.id === 'me' && employee.data ? `${employee.data.position} · ${employee.data.employee_code}` : 'TAFI Admin · Triton ACCE Food Inc.'}
             </p>
           </div>
@@ -196,7 +196,7 @@ export function TafiAppShell() {
           {TABS.map(({ id, label, icon: Icon }) => (
             <button key={id} type="button" onClick={() => navigate(id)} aria-current={tab === id ? 'page' : undefined}
               className={cx('relative flex flex-col items-center gap-1 rounded-2xl py-2 text-[11px] font-medium transition',
-                tab === id ? 'bg-amber-100 text-amber-700' : 'text-slate-500 hover:bg-slate-50')}>
+                tab === id ? 'bg-gold-100 text-gold-700' : 'text-slate-500 hover:bg-slate-50')}>
               <Icon className="size-5" aria-hidden="true" />
               {label}
               {id === 'requests' && todoCount > 0 && (

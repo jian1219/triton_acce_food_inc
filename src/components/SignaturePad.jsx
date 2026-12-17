@@ -152,7 +152,7 @@ export default function SignatureField({ onChange, label = 'Your signature' }) {
       <div className="flex items-center justify-between">
         <p className="text-sm font-medium text-slate-700">{label}</p>
         {saved && (
-          <button type="button" onClick={() => setMode(usingSaved ? 'draw' : 'saved')} className="text-xs font-semibold text-amber-700 hover:underline">
+          <button type="button" onClick={() => setMode(usingSaved ? 'draw' : 'saved')} className="text-xs font-semibold text-gold-700 hover:underline">
             {usingSaved ? 'Sign again' : 'Use my saved signature'}
           </button>
         )}
@@ -225,7 +225,7 @@ export function MySignature() {
         <>
           <SignaturePad onChange={setDrawn} />
           <div className="flex gap-2">
-            <button type="button" onClick={save} disabled={!drawn || busy} className="flex-1 rounded-xl bg-slate-900 py-2.5 text-sm font-semibold text-white disabled:opacity-40">
+            <button type="button" onClick={save} disabled={!drawn || busy} className="flex-1 rounded-xl bg-brand-700 py-2.5 text-sm font-semibold text-white disabled:opacity-40">
               {busy ? 'Saving…' : 'Save signature'}
             </button>
             {saved && <button type="button" onClick={() => setEditing(false)} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 ring-1 ring-slate-200">Cancel</button>}

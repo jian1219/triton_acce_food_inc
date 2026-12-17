@@ -100,7 +100,7 @@ export default function EmployeeLeave({ profile }) {
 
   return (
     <div className="space-y-4">
-      <section className="rounded-3xl bg-gradient-to-br from-amber-400 to-amber-500 p-4 text-slate-950 shadow-sm">
+      <section className="rounded-3xl bg-gradient-to-br from-gold-400 to-gold-500 p-4 text-brand-950 shadow-sm">
         <p className="text-xs font-medium opacity-80">Leave credits available</p>
         <p className="mt-1 text-3xl font-semibold tracking-tight">{summary.loading ? '…' : `${available} day${available === 1 ? '' : 's'}`}</p>
         {isRegular ? (

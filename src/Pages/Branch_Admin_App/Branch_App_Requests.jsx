@@ -97,9 +97,9 @@ function RequestCard({ item, step, onAction }) {
   }
 
   return (
-    <article className={cx('rounded-3xl bg-white p-4 shadow-sm ring-1', actionable ? 'ring-2 ring-amber-300' : 'ring-slate-200/70')}>
+    <article className={cx('rounded-3xl bg-white p-4 shadow-sm ring-1', actionable ? 'ring-2 ring-gold-300' : 'ring-slate-200/70')}>
       <div className="flex items-start gap-3">
-        <span className={cx('grid size-11 shrink-0 place-items-center rounded-2xl', isLeave ? 'bg-violet-50 text-violet-600' : 'bg-amber-50 text-amber-600')}>
+        <span className={cx('grid size-11 shrink-0 place-items-center rounded-2xl', isLeave ? 'bg-violet-50 text-violet-600' : 'bg-gold-50 text-gold-600')}>
           {isLeave ? <FileText className="size-5" /> : <CircleDollarSign className="size-5" />}
         </span>
         <div className="min-w-0 flex-1">
@@ -154,7 +154,7 @@ export default function BranchAppRequests({ requests, onChanged, step = BRANCH_A
       <div className="grid grid-cols-2 gap-1 rounded-2xl bg-white p-1 shadow-sm ring-1 ring-slate-200/70">
         {[['todo', `${step.todoLabel}${todo.length ? ` (${todo.length})` : ''}`], ['all', 'All requests']].map(([id, label]) => (
           <button key={id} type="button" onClick={() => setView(id)}
-            className={cx('rounded-xl py-2.5 text-sm font-semibold transition', view === id ? 'bg-slate-900 text-white' : 'text-slate-500')}>
+            className={cx('rounded-xl py-2.5 text-sm font-semibold transition', view === id ? 'bg-brand-700 text-white' : 'text-slate-500')}>
             {label}
           </button>
         ))}

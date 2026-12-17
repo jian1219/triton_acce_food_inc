@@ -35,8 +35,8 @@ function MyInfo({ page, onNavigate }) {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <section className="flex items-center gap-4 rounded-3xl bg-slate-950 p-5 text-white">
-        <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-3xl bg-amber-400 text-xl font-bold text-slate-950 ring-4 ring-white/10">
+      <section className="flex items-center gap-4 rounded-3xl bg-[linear-gradient(160deg,#0a4a4b_0%,#0b5556_45%,#073a3b_100%)] p-5 text-white">
+        <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-3xl bg-gold-400 text-xl font-bold text-brand-950 ring-4 ring-white/10">
           {photo.data ? <img src={photo.data} alt="" className="size-full object-cover" /> : initials || <UserRound className="size-6" />}
         </span>
         <div className="min-w-0">

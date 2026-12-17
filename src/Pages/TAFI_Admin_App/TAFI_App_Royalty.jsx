@@ -38,7 +38,7 @@ function AddButtons({ onFiles, disabled }) {
       <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => pick(e, true)} />
       <input ref={galleryRef} type="file" accept={ACCEPTED} multiple hidden onChange={(e) => pick(e, false)} />
       <button type="button" disabled={disabled} onClick={() => cameraRef.current?.click()}
-        className="inline-flex items-center justify-center gap-2 rounded-2xl bg-slate-900 py-3 text-sm font-semibold text-white active:scale-[0.98] disabled:opacity-50">
+        className="inline-flex items-center justify-center gap-2 rounded-2xl bg-brand-700 py-3 text-sm font-semibold text-white active:scale-[0.98] disabled:opacity-50">
         <Camera className="size-4" /> Take photo
       </button>
       <button type="button" disabled={disabled} onClick={() => galleryRef.current?.click()}
@@ -154,25 +154,25 @@ function MonthSheet({ row, token, onClose, onCountChange }) {
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-slate-100" role="dialog" aria-modal="true" aria-label={`${monthLabel(row.monthKey)} receipts`}>
-      <header className="bg-slate-950 px-4 pb-5 pt-[max(1rem,env(safe-area-inset-top))] text-white">
+      <header className="bg-[linear-gradient(160deg,#0a4a4b_0%,#0b5556_45%,#073a3b_100%)] px-4 pb-5 pt-[max(1rem,env(safe-area-inset-top))] text-white">
         <div className="mx-auto flex max-w-xl items-center gap-3">
           <button type="button" onClick={onClose} className="rounded-xl bg-white/10 p-2.5" aria-label="Back"><ChevronLeft className="size-5" /></button>
           <div className="min-w-0 flex-1">
-            <p className="text-xs text-slate-400">{row.branch_name}</p>
+            <p className="text-xs text-brand-100/75">{row.branch_name}</p>
             <p className="truncate text-lg font-semibold">{monthLabel(row.monthKey)}</p>
           </div>
         </div>
         <div className="mx-auto mt-4 grid max-w-xl grid-cols-3 gap-2 text-center">
           <div className="rounded-2xl bg-white/5 p-2.5">
-            <p className="text-[10px] uppercase tracking-wide text-slate-400">Royalty fee</p>
+            <p className="text-[10px] uppercase tracking-wide text-brand-100/75">Royalty fee</p>
             <p className="text-sm font-semibold tabular-nums">{formatPesoCents(breakdown.royaltyFee)}</p>
           </div>
           <div className="rounded-2xl bg-white/5 p-2.5">
-            <p className="text-[10px] uppercase tracking-wide text-slate-400">20% check</p>
+            <p className="text-[10px] uppercase tracking-wide text-brand-100/75">20% check</p>
             <p className="text-sm font-semibold tabular-nums">{formatPesoCents(breakdown.check20)}</p>
           </div>
           <div className="rounded-2xl bg-white/5 p-2.5">
-            <p className="text-[10px] uppercase tracking-wide text-slate-400">80% cash</p>
+            <p className="text-[10px] uppercase tracking-wide text-brand-100/75">80% cash</p>
             <p className="text-sm font-semibold tabular-nums">{formatPesoCents(breakdown.cash80)}</p>
           </div>
         </div>
@@ -261,7 +261,7 @@ export default function TafiAppRoyalty({ token }) {
             {branches.map((b) => (
               <button key={b.id} type="button" onClick={() => setBranchId(b.id)}
                 className={cx('rounded-full px-4 py-2 text-xs font-semibold ring-1 transition',
-                  activeBranch === b.id ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-600 ring-slate-200')}>
+                  activeBranch === b.id ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-600 ring-slate-200')}>
                 {b.name}
               </button>
             ))}
@@ -276,7 +276,7 @@ export default function TafiAppRoyalty({ token }) {
       ) : list.length === 0 ? (
         <Panel>
           <div className="flex flex-col items-center gap-2 py-8 text-center">
-            <span className="grid size-14 place-items-center rounded-3xl bg-amber-50 text-amber-600"><Landmark className="size-7" /></span>
+            <span className="grid size-14 place-items-center rounded-3xl bg-gold-50 text-gold-600"><Landmark className="size-7" /></span>
             <p className="font-semibold text-slate-900">No royalty months for {year}</p>
           </div>
         </Panel>

@@ -95,10 +95,10 @@ export default function EmployeePayslip({ profile }) {
             </Button>
           )}
         >
-          <div className="rounded-2xl bg-amber-50 p-4 text-center ring-1 ring-amber-200">
-            <p className="text-xs font-medium text-amber-800">Net pay</p>
+          <div className="rounded-2xl bg-gold-50 p-4 text-center ring-1 ring-gold-200">
+            <p className="text-xs font-medium text-gold-800">Net pay</p>
             <p className="text-3xl font-semibold tracking-tight text-slate-900">{peso(result.payslip.netPay)}</p>
-            <p className="text-xs text-amber-800">{result.payslip.paidDays} paid day{result.payslip.paidDays === 1 ? '' : 's'} × {peso(result.employee.dailyRate)}</p>
+            <p className="text-xs text-gold-800">{result.payslip.paidDays} paid day{result.payslip.paidDays === 1 ? '' : 's'} × {peso(result.employee.dailyRate)}</p>
           </div>
           <div className="mt-3 divide-y divide-slate-100">
             <p className="pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Earnings</p>

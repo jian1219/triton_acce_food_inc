@@ -55,19 +55,19 @@ function EmployeeShell() {
 
   return (
     <div className="min-h-screen bg-slate-100 pb-20">
-      <header className="bg-slate-950 px-5 pb-16 pt-[max(1.25rem,env(safe-area-inset-top))] text-white">
+      <header className="bg-[linear-gradient(160deg,#0a4a4b_0%,#0b5556_45%,#073a3b_100%)] px-5 pb-16 pt-[max(1.25rem,env(safe-area-inset-top))] text-white">
         <div className="mx-auto flex max-w-xl items-center justify-between">
           <BrandMark size="sm" />
-          <span className="rounded-full bg-white/10 px-3 py-1 text-[11px] text-slate-300">{data.branch_name}</span>
+          <span className="rounded-full bg-white/10 px-3 py-1 text-[11px] text-brand-50/90">{data.branch_name}</span>
         </div>
         <div className="mx-auto mt-6 flex max-w-xl items-center gap-4">
-          <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-3xl bg-amber-400 text-xl font-bold text-slate-950 ring-4 ring-white/10">
+          <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-3xl bg-gold-400 text-xl font-bold text-brand-950 ring-4 ring-white/10">
             {photo.data ? <img src={photo.data} alt="" className="size-full object-cover" /> : initials}
           </span>
           <div className="min-w-0">
-            <p className="text-xs text-slate-400">{current.id === 'home' ? 'Welcome back,' : current.title}</p>
+            <p className="text-xs text-brand-100/75">{current.id === 'home' ? 'Welcome back,' : current.title}</p>
             <p className="truncate text-xl font-semibold">{data.name}</p>
-            <p className="truncate text-xs text-slate-400">{data.position} · {data.employee_code}</p>
+            <p className="truncate text-xs text-brand-100/75">{data.position} · {data.employee_code}</p>
           </div>
         </div>
       </header>
@@ -86,7 +86,7 @@ function EmployeeShell() {
               aria-current={tab === id ? 'page' : undefined}
               className={cx(
                 'flex flex-col items-center gap-1 rounded-2xl py-2 text-[11px] font-medium transition',
-                tab === id ? 'bg-amber-100 text-amber-700' : 'text-slate-500 hover:bg-slate-50',
+                tab === id ? 'bg-gold-100 text-gold-700' : 'text-slate-500 hover:bg-slate-50',
               )}
             >
               <Icon className="size-5" aria-hidden="true" />
