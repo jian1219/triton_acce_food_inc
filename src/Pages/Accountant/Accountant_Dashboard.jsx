@@ -26,6 +26,7 @@ const AccountantSales = lazy(() => import('./Accountant_Sales'))
 const TafiTunaConsumption = lazy(() => import('../TAFI_Admin/TAFI_Tuna_Consumption'))
 const TafiRoyaltyFeeBilling = lazy(() => import('../TAFI_Admin/TAFI_Royalty_Fee_Billing'))
 const OrderSlipsReview = lazy(() => import('../../components/OrderSlipsReview'))
+const AccountingDashboard = lazy(() => import('../../components/AccountingDashboard'))
 
 // WorkspaceShell identifies pages by `name`
 const page = (id, label, icon) => ({ id, name: id, label, icon })
@@ -93,6 +94,7 @@ export default function AccountantDashboard() {
 		pageIds
 	)
 	const [selectedSalesBranchId, setSelectedSalesBranchId] = useState('')
+	const [overviewTab, setOverviewTab] = useState('dashboard')
 
 	if (!isSessionActive) return <Navigate to="/login" replace />
 
@@ -100,13 +102,25 @@ export default function AccountantDashboard() {
 		switch (activePage) {
 			case 'overview':
 				return (
-					<TafiOverviewAnalytics
-						sessionToken={sessionToken}
-						roleLabel="Accountant"
-						hideTafiHeadOffice
-						listBranches={listAccountantInventoryBranches}
-						listExpenseEntries={listAccountantBranchCDJEntries}
-					/>
+					<div className="space-y-4">
+						<div className="inline-flex rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-200/70" role="tablist" aria-label="Overview">
+							{[['dashboard', 'Accounting dashboard'], ['analytics', 'Branch analytics']].map(([id, label]) => (
+								<button key={id} type="button" role="tab" aria-selected={overviewTab === id} onClick={() => setOverviewTab(id)}
+									className={overviewTab === id ? 'rounded-lg bg-brand-800 px-4 py-2 text-sm font-semibold text-white' : 'rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50'}>
+									{label}
+								</button>
+							))}
+						</div>
+						{overviewTab === 'dashboard' ? <AccountingDashboard sessionToken={sessionToken} /> : (
+							<TafiOverviewAnalytics
+								sessionToken={sessionToken}
+								roleLabel="Accountant"
+								hideTafiHeadOffice
+								listBranches={listAccountantInventoryBranches}
+								listExpenseEntries={listAccountantBranchCDJEntries}
+							/>
+						)}
+					</div>
 				)
 			case 'inventory': return <AccountantInventoryInformation sessionToken={sessionToken} />
 			case 'inventory-log': return <AccountantInventoryLog sessionToken={sessionToken} />
