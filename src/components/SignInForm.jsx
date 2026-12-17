@@ -57,7 +57,7 @@ export default function SignInForm({ allowedRoles, onSignedIn, submitLabel = 'Si
           placeholder="Enter your password"
         />
       </Field>
-      <Button type="submit" loading={busy} icon={LogIn} className="w-full py-3" disabled={!email || !password}>
+      <Button type="submit" tone="brand" loading={busy} icon={LogIn} className="w-full py-3" disabled={!email || !password}>
         {busy ? 'Verifying…' : submitLabel}
       </Button>
     </form>
