@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  AlertTriangle, ArrowLeft, ArrowLeftRight, CheckCircle2, ChevronRight, Loader2, Search, ScanFace, SwitchCamera, X,
+  AlertTriangle, ArrowLeft, ArrowLeftRight, CheckCircle2, ChevronRight, Loader2, Search, ScanFace, ScanSearch, SwitchCamera, UserX, X,
 } from 'lucide-react'
 import { Button, cx } from '../../components/ui'
 import { getSupabaseClient } from '../../lib/supabase'
 import { LIVE } from '../../lib/liveUpdates'
 import { useLoad } from '../Employee_Account/employeeUi'
 import { ENROLL_STEPS, captureEnrollment, useFaceCamera } from '../Devices/attendance/faceCapture'
+import {
+  FACE_MATCH_MIN_MARGIN, FACE_MATCH_MIN_SIMILARITY, combineFaceEmbeddings, findFaceMatch, rankFaceMatches,
+} from '../../lib/localFaceRecognition'
 
 /*
   "Faces" tab of the TAFI Admin phone app. The TAFI Admin picks a branch and an employee and enrolls
@@ -14,6 +17,9 @@ import { ENROLL_STEPS, captureEnrollment, useFaceCamera } from '../Devices/atten
   works too). It is the same guided 5-pose capture and on-device face model as the attendance
   tablet, so the saved template works there. Saving it signals the branch tablet, which reloads its
   faces at once (migration 20261218420000_face_enroll_app).
+
+  "Check face" points the camera at someone and says whether the branch tablet would recognize them,
+  with the same faces and the same rules as the tablet (migration 20261218430000). Nothing is recorded.
 */
 
 async function call(fn, args) {
@@ -26,6 +32,7 @@ async function call(fn, args) {
 const enrollApi = {
   branches: () => call('enroll_list_branches'),
   employees: (branchId) => call('enroll_list_employees', { p_branch_id: branchId }),
+  templates: (branchId) => call('enroll_face_templates', { p_branch_id: branchId }),
   saveFace: (employeeId, slot, embedding) =>
     call('enroll_save_face', { p_employee_id: employeeId, p_profile_slot: slot, p_embedding: embedding, p_consent: true }),
   savePhoto: (employeeId, slot, photo) =>
@@ -34,6 +41,11 @@ const enrollApi = {
 
 const BRANCH_KEY = 'tafi-app-faces-branch'
 const MIN_FACE_WIDTH = 0.16
+// Same as the attendance tablet: a face turned more than this is not matched, and this many
+// agreeing frames are averaged before the final match.
+const MAX_MATCH_YAW = 0.35
+const CONFIRM_FRAMES = 3
+const percent = (value) => `${Math.round((value ?? 0) * 100)}%`
 const wait = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms))
 const initialsOf = (name = '') => name.replace(/,/g, ' ').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase()
 const shortDate = (value) => (value
@@ -109,7 +121,7 @@ function Branches({ onPick }) {
   )
 }
 
-function Employees({ branch, onBack, onPick }) {
+function Employees({ branch, onBack, onPick, onCheck }) {
   const list = useLoad(() => enrollApi.employees(branch.branch_id), [branch.branch_id], { live: [LIVE.faceTemplates] })
   const [query, setQuery] = useState('')
   const [onlyMissing, setOnlyMissing] = useState(false)
@@ -124,6 +136,15 @@ function Employees({ branch, onBack, onPick }) {
   return (
     <div>
       <TabTitle title={branch.branch_name} subtitle={list.data ? `${list.data.length - missing} of ${list.data.length} enrolled` : 'Loading…'} onBack={onBack} />
+      <button type="button" onClick={onCheck}
+        className="mb-3 flex w-full items-center gap-4 rounded-3xl bg-brand-800 p-4 text-left text-white shadow-sm active:scale-[0.99]">
+        <span className="grid size-11 place-items-center rounded-2xl bg-gold-400 text-brand-950"><ScanSearch className="size-6" /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">Check face</span>
+          <span className="block text-xs text-brand-100/70">See if this branch&apos;s tablet would recognize someone</span>
+        </span>
+        <ChevronRight className="size-5 text-brand-100/60" />
+      </button>
       <div>
         <div className="sticky top-0 z-10 -mx-4 space-y-2 bg-slate-100/95 px-4 pb-2 pt-1 backdrop-blur">
           <div className="relative">
@@ -403,12 +424,199 @@ function Capture({ employee, slot, onClose }) {
   )
 }
 
+// Point the camera at someone: would the branch tablet recognize them? Only checks, never records.
+function CheckFace({ branch, onClose }) {
+  const camera = useFaceCamera({ facingMode: 'environment' })
+  const { videoRef, humanRef, status, read, readPresence, facing, setFacing } = camera
+  const faces = useLoad(() => enrollApi.templates(branch.branch_id), [branch.branch_id], { live: [LIVE.faceTemplates] })
+  const people = useLoad(() => enrollApi.employees(branch.branch_id), [branch.branch_id])
+  const frameRef = useRef(null)
+  const boxRef = useRef(null)
+  const [hint, setHint] = useState('')
+  const [outcome, setOutcome] = useState(null) // { match, ranks } after a check
+  const mirror = facing === 'user'
+  const templates = useMemo(() => faces.data ?? [], [faces.data])
+  const byCode = useMemo(() => new Map((people.data ?? []).map((e) => [e.employee_code, e])), [people.data])
+
+  const startCamera = camera.start
+  useEffect(() => { startCamera() }, [startCamera])
+
+  const placeBox = useCallback((box) => {
+    const el = boxRef.current
+    const video = videoRef.current
+    const frame = frameRef.current
+    if (!el) return
+    if (!box || !video?.videoWidth || !frame) {
+      el.style.opacity = '0'
+      return
+    }
+    const fw = frame.clientWidth
+    const fh = frame.clientHeight
+    const scale = Math.max(fw / video.videoWidth, fh / video.videoHeight)
+    const dw = video.videoWidth * scale
+    const dh = video.videoHeight * scale
+    el.style.opacity = '1'
+    el.style.transform = `translate(${(fw - dw) / 2 + box.x * dw}px, ${(fh - dh) / 2 + box.y * dh}px)`
+    el.style.width = `${box.width * dw}px`
+    el.style.height = `${box.height * dh}px`
+  }, [videoRef])
+
+  // Live loop like the tablet: quick face finder until one face is close, then full reads; a few
+  // straight frames are averaged and matched once.
+  const checking = status === 'ready' && !outcome && faces.data && templates.length > 0
+  useEffect(() => {
+    if (!checking) return undefined
+    let alive = true
+    let timer
+    let closeFace = false
+    let embeddings = []
+    const tick = async () => {
+      if (!alive) return
+      let delay = 300
+      try {
+        const frame = closeFace ? await read() : await readPresence()
+        if (!alive) return
+        placeBox(frame?.box ?? null)
+        closeFace = frame?.count === 1 && (frame.box?.width ?? 0) >= MIN_FACE_WIDTH
+        if (frame?.count) delay = 120
+        if (!frame || frame.count === 0) {
+          embeddings = []
+          setHint('Point the camera at a face')
+        } else if (frame.count > 1) {
+          embeddings = []
+          setHint('One person at a time, please')
+        } else if (!closeFace) {
+          embeddings = []
+          setHint('Come a little closer')
+        } else if (!frame.embedding) {
+          // quick check only: the full read follows on the next tick
+        } else if (frame.yaw !== null && Math.abs(frame.yaw) > MAX_MATCH_YAW) {
+          embeddings = []
+          setHint('Look straight at the camera')
+        } else {
+          embeddings = [...embeddings, frame.embedding]
+          setHint('Hold still…')
+          if (embeddings.length >= CONFIRM_FRAMES) {
+            const fused = combineFaceEmbeddings(embeddings)
+            embeddings = []
+            const human = humanRef.current
+            placeBox(null)
+            navigator.vibrate?.(40)
+            setOutcome({ match: findFaceMatch(human, fused, templates), ranks: rankFaceMatches(human, fused, templates) })
+            return
+          }
+        }
+      } catch {
+        if (alive) placeBox(null)
+      }
+      if (alive) timer = window.setTimeout(tick, delay)
+    }
+    tick()
+    return () => {
+      alive = false
+      window.clearTimeout(timer)
+    }
+  }, [checking, read, readPresence, placeBox, humanRef, templates])
+
+  const close = () => {
+    camera.stop()
+    onClose()
+  }
+
+  const cameraReady = status === 'ready'
+  const person = (code) => byCode.get(code)
+  const top = outcome?.ranks[0]
+  const second = outcome?.ranks[1]
+  let why = ''
+  if (outcome && !outcome.match) {
+    if (!top) why = 'No enrolled face to compare with.'
+    else if (top.similarity < FACE_MATCH_MIN_SIMILARITY) why = `Closest is ${person(top.employeeCode)?.employee_name ?? top.employeeCode} at ${percent(top.similarity)}; the tablet needs ${percent(FACE_MATCH_MIN_SIMILARITY)}. If this is them, enroll their face again in better light.`
+    else if (second && top.similarity - second.similarity < FACE_MATCH_MIN_MARGIN) why = `Too close to call: ${person(top.employeeCode)?.employee_name ?? top.employeeCode} ${percent(top.similarity)} and ${person(second.employeeCode)?.employee_name ?? second.employeeCode} ${percent(second.similarity)}. Enroll the right person again so the tablet can tell them apart.`
+  }
+  const matched = outcome?.match ? person(outcome.match.employeeCode) : null
+
+  return (
+    <div className="fixed inset-0 z-[60] flex flex-col bg-slate-950 text-white">
+      <div className="flex items-center gap-3 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))]">
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold">Check face · {branch.branch_name}</p>
+          <p className="text-xs text-slate-400">Only checks. No attendance is recorded.</p>
+        </div>
+        <button type="button" onClick={() => setFacing(facing === 'user' ? 'environment' : 'user')} className="grid size-10 place-items-center rounded-full bg-white/10" aria-label="Switch camera" title="Switch camera">
+          <SwitchCamera className="size-5" />
+        </button>
+        <button type="button" onClick={close} className="grid size-10 place-items-center rounded-full bg-white/10" aria-label="Close"><X className="size-5" /></button>
+      </div>
+
+      <div ref={frameRef} className="relative flex-1 overflow-hidden">
+        <div className={cx('absolute inset-0', mirror && '-scale-x-100')}>
+          <video ref={videoRef} autoPlay muted playsInline className={cx('size-full object-cover', !cameraReady && status !== 'model' && 'opacity-0')} aria-label="Camera" />
+          <div ref={boxRef} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 rounded-[28%] border-4 border-emerald-400 opacity-0 transition-[transform,width,height,opacity] duration-200 ease-out" />
+        </div>
+        {(status === 'starting' || status === 'model' || status === 'off' || status === 'paused' || faces.loading) && (
+          <div className="absolute inset-0 grid place-items-center p-6 text-center">
+            <div className="rounded-3xl bg-brand-950/80 px-6 py-5 backdrop-blur">
+              <Loader2 className="mx-auto size-8 animate-spin text-gold-400" />
+              <p className="mt-3 font-semibold">{status === 'model' ? 'Getting face recognition ready…' : faces.loading ? 'Loading enrolled faces…' : 'Starting the camera…'}</p>
+            </div>
+          </div>
+        )}
+        {status === 'error' && (
+          <div className="absolute inset-0 grid place-items-center p-6 text-center">
+            <div className="max-w-sm rounded-3xl bg-white p-5 text-slate-800">
+              <AlertTriangle className="mx-auto size-8 text-amber-500" />
+              <p className="mt-2 text-sm">{camera.error}</p>
+              <Button className="mt-3 w-full" onClick={startCamera}>Try again</Button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        {faces.error && <p className="rounded-2xl bg-rose-500/15 p-3 text-sm text-rose-200">{faces.error}</p>}
+        {faces.data && templates.length === 0 && (
+          <p className="rounded-2xl bg-white/10 p-3 text-center text-sm">No faces are enrolled in {branch.branch_name} yet, so nobody can be recognized.</p>
+        )}
+        {!outcome && templates.length > 0 && (
+          <p className="py-2 text-center text-lg font-semibold">{cameraReady ? (hint || 'Point the camera at a face') : ' '}</p>
+        )}
+        {outcome && (
+          <div className="rounded-3xl bg-white p-4 text-slate-800">
+            {outcome.match ? (
+              <div className="flex items-center gap-4">
+                <span className="grid h-20 w-15 shrink-0 place-items-center overflow-hidden rounded-xl bg-emerald-50 text-emerald-600">
+                  {matched?.photo ? <img src={matched.photo} alt="" className="size-full object-cover" /> : <CheckCircle2 className="size-8" />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-emerald-600">Recognized</p>
+                  <p className="truncate text-lg font-semibold text-slate-900">{matched?.employee_name ?? outcome.match.employeeCode}</p>
+                  <p className="text-xs text-slate-500">{outcome.match.employeeCode} · {percent(outcome.match.similarity)} match · the tablet would time them in</p>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-start gap-4">
+                <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-rose-50 text-rose-600"><UserX className="size-7" /></span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-rose-600">Not recognized</p>
+                  <p className="mt-1 text-sm text-slate-600">{why}</p>
+                </div>
+              </div>
+            )}
+            <Button className="mt-3 w-full py-3" icon={ScanSearch} onClick={() => setOutcome(null)}>Check again</Button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
 export default function TafiAppFaces() {
   const [branch, setBranch] = useState(() => {
     try { return JSON.parse(window.sessionStorage.getItem(BRANCH_KEY)) } catch { return null }
   })
   const [employee, setEmployee] = useState(null)
   const [slot, setSlot] = useState(null)
+  const [checking, setChecking] = useState(false)
 
   const pickBranch = (next) => {
     window.sessionStorage.setItem(BRANCH_KEY, JSON.stringify(next))
@@ -420,6 +628,7 @@ export default function TafiAppFaces() {
   }
 
   if (!branch) return <Branches onPick={pickBranch} />
+  if (checking) return <CheckFace branch={branch} onClose={() => setChecking(false)} />
   if (employee && slot) {
     return (
       <Capture employee={employee} slot={slot}
@@ -427,5 +636,5 @@ export default function TafiAppFaces() {
     )
   }
   if (employee) return <Prepare employee={employee} onBack={() => setEmployee(null)} onStart={setSlot} />
-  return <Employees branch={branch} onBack={leaveBranch} onPick={setEmployee} />
+  return <Employees branch={branch} onBack={leaveBranch} onPick={setEmployee} onCheck={() => setChecking(true)} />
 }

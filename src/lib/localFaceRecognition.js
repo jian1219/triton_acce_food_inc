@@ -174,7 +174,8 @@ export function combineFaceEmbeddings(embeddings) {
   return normalizeEmbedding(average)
 }
 
-export function findFaceMatch(human, embedding, templates) {
+// Every employee with their best similarity to this face, most similar first.
+export function rankFaceMatches(human, embedding, templates) {
   const similarityByEmployee = new Map()
   templates
     .filter((template) => template.embedding?.length === embedding.length)
@@ -186,18 +187,24 @@ export function findFaceMatch(human, embedding, templates) {
       }
     })
 
-  const matches = Array.from(similarityByEmployee, ([employeeCode, similarity]) => ({
+  return Array.from(similarityByEmployee, ([employeeCode, similarity]) => ({
     employeeCode,
     similarity
   })).sort((left, right) => right.similarity - left.similarity)
+}
 
+export const FACE_MATCH_MIN_SIMILARITY = 0.7
+export const FACE_MATCH_MIN_MARGIN = 0.06
+
+export function findFaceMatch(human, embedding, templates) {
+  const matches = rankFaceMatches(human, embedding, templates)
   const best = matches[0]
   const runnerUp = matches[1]
   if (
     !best
     || !Number.isFinite(best.similarity)
-    || best.similarity < 0.7
-    || (runnerUp && best.similarity - runnerUp.similarity < 0.06)
+    || best.similarity < FACE_MATCH_MIN_SIMILARITY
+    || (runnerUp && best.similarity - runnerUp.similarity < FACE_MATCH_MIN_MARGIN)
   ) {
     return null
   }
