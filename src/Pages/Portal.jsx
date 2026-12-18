@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowRight, BadgeCheck, Building2, Calculator, Check, Copy, Crown, ScanBarcode, ScanFace, ShieldCheck,
-  Smartphone, Store, Tablet, UserRound, UserRoundPlus,
+  Smartphone, Store, Tablet, UserRound,
 } from 'lucide-react'
 import { BrandMark } from '../components/ui'
 import { useAuth } from '../lib/auth'
@@ -12,7 +12,7 @@ import { homeForRole, ROLE_LABEL } from '../lib/session'
 // is for. Colours follow the logo: Triton teal (brand-*) and antique gold (gold-*).
 
 const phoneApps = [
-  { to: '/tafi-app', icon: Building2, name: 'TAFI Admin', text: 'Certify leave, post memos and add royalty receipts on the go.' },
+  { to: '/tafi-app', icon: Building2, name: 'TAFI Admin', text: 'Certify leave, post memos, add royalty receipts and enroll faces on the go.' },
   { to: '/branch-app', icon: Store, name: 'Branch Admin', text: 'Branch requests, order slips and daily figures.' },
   { to: '/store-manager', icon: BadgeCheck, name: 'Store Manager', text: 'Approve your team’s leave and cash advances.' },
   { to: '/employee', icon: Smartphone, name: 'Employee', text: 'Payslips, attendance, leave and cash advance requests.' },
@@ -20,7 +20,6 @@ const phoneApps = [
 
 const devices = [
   { to: '/attendance', icon: ScanFace, name: 'Face attendance', device: 'Branch tablet', text: 'Automatic face recognition time-in and time-out.' },
-  { to: '/enroll', icon: UserRoundPlus, name: 'Face enroll', device: 'Admin phone', text: 'Enroll employees’ faces for any branch; the tablet gets them at once.' },
   { to: '/scanner', icon: ScanBarcode, name: 'Stock scanner', device: 'Counter phone', text: 'Scan items in and out of branch inventory with the camera.' },
 ]
 

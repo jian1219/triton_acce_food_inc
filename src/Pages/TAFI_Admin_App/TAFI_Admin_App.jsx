@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Building2, ChevronRight, ClipboardCheck, FileText, Home, IdCard, Images, Landmark, LogOut, Monitor, Settings, Smartphone } from 'lucide-react'
+import { Building2, ChevronRight, ClipboardCheck, FileText, Home, IdCard, Images, Landmark, LogOut, Monitor, ScanFace, Settings, Smartphone } from 'lucide-react'
 import DeviceGate from '../../components/DeviceGate'
 import PhoneNotifications from '../../components/PhoneNotifications'
 import { MySignature } from '../../components/SignaturePad'
@@ -16,6 +16,7 @@ import { ChangePassword } from '../Branch_Admin_App/Branch_Admin_App'
 import { loadBranchRequests } from '../Branch_Admin_App/branchAppData'
 import { LIVE } from '../../lib/liveUpdates'
 import TafiAppRoyalty from './TAFI_App_Royalty'
+import TafiAppFaces from './TAFI_App_Faces'
 import { useRoyaltyMonths } from './royaltyData'
 import PhoneMenu from '../../components/PhoneMenu'
 
@@ -23,6 +24,7 @@ const TABS = [
   { id: 'home', label: 'Home', icon: Home, title: 'Home' },
   { id: 'requests', label: 'Requests', icon: ClipboardCheck, title: 'Requests & forms' },
   { id: 'royalty', label: 'Royalty', icon: Landmark, title: 'Royalty fee receipts' },
+  { id: 'faces', label: 'Faces', icon: ScanFace, title: 'Enroll faces' },
   { id: 'me', label: 'Me', icon: IdCard, title: 'My Info' },
   { id: 'profile', label: 'Account', icon: Settings, title: 'Account' },
 ]
@@ -94,6 +96,16 @@ function TafiHome({ requests, royalty, employee, onNavigate }) {
           </span>
         </span>
         <ChevronRight className="size-5 text-slate-500" />
+      </button>
+
+      <button type="button" onClick={() => onNavigate('faces')}
+        className="flex w-full items-center gap-4 rounded-3xl bg-white p-4 text-left shadow-sm ring-1 ring-slate-200/70 active:scale-[0.99]">
+        <span className="grid size-12 place-items-center rounded-2xl bg-emerald-50 text-emerald-600"><ScanFace className="size-6" /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold text-slate-900">Enroll faces</span>
+          <span className="block text-xs text-slate-500">Use this phone's camera; the branch tablet gets the face at once</span>
+        </span>
+        <ChevronRight className="size-5 text-slate-300" />
       </button>
 
       {employee.data && (
@@ -168,6 +180,7 @@ export function TafiAppShell() {
     home: <TafiHome requests={requests} royalty={royalty} employee={employee} onNavigate={navigate} />,
     requests: <BranchAppRequests requests={requests} onChanged={requests.reload} step={TAFI_STEP} />,
     royalty: <TafiAppRoyalty token={token} />,
+    faces: <TafiAppFaces />,
     me: <BranchAppMe employee={employee} />,
     profile: <TafiProfile profile={profile} onSignOut={signOut} />,
   }[current.id]
@@ -200,7 +213,7 @@ export function TafiAppShell() {
 
       {/* Bottom tab bar, within thumb reach; it clears the phone's home indicator. */}
       <nav className="fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]" aria-label="TAFI Admin app">
-        <div className="mx-auto grid max-w-xl grid-cols-5 gap-1 rounded-3xl bg-white/95 p-1.5 shadow-[0_-4px_24px_rgba(15,23,42,0.12)] ring-1 ring-slate-200/70 backdrop-blur">
+        <div className="mx-auto grid max-w-xl grid-cols-6 gap-1 rounded-3xl bg-white/95 p-1.5 shadow-[0_-4px_24px_rgba(15,23,42,0.12)] ring-1 ring-slate-200/70 backdrop-blur">
           {TABS.map(({ id, label, icon: Icon }) => (
             <button key={id} type="button" onClick={() => navigate(id)} aria-current={tab === id ? 'page' : undefined}
               className={cx('relative flex flex-col items-center gap-1 rounded-2xl py-2 text-[11px] font-medium transition',
@@ -226,7 +239,7 @@ export default function TafiAdminApp() {
       roles={['tafi_admin']}
       icon={Building2}
       title="TAFI Admin"
-      description="Certify leave requests and add royalty fee receipts from your phone."
+      description="Certify leave requests, add royalty fee receipts and enroll employees' faces from your phone."
       manifest="/tafi-app.webmanifest"
       appTitle="Triton TAFI Admin"
       submitLabel="Sign in"

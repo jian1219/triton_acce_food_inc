@@ -1,21 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  AlertTriangle, ArrowLeft, ArrowLeftRight, CheckCircle2, ChevronRight, Loader2, LogOut, Search, ScanFace, SwitchCamera, UserRoundPlus, X,
+  AlertTriangle, ArrowLeft, ArrowLeftRight, CheckCircle2, ChevronRight, Loader2, Search, ScanFace, SwitchCamera, X,
 } from 'lucide-react'
-import DeviceGate from '../../components/DeviceGate'
-import { BrandMark, Button, cx } from '../../components/ui'
-import { useAuth } from '../../lib/auth'
+import { Button, cx } from '../../components/ui'
 import { getSupabaseClient } from '../../lib/supabase'
 import { LIVE } from '../../lib/liveUpdates'
 import { useLoad } from '../Employee_Account/employeeUi'
-import { ENROLL_STEPS, captureEnrollment, useFaceCamera } from './attendance/faceCapture'
+import { ENROLL_STEPS, captureEnrollment, useFaceCamera } from '../Devices/attendance/faceCapture'
 
 /*
-  Face Enroll phone app (/enroll). A Super Admin or TAFI Admin picks a branch and an employee and
-  enrolls the face with the phone camera (back camera by default, to point at the employee; the
-  front camera works too). It is the same guided 5-pose capture and on-device face model as the
-  attendance tablet, so the saved template works there. Saving it signals the branch tablet, which
-  reloads its faces at once (migration 20261218420000_face_enroll_app).
+  "Faces" tab of the TAFI Admin phone app. The TAFI Admin picks a branch and an employee and enrolls
+  the face with the phone camera (back camera by default, to point at the employee; the front camera
+  works too). It is the same guided 5-pose capture and on-device face model as the attendance
+  tablet, so the saved template works there. Saving it signals the branch tablet, which reloads its
+  faces at once (migration 20261218420000_face_enroll_app).
 */
 
 async function call(fn, args) {
@@ -34,7 +32,7 @@ const enrollApi = {
     call('enroll_save_face_photo', { p_employee_id: employeeId, p_profile_slot: slot, p_photo_base64: photo }),
 }
 
-const BRANCH_KEY = 'triton-enroll-branch'
+const BRANCH_KEY = 'tafi-app-faces-branch'
 const MIN_FACE_WIDTH = 0.16
 const wait = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms))
 const initialsOf = (name = '') => name.replace(/,/g, ' ').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase()
@@ -66,41 +64,28 @@ function snapshotOf(video, mirror) {
   }
 }
 
-function Header({ title, subtitle, onBack, right }) {
+function TabTitle({ title, subtitle, onBack }) {
   return (
-    <header className="bg-[linear-gradient(160deg,#0a4a4b_0%,#0b5556_45%,#073a3b_100%)] px-5 pb-6 pt-[max(1.25rem,env(safe-area-inset-top))] text-white">
-      <div className="mx-auto flex max-w-xl items-center justify-between gap-3">
-        {onBack ? (
-          <button type="button" onClick={onBack} className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-xs" aria-label="Back">
-            <ArrowLeft className="size-4" /> Back
-          </button>
-        ) : <BrandMark size="sm" />}
-        {right}
+    <div className="mb-3 flex items-center gap-3 rounded-3xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
+      {onBack && (
+        <button type="button" onClick={onBack} className="grid size-9 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-600" aria-label="Back">
+          <ArrowLeft className="size-4" />
+        </button>
+      )}
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-semibold text-slate-900">{title}</p>
+        {subtitle && <p className="truncate text-xs text-slate-500">{subtitle}</p>}
       </div>
-      <div className="mx-auto mt-5 max-w-xl">
-        <p className="text-xs uppercase tracking-[0.18em] text-gold-300">Face enroll</p>
-        <h1 className="mt-1 text-2xl font-semibold">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-brand-100/75">{subtitle}</p>}
-      </div>
-    </header>
+    </div>
   )
 }
 
 function Branches({ onPick }) {
-  const { signOut, workspace } = useAuth()
   const branches = useLoad(() => enrollApi.branches(), [], { live: [LIVE.faceTemplates] })
   return (
-    <div className="min-h-screen bg-slate-100 pb-[var(--bottom-clear)]">
-      <Header
-        title="Choose a branch"
-        subtitle="Faces you enroll go to that branch's attendance tablet right away."
-        right={(
-          <button type="button" onClick={signOut} className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs" title={workspace?.email}>
-            <LogOut className="size-3.5" /> Sign out
-          </button>
-        )}
-      />
-      <main className="mx-auto -mt-3 max-w-xl space-y-2 px-4">
+    <div>
+      <TabTitle title="Enroll faces · choose a branch" subtitle="Faces you enroll go to that branch's attendance tablet right away." />
+      <div className="space-y-2">
         {branches.loading && !branches.data && <p className="p-6 text-center text-sm text-slate-500">Loading branches…</p>}
         {branches.error && <p className="rounded-2xl bg-rose-50 p-4 text-sm text-rose-700">{branches.error}</p>}
         {(branches.data ?? []).map((b) => {
@@ -119,7 +104,7 @@ function Branches({ onPick }) {
             </button>
           )
         })}
-      </main>
+      </div>
     </div>
   )
 }
@@ -137,10 +122,10 @@ function Employees({ branch, onBack, onPick }) {
   const missing = (list.data ?? []).filter((e) => !e.look_1_at).length
 
   return (
-    <div className="min-h-screen bg-slate-100 pb-[var(--bottom-clear)]">
-      <Header title={branch.branch_name} subtitle={list.data ? `${list.data.length - missing} of ${list.data.length} enrolled` : 'Loading…'} onBack={onBack} />
-      <main className="mx-auto -mt-3 max-w-xl px-4">
-        <div className="sticky top-0 z-10 -mx-4 space-y-2 bg-slate-100/95 px-4 pb-2 pt-3 backdrop-blur">
+    <div>
+      <TabTitle title={branch.branch_name} subtitle={list.data ? `${list.data.length - missing} of ${list.data.length} enrolled` : 'Loading…'} onBack={onBack} />
+      <div>
+        <div className="sticky top-0 z-10 -mx-4 space-y-2 bg-slate-100/95 px-4 pb-2 pt-1 backdrop-blur">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name or code"
@@ -172,7 +157,7 @@ function Employees({ branch, onBack, onPick }) {
             </li>
           ))}
         </ul>
-      </main>
+      </div>
     </div>
   )
 }
@@ -186,9 +171,9 @@ function Prepare({ employee, onBack, onStart }) {
     { slot: 2, title: 'Look 2 · e.g. glasses, cap or new hair', at: employee.look_2_at },
   ]
   return (
-    <div className="min-h-screen bg-slate-100 pb-[var(--bottom-clear)]">
-      <Header title={employee.employee_name} subtitle={[employee.employee_code, employee.employee_position].filter(Boolean).join(' · ')} onBack={onBack} />
-      <main className="mx-auto -mt-3 max-w-xl space-y-3 px-4">
+    <div>
+      <TabTitle title={employee.employee_name} subtitle={[employee.employee_code, employee.employee_position].filter(Boolean).join(' · ')} onBack={onBack} />
+      <div className="space-y-3">
         <div className="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
           <p className="text-sm font-semibold text-slate-900">Which look?</p>
           <div className="mt-3 space-y-2">
@@ -217,12 +202,12 @@ function Prepare({ employee, onBack, onStart }) {
           </label>
           <Button className="mt-3 w-full py-3" icon={ScanFace} disabled={!agreed} onClick={() => onStart(slot)}>Open camera</Button>
         </div>
-      </main>
+      </div>
     </div>
   )
 }
 
-function Capture({ employee, slot, onClose, onEnrolled }) {
+function Capture({ employee, slot, onClose }) {
   const camera = useFaceCamera({ facingMode: 'environment' })
   const { videoRef, status, read, facing, setFacing } = camera
   const frameRef = useRef(null)
@@ -305,7 +290,6 @@ function Capture({ employee, slot, onClose, onEnrolled }) {
       navigator.vibrate?.(60)
       setPhoto(shot)
       setPhase('done')
-      onEnrolled()
     } catch (err) {
       if (controller.aborted) return
       placeBox(null)
@@ -323,7 +307,7 @@ function Capture({ employee, slot, onClose, onEnrolled }) {
   const cameraReady = status === 'ready'
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-slate-950 text-white">
+    <div className="fixed inset-0 z-[60] flex flex-col bg-slate-950 text-white">
       <div className="flex items-center gap-3 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))]">
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">{employee.employee_name}</p>
@@ -419,7 +403,7 @@ function Capture({ employee, slot, onClose, onEnrolled }) {
   )
 }
 
-function EnrollShell() {
+export default function TafiAppFaces() {
   const [branch, setBranch] = useState(() => {
     try { return JSON.parse(window.sessionStorage.getItem(BRANCH_KEY)) } catch { return null }
   })
@@ -439,28 +423,9 @@ function EnrollShell() {
   if (employee && slot) {
     return (
       <Capture employee={employee} slot={slot}
-        onEnrolled={() => {}}
         onClose={() => { setSlot(null); setEmployee(null) }} />
     )
   }
   if (employee) return <Prepare employee={employee} onBack={() => setEmployee(null)} onStart={setSlot} />
   return <Employees branch={branch} onBack={leaveBranch} onPick={setEmployee} />
-}
-
-export default function FaceEnrollApp() {
-  return (
-    <DeviceGate
-      roles={['super_admin', 'tafi_admin']}
-      icon={UserRoundPlus}
-      title="Face enroll"
-      description="Enroll employees' faces for any branch with this phone. The branch's attendance tablet gets each face right away."
-      manifest="/enroll.webmanifest"
-      appTitle="Triton Face Enroll"
-      submitLabel="Sign in"
-      footnote="Super Admin or TAFI Admin accounts only."
-      wrongAccountLabel="Sign out and use a Super Admin or TAFI Admin account"
-    >
-      {() => <EnrollShell />}
-    </DeviceGate>
-  )
 }

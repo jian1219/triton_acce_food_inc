@@ -18,12 +18,16 @@ const StoreManagerDashboard = lazy(() => import('./Pages/Store_Manager/Store_Man
 const EmployeeApp = lazy(() => import('./Pages/Employee_Account/Employee_App'))
 const BranchAdminApp = lazy(() => import('./Pages/Branch_Admin_App/Branch_Admin_App'))
 const TafiAdminApp = lazy(() => import('./Pages/TAFI_Admin_App/TAFI_Admin_App'))
-const FaceEnrollApp = lazy(() => import('./Pages/Devices/Face_Enroll_App'))
 
 // Addresses used by tafi_system. They keep working and lead to the new secure sign-in.
 const retiredLoginPaths = [
   '/accountant-login', '/tafi-admin-login', '/branch-admin-login', '/guest-login', '/super-admin-login',
 ]
+
+function FacesTabRedirect() {
+  window.sessionStorage.setItem('tafi-admin-app-tab', 'faces')
+  return <Navigate to="/tafi-app" replace />
+}
 
 function App() {
   return (
@@ -48,7 +52,8 @@ function App() {
               <Route path="/employee" element={<EmployeeApp />} />
               <Route path="/branch-app" element={<BranchAdminApp />} />
               <Route path="/tafi-app" element={<TafiAdminApp />} />
-              <Route path="/enroll" element={<FaceEnrollApp />} />
+              {/* The separate Face Enroll app is now the "Faces" tab of the TAFI Admin app. */}
+              <Route path="/enroll" element={<FacesTabRedirect />} />
 
               {retiredLoginPaths.map((path) => (
                 <Route key={path} path={path} element={<Navigate to="/login" replace />} />
