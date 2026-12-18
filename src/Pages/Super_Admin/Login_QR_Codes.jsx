@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Ban, Printer, QrCode, RefreshCw, Search, X } from 'lucide-react'
+import { Ban, Download, Printer, QrCode, RefreshCw, Search, X } from 'lucide-react'
 import { Alert, Badge, Button, Card, EmptyState, Input, Select, cx } from '../../components/ui'
 import { controlApi } from '../../lib/controlApi'
 import { QR_APPS } from '../../components/QrSignIn'
+import { downloadLoginQrPdf } from './loginQrPdf'
 
 // Super Admin > QR sign-in. Tick Employee, Branch Admin or Store Manager accounts, make a QR sign-in
 // code for each, and print them; each opens that account's phone app. A code works for a few hours (2 by default) and can be scanned any number of times until
@@ -47,14 +48,33 @@ function PrintSheet({ cards, onClose }) {
   }, [cards])
 
   const ready = Object.keys(images).length === cards.length
+  const [pdfBusy, setPdfBusy] = useState(false)
+  const [pdfError, setPdfError] = useState('')
+
+  const downloadPdf = async () => {
+    setPdfBusy(true)
+    setPdfError('')
+    try {
+      await downloadLoginQrPdf(cards, {
+        appLabel: (card) => QR_APPS[card.role]?.label ?? 'App',
+        expiryText: (card) => shortTime(card.expiresAt),
+      })
+    } catch (err) {
+      setPdfError(err?.message || 'Could not make the PDF.')
+    } finally {
+      setPdfBusy(false)
+    }
+  }
 
   return (
     <div className="qr-print-sheet fixed inset-0 z-[80] overflow-y-auto bg-slate-100">
       <div className="qr-print-toolbar sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white px-5 py-3 shadow-sm">
         <div className="min-w-0 flex-1">
           <p className="font-semibold text-slate-900">{cards.length} QR sign-in code{cards.length === 1 ? '' : 's'} ready to print</p>
-          <p className="text-xs text-rose-600">Print them now: the codes cannot be shown again. Closing without printing means making new ones.</p>
+          <p className="text-xs text-rose-600">Print or download them now: the codes cannot be shown again. Closing without saving means making new ones.</p>
+          {pdfError && <p className="text-xs font-medium text-rose-700">{pdfError}</p>}
         </div>
+        <Button tone="subtle" icon={Download} onClick={downloadPdf} loading={pdfBusy} disabled={pdfBusy}>Download PDF</Button>
         <Button icon={Printer} onClick={() => window.print()} disabled={!ready}>{ready ? 'Print' : 'Preparing…'}</Button>
         <Button tone="subtle" icon={X} onClick={onClose}>Close</Button>
       </div>

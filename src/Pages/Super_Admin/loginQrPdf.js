@@ -1,0 +1,90 @@
+// PDF of QR sign-in cards (Super Admin > QR sign-in > Download PDF): Letter paper, 3 x 3 cards per
+// page with cut lines, the same content as the printed sheet in Login_QR_Codes.jsx.
+
+const PAGE = { width: 215.9, height: 279.4 } // Letter, mm
+const MARGIN = 10
+const GAP = 4
+const COLS = 3
+const ROWS = 3
+
+// jsPDF's built-in fonts only know Latin-1 punctuation.
+const plain = (text = '') => String(text).replace(/[\u202f\u00a0]/g, " ").replace(/→/g, ">").replace(/[“”]/g, '"').replace(/[‘’]/g, "'")
+
+export async function downloadLoginQrPdf(cards, { appLabel, expiryText }) {
+  const [{ jsPDF }, { default: QRCode }] = await Promise.all([import('jspdf'), import('qrcode')])
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' })
+  const cardWidth = (PAGE.width - MARGIN * 2 - GAP * (COLS - 1)) / COLS
+  const cardHeight = (PAGE.height - MARGIN * 2 - GAP * (ROWS - 1)) / ROWS
+  const qrSize = 34
+
+  for (let index = 0; index < cards.length; index += 1) {
+    const card = cards[index]
+    const slot = index % (COLS * ROWS)
+    if (index > 0 && slot === 0) doc.addPage()
+    const x = MARGIN + (slot % COLS) * (cardWidth + GAP)
+    const y = MARGIN + Math.floor(slot / COLS) * (cardHeight + GAP)
+    const cx = x + cardWidth / 2
+    const inner = cardWidth - 8
+
+    // Card outline (dashed: cut line)
+    doc.setLineDashPattern([1.5, 1.2], 0)
+    doc.setDrawColor(160, 170, 184)
+    doc.setLineWidth(0.3)
+    doc.roundedRect(x, y, cardWidth, cardHeight, 3, 3)
+    doc.setLineDashPattern([], 0)
+
+    let ty = y + 7
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(5.8)
+    doc.setTextColor(100, 116, 139)
+    doc.text(plain(`TRITON ACCE FOOD INC. · ${appLabel(card).toUpperCase()}`), cx, ty, { align: 'center', maxWidth: inner })
+
+    ty += 5.5
+    doc.setFontSize(10)
+    doc.setTextColor(15, 23, 42)
+    const nameLines = doc.splitTextToSize(plain(card.name), inner).slice(0, 2)
+    doc.text(nameLines, cx, ty, { align: 'center' })
+    ty += nameLines.length * 4
+
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(7)
+    doc.setTextColor(100, 116, 139)
+    const sub = [card.employeeCode, card.branch].filter(Boolean).join(' · ')
+    if (sub) doc.text(doc.splitTextToSize(plain(sub), inner).slice(0, 1), cx, ty, { align: 'center' })
+
+    // QR (PNG, sharp at print size)
+    const png = await QRCode.toDataURL(card.url, { errorCorrectionLevel: 'M', margin: 1, width: 600 })
+    const qrTop = y + 21
+    doc.addImage(png, 'PNG', cx - qrSize / 2, qrTop, qrSize, qrSize, undefined, 'FAST')
+
+    // Steps
+    let sy = qrTop + qrSize + 3.5
+    doc.setFontSize(6)
+    doc.setTextColor(71, 85, 105)
+    const steps = [
+      '1. Open your phone camera and point it at this code.',
+      '2. Tap the link that appears. You are signed in. (In the app, "Scan QR code" on the sign-in screen works too.)',
+      '3. Install the app when asked (iPhone: Share > Add to Home Screen).',
+    ]
+    for (const step of steps) {
+      const lines = doc.splitTextToSize(plain(step), inner)
+      doc.text(lines, x + 4, sy)
+      sy += lines.length * 2.5 + 0.5
+    }
+
+    // Validity pill
+    const pill = plain(`Scan as many times as needed until ${expiryText(card)} · keep it private`)
+    doc.setFontSize(5.6)
+    const pillLines = doc.splitTextToSize(pill, inner - 4)
+    const pillHeight = pillLines.length * 2.4 + 2.4
+    const pillY = y + cardHeight - pillHeight - 3
+    doc.setFillColor(241, 245, 249)
+    doc.roundedRect(x + 3, pillY, cardWidth - 6, pillHeight, 1.5, 1.5, 'F')
+    doc.setTextColor(71, 85, 105)
+    doc.text(pillLines, cx, pillY + 3.4, { align: 'center' })
+  }
+
+  const now = new Date()
+  const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  doc.save(`QR_sign-in_codes_${stamp}_${cards.length}.pdf`)
+}
