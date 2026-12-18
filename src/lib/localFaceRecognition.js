@@ -174,13 +174,31 @@ export function combineFaceEmbeddings(embeddings) {
   return normalizeEmbedding(average)
 }
 
+// Cosine similarity of two face templates (1 = same direction). Templates are stored normalized
+// (length 1), but both sides are normalized here anyway so older or raw templates compare fairly.
+// Not human.match.similarity: its default scale expects Human's raw descriptors, and on
+// normalized ones it always returns 1, so every employee looked identical.
+export function faceSimilarity(left, right) {
+  let dot = 0
+  let leftSquared = 0
+  let rightSquared = 0
+  for (let index = 0; index < left.length; index += 1) {
+    dot += left[index] * right[index]
+    leftSquared += left[index] * left[index]
+    rightSquared += right[index] * right[index]
+  }
+  if (!leftSquared || !rightSquared) return 0
+  return dot / Math.sqrt(leftSquared * rightSquared)
+}
+
 // Every employee with their best similarity to this face, most similar first.
+// (human is kept in the signature for the callers; matching no longer needs it.)
 export function rankFaceMatches(human, embedding, templates) {
   const similarityByEmployee = new Map()
   templates
     .filter((template) => template.embedding?.length === embedding.length)
     .forEach((template) => {
-      const similarity = human.match.similarity(embedding, template.embedding)
+      const similarity = faceSimilarity(embedding, template.embedding)
       const currentSimilarity = similarityByEmployee.get(template.employee_code)
       if (currentSimilarity === undefined || similarity > currentSimilarity) {
         similarityByEmployee.set(template.employee_code, similarity)
@@ -193,7 +211,9 @@ export function rankFaceMatches(human, embedding, templates) {
   })).sort((left, right) => right.similarity - left.similarity)
 }
 
-export const FACE_MATCH_MIN_SIMILARITY = 0.7
+// Cosine scale, tuned on sample photos with Human's faceres model: different people mostly score
+// 0.25-0.56, the same person 0.6-0.85. The margin keeps two look-alikes from being confused.
+export const FACE_MATCH_MIN_SIMILARITY = 0.62
 export const FACE_MATCH_MIN_MARGIN = 0.06
 
 export function findFaceMatch(human, embedding, templates) {
