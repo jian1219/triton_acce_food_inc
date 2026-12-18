@@ -1,21 +1,29 @@
 import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, Download, Loader2, PlusSquare, QrCode, Share, Smartphone, X } from 'lucide-react'
-import { useAuth } from '../../lib/auth'
-import { supabase } from '../../lib/client'
-import useInstallableApp from '../../lib/useInstallableApp'
-import { BrandMark } from '../../components/ui'
+import { useAuth } from '../lib/auth'
+import { supabase } from '../lib/client'
+import useInstallableApp from '../lib/useInstallableApp'
+import { BrandMark } from './ui'
 
-// QR sign-in for the employee app (codes made in Super Admin > QR sign-in; migrations
-// 20261218380000_employee_qr_login and 20261218390000_qr_login_reusable_two_hours). A code works
-// any number of times until it expires (2 hours by default). The QR opens /employee?c=<code>, or
-// it is read with the "Scan QR code" button on the app's sign-in screen (ScanQrButton below).
+// QR sign-in for the Employee, Branch Admin and Store Manager phone apps (codes made in Super Admin >
+// QR sign-in; migrations 20261218380000, 20261218390000 and 20261218400000). A code works any number
+// of times until it expires (2 hours by default). The QR opens <app path>?c=<code>, or it is read
+// with the "Scan QR code" button on an app's sign-in screen (ScanQrButton below). A code scanned in
+// another role's app moves to the right app.
 //
 // Android and computers: the code is used right away, then the app offers to install itself (the
 // installed app shares the browser's sign-in). iPhone: an app added to the Home Screen does not
 // share Safari's sign-in, so the page asks to "Add to Home Screen" first; the added app opens with
 // the code (its manifest's start_url carries it) and signs in there. Safari can still be used.
 
-const INSTALL_FLAG = 'triton-employee-show-install'
+// The apps a QR code can sign into, by account role.
+export const QR_APPS = {
+  employee: { path: '/employee', manifest: '/employee.webmanifest', name: 'Triton Employee', label: 'Employee app' },
+  branch_admin: { path: '/branch-app', manifest: '/branch-admin.webmanifest', name: 'Triton Branch Admin', label: 'Branch Admin app' },
+  store_manager: { path: '/store-manager', manifest: '/store-manager.webmanifest', name: 'Triton Store Manager', label: 'Store Manager app' },
+}
+
+const installFlag = (role) => `triton-${role}-show-install`
 // code -> the one sign-in attempt for it (see the signing effect).
 const redeeming = new Map()
 
@@ -45,17 +53,18 @@ function Screen({ children }) {
 }
 
 // Shown instead of the app while a code in the URL is checked and used. onDone() continues to the
-// normal employee app (signed in, or at its sign-in screen).
-export default function EmployeeQrSignIn({ code, onDone }) {
+// normal app (signed in, or at its sign-in screen).
+export default function QrSignIn({ role, code, onDone }) {
+  const app = QR_APPS[role]
   const { status: authStatus, workspace, signIn, signOut } = useAuth()
   const ios = isIos()
   const standalone = isStandalone()
   const waitForInstall = ios && !standalone
   // iPhone: the Home Screen app must start with the code, so its manifest carries it.
   useInstallableApp(
-    waitForInstall ? `/.netlify/functions/employee-manifest?c=${encodeURIComponent(code)}` : '/employee.webmanifest',
+    waitForInstall ? `/.netlify/functions/app-manifest?app=${role}&c=${encodeURIComponent(code)}` : app.manifest,
     '#0a4a4b',
-    'Triton Employee',
+    app.name,
   )
 
   const [step, setStep] = useState('checking') // checking | install | signing | problem
@@ -77,13 +86,18 @@ export default function EmployeeQrSignIn({ code, onDone }) {
       }
       if (peek.status !== 'ok') {
         // The Home Screen app reopens with its (used) code: if already signed in, just continue.
-        if (authStatus === 'ready' && workspace?.role === 'employee') {
+        if (authStatus === 'ready' && workspace?.role === role) {
           dropCodeFromUrl()
           onDone()
           return
         }
         setProblem(STATUS_TEXT[peek.status] ?? 'This QR code cannot be used.')
         setStep('problem')
+        return
+      }
+      // A code for another role's account: open that app with it.
+      if (peek.role && peek.role !== role && QR_APPS[peek.role]) {
+        window.location.replace(`${QR_APPS[peek.role].path}?c=${encodeURIComponent(code)}`)
         return
       }
       setPerson(peek)
@@ -103,8 +117,8 @@ export default function EmployeeQrSignIn({ code, onDone }) {
         const { data, error } = await supabase.rpc('qr_login_redeem', { p_code: code })
         const ticket = data?.[0]
         if (error || !ticket) return { error: error?.message || 'This QR code could not be used.' }
-        const result = await signIn(ticket.email, ticket.one_time_password, ['employee'])
-        await supabase.rpc('qr_login_finish') // puts the employee's own password back
+        const result = await signIn(ticket.email, ticket.one_time_password, [role])
+        await supabase.rpc('qr_login_finish') // puts the account's own password back
         return result.error ? { error: `${result.error} Ask the Super Admin for a new QR code.` } : {}
       })())
     }
@@ -115,7 +129,7 @@ export default function EmployeeQrSignIn({ code, onDone }) {
         setStep('problem')
         return
       }
-      if (!isStandalone()) window.sessionStorage.setItem(INSTALL_FLAG, '1')
+      if (!isStandalone()) window.sessionStorage.setItem(installFlag(role), '1')
       dropCodeFromUrl()
       onDone()
     })
@@ -158,7 +172,7 @@ export default function EmployeeQrSignIn({ code, onDone }) {
         <ol className="mt-3 space-y-3 text-sm">
           <li className="flex gap-3"><span className="grid size-8 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700"><Share className="size-4" /></span><span>Tap the <b>Share</b> button at the bottom of Safari.</span></li>
           <li className="flex gap-3"><span className="grid size-8 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700"><PlusSquare className="size-4" /></span><span>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</span></li>
-          <li className="flex gap-3"><span className="grid size-8 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700"><Smartphone className="size-4" /></span><span>Open <b>Triton Employee</b> from your Home Screen. You are signed in automatically.</span></li>
+          <li className="flex gap-3"><span className="grid size-8 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700"><Smartphone className="size-4" /></span><span>Open <b>{app.name}</b> from your Home Screen. You are signed in automatically.</span></li>
         </ol>
         <p className="mt-4 rounded-xl bg-amber-50 p-3 text-xs text-amber-800">If the app opens at the sign-in screen instead, tap <b>Scan QR code</b> there and scan this code again.</p>
       </div>
@@ -171,8 +185,8 @@ export default function EmployeeQrSignIn({ code, onDone }) {
 
 // After a QR sign-in in the browser: a banner that installs the app (Android / Chrome) or explains
 // how (iPhone / others). Closes for good once dismissed or installed.
-export function InstallAppBanner() {
-  const [show, setShow] = useState(() => window.sessionStorage.getItem(INSTALL_FLAG) === '1' && !isStandalone())
+export function InstallAppBanner({ role }) {
+  const [show, setShow] = useState(() => window.sessionStorage.getItem(installFlag(role)) === '1' && !isStandalone())
   const [prompt, setPrompt] = useState(() => window.__tritonInstallPrompt ?? null)
 
   useEffect(() => {
@@ -184,10 +198,11 @@ export function InstallAppBanner() {
       window.removeEventListener('triton-installable', onReady)
       window.removeEventListener('appinstalled', onInstalled)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   function close() {
-    window.sessionStorage.removeItem(INSTALL_FLAG)
+    window.sessionStorage.removeItem(installFlag(role))
     setShow(false)
   }
 
@@ -207,7 +222,7 @@ export function InstallAppBanner() {
       <div role="dialog" aria-label="Install the app" className="flex w-full max-w-md items-start gap-3 rounded-2xl bg-white p-4 shadow-2xl ring-1 ring-slate-200">
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[linear-gradient(160deg,#0b5556,#073a3b)] text-gold-300"><Download className="size-5" /></span>
         <div className="min-w-0 flex-1">
-          <p className="font-semibold text-slate-900">Install the Triton Employee app</p>
+          <p className="font-semibold text-slate-900">Install the {QR_APPS[role]?.name} app</p>
           <p className="mt-0.5 text-xs text-slate-500">
             {prompt
               ? 'Add it to your phone so it opens like an app, signed in.'
@@ -227,14 +242,14 @@ export function InstallAppBanner() {
   )
 }
 
-// A code from a scanned QR: our /employee?c=... link, or the bare code.
+// A code from a scanned QR: one of our app links (/employee?c=..., /branch-app?c=...), or the bare code.
 export function codeFromScan(text) {
   const value = (text ?? '').trim()
   if (/^[A-Za-z0-9_-]{20,100}$/.test(value)) return value
   try {
     const url = new URL(value, window.location.origin)
     const code = url.searchParams.get('c')
-    if (url.pathname.startsWith('/employee') && code && /^[A-Za-z0-9_-]{20,100}$/.test(code)) return code
+    if (Object.values(QR_APPS).some((a) => url.pathname.startsWith(a.path)) && code && /^[A-Za-z0-9_-]{20,100}$/.test(code)) return code
   } catch {
     // not a link
   }
@@ -265,7 +280,7 @@ function QrScanner({ onCode, onClose }) {
             if (!result || stopped) return
             const code = codeFromScan(result.getText())
             if (!code) {
-              setHint('That QR code is not an employee sign-in code.')
+              setHint('That QR code is not a Triton sign-in code.')
               return
             }
             stopped = true
@@ -308,7 +323,7 @@ function QrScanner({ onCode, onClose }) {
   )
 }
 
-// "Scan QR code" on the employee app's sign-in screen.
+// "Scan QR code" on an app's sign-in screen.
 export function ScanQrButton({ onCode }) {
   const [open, setOpen] = useState(false)
   return (
@@ -322,6 +337,19 @@ export function ScanQrButton({ onCode }) {
       </button>
       <p className="mt-2 text-center text-xs text-slate-500">Got a QR sign-in card? Scan it to sign in without a password.</p>
       {open && <QrScanner onCode={(code) => { setOpen(false); onCode(code) }} onClose={() => setOpen(false)} />}
+    </>
+  )
+}
+
+// Wraps an app: runs a QR sign-in when the URL has ?c=<code>, otherwise renders children(scan), where
+// scan(code) starts one (pass it to ScanQrButton).
+export function QrGate({ role, children }) {
+  const [code, setCode] = useState(qrCodeFromUrl)
+  if (code) return <QrSignIn role={role} code={code} onDone={() => setCode(null)} />
+  return (
+    <>
+      <InstallAppBanner role={role} />
+      {children(setCode)}
     </>
   )
 }

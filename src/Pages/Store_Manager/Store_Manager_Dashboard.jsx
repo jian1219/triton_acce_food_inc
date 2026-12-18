@@ -6,6 +6,7 @@ import RequestsBoard from '../../components/RequestsBoard'
 import { useAuth } from '../../lib/auth'
 import { getWorkspaceProfile } from '../../lib/session'
 import DeviceGate from '../../components/DeviceGate'
+import { QrGate, ScanQrButton } from '../../components/QrSignIn'
 import useRoleSessionExpiry from '../../lib/useRoleSessionExpiry'
 import useSessionStorageState from '../../lib/useSessionStorageState'
 import BranchAdminEmployee from '../Branch_admin/Branch_admin_employee'
@@ -109,6 +110,7 @@ function StoreManagerDashboard() {
 // Signs in inside /store-manager so the installed Store Manager app never leaves its own scope.
 export default function StoreManagerApp() {
   return (
+    <QrGate role="store_manager">{(scan) => (
     <DeviceGate
       roles={['store_manager']}
       icon={ClipboardCheck}
@@ -119,10 +121,12 @@ export default function StoreManagerApp() {
       submitLabel="Sign in"
       footnote="Your account is created by the Super Admin. Forgot your password? Ask the Super Admin to reset it."
       wrongAccountLabel="Sign out and use a Store Manager account"
+      belowSignIn={<ScanQrButton onCode={scan} />}
     >
       {() => (isPhoneScreen()
         ? <Suspense fallback={<p className="p-6 text-sm text-slate-500">Loading…</p>}><StoreManagerPhoneApp /></Suspense>
         : <StoreManagerDashboard />)}
     </DeviceGate>
+    )}</QrGate>
   )
 }

@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { Camera, ChevronRight, CircleDollarSign, ClipboardCheck, FileText, Home, IdCard, KeyRound, LogOut, Monitor, PackageCheck, Settings, Smartphone, Store } from 'lucide-react'
 import DeviceGate from '../../components/DeviceGate'
+import { QrGate, ScanQrButton } from '../../components/QrSignIn'
 import PhoneNotifications from '../../components/PhoneNotifications'
 import { MySignature } from '../../components/SignaturePad'
 import { Alert, BrandMark, Button, Field, PasswordInput, cx } from '../../components/ui'
@@ -265,6 +266,7 @@ function BranchAppShell() {
 
 export default function BranchAdminApp() {
   return (
+    <QrGate role="branch_admin">{(scan) => (
     <DeviceGate
       roles={['branch_admin']}
       icon={Store}
@@ -275,8 +277,10 @@ export default function BranchAdminApp() {
       submitLabel="Sign in"
       footnote="Use your Branch Admin email and password. Forgot it? Ask the Super Admin to reset it."
       wrongAccountLabel="Sign out and use a Branch Admin account"
+      belowSignIn={<ScanQrButton onCode={scan} />}
     >
       {() => <BranchAppShell />}
     </DeviceGate>
+    )}</QrGate>
   )
 }
