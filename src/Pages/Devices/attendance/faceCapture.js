@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { combineFaceEmbeddings, loadLocalFaceRecognizer, readFaceFrame, readFacePresence } from '../../../lib/localFaceRecognition'
 
-// Front camera + on-device face model for the attendance tablet.
-export function useFaceCamera() {
+// Camera + on-device face model for the attendance tablet (front camera) and the Face Enroll phone
+// app, which can switch to the back camera with setFacing('environment').
+export function useFaceCamera({ facingMode = 'user' } = {}) {
   const videoRef = useRef(null)
+  const facingRef = useRef(facingMode)
+  const [facing, setFacingState] = useState(facingMode)
   const streamRef = useRef(null)
   const humanRef = useRef(null)
   // off | starting (asking for the camera) | model (camera on, face model still loading) | ready | error
@@ -31,7 +34,7 @@ export function useFaceCamera() {
         audio: false,
         // 4:3 at a modest size: enough for the face model, light to process, and less is cut off
         // when shown in the tall (portrait) camera panel.
-        video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } },
+        video: { facingMode: facingRef.current, width: { ideal: 960 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } },
       })
       streamRef.current = stream
       if (videoRef.current) {
@@ -119,7 +122,17 @@ export function useFaceCamera() {
     return readFacePresence(humanRef.current, video)
   }, [])
 
-  return { videoRef, humanRef, status: state.status, error: state.error, start, stop, read, readPresence }
+  // Switch between the front ('user') and back ('environment') camera.
+  const setFacing = useCallback((mode) => {
+    if (facingRef.current === mode) return
+    facingRef.current = mode
+    setFacingState(mode)
+    streamRef.current?.getTracks().forEach((track) => track.stop())
+    streamRef.current = null
+    start()
+  }, [start])
+
+  return { videoRef, humanRef, status: state.status, error: state.error, start, stop, read, readPresence, facing, setFacing }
 }
 
 const CENTER_MAX_YAW = 0.18

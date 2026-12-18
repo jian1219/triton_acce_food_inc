@@ -11,6 +11,7 @@ import { combineFaceEmbeddings, findFaceMatch } from '../../lib/localFaceRecogni
 import ManagerDrawer from './attendance/ManagerDrawer'
 import { ENROLL_STEPS, captureEnrollment, useFaceCamera } from './attendance/faceCapture'
 import { NEXT_TEXT, RESULT_TEXT, STATUS_TEXT, beep, manilaTime, manilaToday, tabletApi } from './attendance/tabletApi'
+import { LIVE, useLiveRefresh } from '../../lib/liveUpdates'
 
 const SCAN_COOLDOWN_MS = 60_000 // the same person is not scanned twice within a minute
 const ERROR_COOLDOWN_MS = 20_000
@@ -406,6 +407,9 @@ function AttendanceKiosk({ workspace }) {
       window.clearInterval(midnight)
     }
   }, [refreshDay, refreshFaces])
+
+  // A face enrolled or changed elsewhere (e.g. the Face Enroll phone app): reload faces at once.
+  useLiveRefresh([LIVE.faceTemplates], () => refreshFaces().catch(() => {}), 1500)
 
   // Start the camera straight away (works when permission was given before).
   const startCamera = camera.start

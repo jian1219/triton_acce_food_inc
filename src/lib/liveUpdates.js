@@ -20,6 +20,7 @@ export const LIVE = {
   orderSlips: 'branch_order_slip_photo',
   orderSlipReadings: 'branch_order_slip_reading',
   employeePhotos: 'employee_profile_photo',
+  faceTemplates: 'branch_employee_face_template',
 }
 
 const EVERYTHING = '*'

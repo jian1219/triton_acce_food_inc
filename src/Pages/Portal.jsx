@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowRight, BadgeCheck, Building2, Calculator, Check, Copy, Crown, ScanBarcode, ScanFace, ShieldCheck,
-  Smartphone, Store, Tablet, UserRound,
+  Smartphone, Store, Tablet, UserRound, UserRoundPlus,
 } from 'lucide-react'
 import { BrandMark } from '../components/ui'
 import { useAuth } from '../lib/auth'
@@ -20,6 +20,7 @@ const phoneApps = [
 
 const devices = [
   { to: '/attendance', icon: ScanFace, name: 'Face attendance', device: 'Branch tablet', text: 'Automatic face recognition time-in and time-out.' },
+  { to: '/enroll', icon: UserRoundPlus, name: 'Face enroll', device: 'Admin phone', text: 'Enroll employees’ faces for any branch; the tablet gets them at once.' },
   { to: '/scanner', icon: ScanBarcode, name: 'Stock scanner', device: 'Counter phone', text: 'Scan items in and out of branch inventory with the camera.' },
 ]
 
