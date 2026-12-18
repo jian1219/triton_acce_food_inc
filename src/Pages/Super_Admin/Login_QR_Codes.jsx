@@ -1,0 +1,261 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Ban, Printer, QrCode, RefreshCw, Search, X } from 'lucide-react'
+import { Alert, Badge, Button, Card, EmptyState, Input, Select, cx, formatDateTime } from '../../components/ui'
+import { controlApi } from '../../lib/controlApi'
+
+// Super Admin > QR sign-in. Tick employee app accounts, make a one-time QR code for each, and
+// print them. Scanning one opens /employee?c=<code>, which signs that employee in once and offers
+// to install the app (see Employee_QR_Sign_In.jsx and migration 20261218380000_employee_qr_login).
+// Codes are only shown right after they are made; the database keeps just a hash.
+
+const VALIDITY = [
+  { days: 7, label: '7 days' },
+  { days: 30, label: '30 days' },
+  { days: 90, label: '90 days' },
+]
+
+const shortDate = (value) => new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' }).format(new Date(value))
+
+function codeStatus(code) {
+  if (!code) return { tone: 'slate', label: 'No code yet' }
+  if (code.used_at) return { tone: 'green', label: `Signed in ${formatDateTime(code.used_at)}` }
+  if (code.revoked_at) return { tone: 'slate', label: 'Cancelled' }
+  if (new Date(code.expires_at) <= new Date()) return { tone: 'red', label: `Expired ${shortDate(code.expires_at)}` }
+  return { tone: 'amber', label: `Printed, not used · until ${shortDate(code.expires_at)}` }
+}
+
+// The printable sheet: one card per employee with their QR code.
+function PrintSheet({ cards, onClose }) {
+  const [images, setImages] = useState({})
+
+  useEffect(() => {
+    let cancelled = false
+    import('qrcode').then(async ({ default: QRCode }) => {
+      const out = {}
+      for (const card of cards) {
+        out[card.code] = await QRCode.toString(card.url, { type: 'svg', errorCorrectionLevel: 'M', margin: 1 })
+      }
+      if (!cancelled) setImages(out)
+    })
+    return () => { cancelled = true }
+  }, [cards])
+
+  const ready = Object.keys(images).length === cards.length
+
+  return (
+    <div className="qr-print-sheet fixed inset-0 z-[80] overflow-y-auto bg-slate-100">
+      <div className="qr-print-toolbar sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white px-5 py-3 shadow-sm">
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold text-slate-900">{cards.length} QR sign-in code{cards.length === 1 ? '' : 's'} ready to print</p>
+          <p className="text-xs text-rose-600">Print them now: the codes cannot be shown again. Closing without printing means making new ones.</p>
+        </div>
+        <Button icon={Printer} onClick={() => window.print()} disabled={!ready}>{ready ? 'Print' : 'Preparing…'}</Button>
+        <Button tone="subtle" icon={X} onClick={onClose}>Close</Button>
+      </div>
+      <div className="qr-print-grid mx-auto grid max-w-5xl grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
+        {cards.map((card) => (
+          <div key={card.code} className="qr-print-card flex flex-col items-center rounded-2xl border border-dashed border-slate-300 bg-white p-5 text-center">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">Triton ACCE Food Inc. · Employee app</p>
+            <p className="mt-2 text-base font-bold leading-tight text-slate-900">{card.name}</p>
+            <p className="text-xs text-slate-500">{[card.employeeCode, card.branch].filter(Boolean).join(' · ')}</p>
+            <div className="mt-3 size-44" aria-label={`QR code for ${card.name}`}
+              // eslint-disable-next-line react/no-danger -- SVG made by the qrcode library from our own URL
+              dangerouslySetInnerHTML={{ __html: images[card.code] ?? '' }} />
+            <ol className="mt-3 space-y-0.5 text-left text-[11px] leading-snug text-slate-600">
+              <li>1. Open your phone camera and point it at this code.</li>
+              <li>2. Tap the link that appears. You are signed in.</li>
+              <li>3. Install the app when asked (iPhone: Share → Add to Home Screen).</li>
+            </ol>
+            <p className="mt-3 rounded-full bg-slate-100 px-3 py-1 text-[10px] font-medium text-slate-600">
+              Works once · until {shortDate(card.expiresAt)} · keep it private
+            </p>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+export default function LoginQrCodes({ accounts, employees, branches }) {
+  const [codes, setCodes] = useState({})
+  const [loadError, setLoadError] = useState('')
+  const [query, setQuery] = useState('')
+  const [branchFilter, setBranchFilter] = useState('')
+  const [statusFilter, setStatusFilter] = useState('all')
+  const [selected, setSelected] = useState(() => new Set())
+  const [days, setDays] = useState(30)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [sheet, setSheet] = useState(null)
+
+  const loadCodes = useCallback(() => {
+    controlApi.listLoginCodes()
+      .then((rows) => setCodes(Object.fromEntries((rows ?? []).map((row) => [row.auth_user_id, row]))))
+      .catch((err) => setLoadError(err.message))
+  }, [])
+  useEffect(loadCodes, [loadCodes])
+
+  const employeeByUser = useMemo(() => Object.fromEntries(
+    (employees ?? []).filter((e) => e.account_user_id).map((e) => [e.account_user_id, e])
+  ), [employees])
+
+  const rows = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    return (accounts ?? [])
+      .filter((a) => a.role === 'employee')
+      .map((a) => {
+        const employee = employeeByUser[a.auth_user_id]
+        return { ...a, employeeCode: employee?.employee_code, branchId: employee?.branch_id, branch: employee?.branch_name ?? a.branch_name, code: codes[a.auth_user_id] }
+      })
+      .filter((a) => !branchFilter || a.branchId === branchFilter)
+      .filter((a) => !q || `${a.full_name} ${a.email} ${a.employeeCode ?? ''} ${a.branch ?? ''}`.toLowerCase().includes(q))
+      .filter((a) => statusFilter === 'all'
+        || (statusFilter === 'none' && (!a.code || a.code.revoked_at || (!a.code.used_at && new Date(a.code.expires_at) <= new Date())))
+        || (statusFilter === 'waiting' && a.code && !a.code.used_at && !a.code.revoked_at && new Date(a.code.expires_at) > new Date())
+        || (statusFilter === 'used' && a.code?.used_at))
+      .sort((a, b) => (a.branch ?? '').localeCompare(b.branch ?? '') || a.full_name.localeCompare(b.full_name))
+  }, [accounts, employeeByUser, codes, query, branchFilter, statusFilter])
+
+  const selectable = rows.filter((r) => r.is_active)
+  const allSelected = selectable.length > 0 && selectable.every((r) => selected.has(r.auth_user_id))
+  const toggle = (id) => setSelected((current) => {
+    const next = new Set(current)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    return next
+  })
+  const toggleAll = () => setSelected((current) => {
+    const next = new Set(current)
+    selectable.forEach((r) => (allSelected ? next.delete(r.auth_user_id) : next.add(r.auth_user_id)))
+    return next
+  })
+
+  const chosen = rows.filter((r) => selected.has(r.auth_user_id) && r.is_active)
+  const replacing = chosen.filter((r) => r.code && !r.code.used_at && !r.code.revoked_at && new Date(r.code.expires_at) > new Date()).length
+
+  const generate = async () => {
+    setError('')
+    setNotice('')
+    if (chosen.length === 0) return setError('Tick at least one employee.')
+    setBusy(true)
+    try {
+      const made = await controlApi.createLoginCodes(chosen.map((r) => r.auth_user_id), days)
+      const byUser = Object.fromEntries(rows.map((r) => [r.auth_user_id, r]))
+      setSheet((made ?? []).map((m) => ({
+        code: m.code,
+        expiresAt: m.expires_at,
+        url: `${window.location.origin}/employee?c=${encodeURIComponent(m.code)}`,
+        name: byUser[m.auth_user_id]?.full_name ?? '',
+        employeeCode: byUser[m.auth_user_id]?.employeeCode,
+        branch: byUser[m.auth_user_id]?.branch,
+      })).sort((a, b) => (a.branch ?? '').localeCompare(b.branch ?? '') || a.name.localeCompare(b.name)))
+      setSelected(new Set())
+      loadCodes()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const revoke = async (row) => {
+    setError('')
+    setNotice('')
+    try {
+      await controlApi.revokeLoginCodes(row.auth_user_id)
+      setNotice(`${row.full_name}'s printed code no longer works.`)
+      loadCodes()
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <Card className="p-5">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end">
+          <div className="min-w-0 flex-1">
+            <p className="flex items-center gap-2 font-semibold text-slate-900"><QrCode className="size-5 text-amber-500" /> One-time QR sign-in</p>
+            <p className="mt-1 text-sm text-slate-500">
+              Tick employees, then print their codes. Each code signs that employee into the employee app once, on their own phone, and offers to install it.
+              Making a new code cancels the old one.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-2 text-sm text-slate-600">
+              Valid for
+              <Select value={days} onChange={(event) => setDays(Number(event.target.value))} className="w-28">
+                {VALIDITY.map((v) => <option key={v.days} value={v.days}>{v.label}</option>)}
+              </Select>
+            </label>
+            <Button icon={Printer} onClick={generate} loading={busy} disabled={busy || chosen.length === 0}>
+              Make & print {chosen.length || ''} code{chosen.length === 1 ? '' : 's'}
+            </Button>
+          </div>
+        </div>
+        {replacing > 0 && <p className="mt-3 text-xs text-amber-700">{replacing} of the ticked employees already have an unused printed code. It will stop working.</p>}
+        {error && <div className="mt-3"><Alert>{error}</Alert></div>}
+        {loadError && <div className="mt-3"><Alert>{loadError}</Alert></div>}
+        {notice && <div className="mt-3"><Alert tone="green">{notice}</Alert></div>}
+      </Card>
+
+      <Card>
+        <div className="flex flex-col gap-2 border-b border-slate-100 p-4 sm:flex-row">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+            <Input className="pl-9" placeholder="Search name, email, code or branch" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Search employees" />
+          </div>
+          <Select value={branchFilter} onChange={(event) => setBranchFilter(event.target.value)} aria-label="Branch" className="sm:w-52">
+            <option value="">All branches</option>
+            {(branches ?? []).map((b) => <option key={b.branch_id} value={b.branch_id}>{b.branch_name}</option>)}
+          </Select>
+          <Select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} aria-label="Code status" className="sm:w-52">
+            <option value="all">Any code status</option>
+            <option value="none">Needs a code</option>
+            <option value="waiting">Printed, not used</option>
+            <option value="used">Already signed in</option>
+          </Select>
+          <Button tone="ghost" icon={RefreshCw} onClick={loadCodes} aria-label="Refresh code status" />
+        </div>
+        {rows.length === 0 ? (
+          <EmptyState icon={QrCode} title="No employee app accounts here">Create employee accounts first (People &amp; access → Add many employees).</EmptyState>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            <li className="flex items-center gap-3 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-600">
+              <input type="checkbox" className="size-4 accent-slate-900" checked={allSelected} onChange={toggleAll} aria-label="Tick everyone shown" />
+              <span className="flex-1">Employee ({rows.length})</span>
+              <span className="hidden w-64 sm:block">Code</span>
+              <span className="w-8" />
+            </li>
+            {rows.map((row) => {
+              const status = codeStatus(row.code)
+              const waiting = row.code && !row.code.used_at && !row.code.revoked_at && new Date(row.code.expires_at) > new Date()
+              return (
+                <li key={row.auth_user_id} className={cx('flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center', !row.is_active && 'opacity-60')}>
+                  <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
+                    <input type="checkbox" className="size-4 shrink-0 accent-slate-900" checked={selected.has(row.auth_user_id)}
+                      onChange={() => toggle(row.auth_user_id)} disabled={!row.is_active} />
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium text-slate-900">{row.full_name}{!row.is_active && ' (disabled)'}</span>
+                      <span className="block truncate text-xs text-slate-500">{[row.employeeCode, row.branch, row.email].filter(Boolean).join(' · ')}</span>
+                    </span>
+                  </label>
+                  <div className="sm:w-64"><Badge tone={status.tone}>{status.label}</Badge></div>
+                  <div className="w-8">
+                    {waiting && (
+                      <Button tone="ghost" className="px-2" icon={Ban} title="Cancel the printed code (lost or given to the wrong person)"
+                        aria-label={`Cancel ${row.full_name}'s printed code`} onClick={() => revoke(row)} />
+                    )}
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </Card>
+
+      {sheet && <PrintSheet cards={sheet} onClose={() => setSheet(null)} />}
+    </div>
+  )
+}

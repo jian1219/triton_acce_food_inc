@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Activity, BadgeCheck, Building2, Calculator, Camera, Check, Copy, Crown, History, IdCard, KeyRound, LayoutDashboard, LogOut,
-  Menu, MonitorSmartphone, Pencil, Plus, Power, RefreshCw, ScanBarcode, ScanFace, Search, ShieldCheck, Store,
+  Menu, MonitorSmartphone, Pencil, Plus, Power, QrCode, RefreshCw, ScanBarcode, ScanFace, Search, ShieldCheck, Store,
   Trash2, UserRound, Users, Wand2, X,
 } from 'lucide-react'
 import {
@@ -14,6 +14,7 @@ import { ROLE_LABEL } from '../../lib/session'
 import AttendanceScans from './Attendance_Scans'
 import RemoteEnrollment from './Remote_Enrollment'
 import BulkEmployeeAccounts from './Bulk_Employee_Accounts'
+import LoginQrCodes from './Login_QR_Codes'
 
 const ROLE_META = {
   super_admin: { icon: Crown, tone: 'violet' },
@@ -39,6 +40,7 @@ const NAV = [
   { id: 'devices', label: 'Devices', icon: MonitorSmartphone },
   { id: 'scans', label: 'Attendance scans', icon: Camera },
   { id: 'enroll', label: 'Remote face enrollment', icon: ScanFace },
+  { id: 'qr', label: 'QR sign-in', icon: QrCode },
   { id: 'sessions', label: 'Active sessions', icon: Activity },
   { id: 'audit', label: 'Audit log', icon: History },
 ]
@@ -50,6 +52,7 @@ const AUDIT_LABEL = {
   branch_updated: 'Branch updated', account_deleted: 'Account deleted',
   facial_punch_deleted: 'Attendance scan deleted', face_enrollment_requested: 'Face enrollment sent to tablet',
   face_enrollment_cancelled: 'Face enrollment cancelled', face_enrollment_deleted: 'Face enrollment deleted',
+  login_code_created: 'QR sign-in code made', login_code_used: 'Signed in with QR code', login_code_revoked: 'QR sign-in code cancelled',
 }
 
 function RoleBadge({ role }) {
@@ -884,6 +887,7 @@ export default function ControlCenter() {
 
           {section === 'scans' && <AttendanceScans branches={data.branches} />}
           {section === 'enroll' && <RemoteEnrollment branches={data.branches} />}
+          {section === 'qr' && <LoginQrCodes accounts={data.accounts} employees={data.employees} branches={data.branches} />}
 
           {section === 'sessions' && (
             <Card>

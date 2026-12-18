@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { CalendarCheck, CircleDollarSign, Home, UserRound, Wallet } from 'lucide-react'
 import DeviceGate from '../../components/DeviceGate'
 import { Alert, BrandMark, Button, cx } from '../../components/ui'
@@ -11,6 +12,7 @@ import EmployeeLeave from './Employee_Leave'
 import EmployeeProfile from './Employee_Profile'
 import { useLoad } from './employeeUi'
 import PhoneMenu from '../../components/PhoneMenu'
+import EmployeeQrSignIn, { InstallAppBanner, qrCodeFromUrl } from './Employee_QR_Sign_In'
 
 const TABS = [
   { id: 'home', label: 'Home', icon: Home, title: 'Home' },
@@ -106,7 +108,13 @@ function EmployeeShell() {
 }
 
 export default function EmployeeApp() {
+  // A one-time QR sign-in code in the link (?c=...) is handled first.
+  const [qrCode, setQrCode] = useState(qrCodeFromUrl)
+  if (qrCode) return <EmployeeQrSignIn code={qrCode} onDone={() => setQrCode(null)} />
+
   return (
+    <>
+    <InstallAppBanner />
     <DeviceGate
       roles={['employee']}
       icon={UserRound}
@@ -120,5 +128,6 @@ export default function EmployeeApp() {
     >
       {() => <EmployeeShell />}
     </DeviceGate>
+    </>
   )
 }

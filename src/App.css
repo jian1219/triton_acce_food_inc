@@ -23895,3 +23895,26 @@ button.bei-chip.is-action:hover { background: rgba(255, 255, 255, 0.18); }
 .finance-skin .branch-cdj-table thead th.cdj-sticky-date {
   z-index: 4;
 }
+
+/* Super Admin QR sign-in sheet (Login_QR_Codes.jsx): on paper only the cards print, 3 across.
+   Uses !important like the barcode generator's print rule above, which hides everything else. */
+.qr-print-card svg { width: 100%; height: 100%; }
+@media print {
+  .qr-print-sheet,
+  .qr-print-sheet * {
+    visibility: visible !important;
+  }
+
+  .qr-print-sheet {
+    position: absolute !important;
+    inset: 0 auto auto 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  .qr-print-toolbar { display: none !important; }
+  .qr-print-grid { display: grid !important; grid-template-columns: repeat(3, 1fr) !important; gap: 6mm !important; max-width: none !important; padding: 0 !important; }
+  .qr-print-card { break-inside: avoid; page-break-inside: avoid; border-color: #94a3b8 !important; }
+}

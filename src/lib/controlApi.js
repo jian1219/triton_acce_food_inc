@@ -27,6 +27,9 @@ export const controlApi = {
   deleteAccount: (userId) => call('sa_delete_account', { p_user: userId }),
   listSessions: () => call('sa_list_sessions'),
   listBranches: () => call('sa_list_branches'),
+  createLoginCodes: (userIds, days) => call('sa_create_login_codes', { p_user_ids: userIds, p_valid_days: days }),
+  listLoginCodes: () => call('sa_list_login_codes'),
+  revokeLoginCodes: (userId) => call('sa_revoke_login_codes', { p_user: userId }),
   saveBranch: ({ branchId, name, location }) =>
     call('sa_save_branch', { p_branch_id: branchId || null, p_name: name, p_location: location }),
   auditLog: (limit = 300) => call('sa_audit_log', { p_limit: limit }),
