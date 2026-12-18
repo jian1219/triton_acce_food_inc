@@ -22,8 +22,8 @@ const MIN_FACE_WIDTH = 0.16 // face must fill this much of the frame (walking pa
 const MAX_MATCH_YAW = 0.35
 const CONFIRM_FRAMES = 3
 // Daily learning: only very sure matches teach the tablet today's look.
-const LEARN_MIN_SIMILARITY = 0.78
-const LEARN_MIN_MARGIN = 0.1
+const LEARN_MIN_SIMILARITY = 0.6
+const LEARN_MIN_MARGIN = 0.2
 const SETTINGS_KEY = 'tafi-attendance-tablet-settings'
 
 const TONES = {

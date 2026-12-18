@@ -1,7 +1,11 @@
 // Face model files (library + models) never change for a given version, so they are kept on the
 // device after the first download: the attendance tablet then starts without downloading ~10 MB.
-const FACE_MODEL_CACHE = 'tafi-face-model-v1'
-const FACE_MODEL_PREFIX = 'https://cdn.jsdelivr.net/npm/@vladmandic/human@'
+const FACE_MODEL_CACHE = 'tafi-face-model-v2'
+const FACE_MODEL_PREFIXES = [
+  'https://cdn.jsdelivr.net/npm/@vladmandic/human@',
+  'https://cdn.jsdelivr.net/npm/onnxruntime-web@', // runs the SFace face-template model
+  `${self.location.origin}/models/`, // SFace model (file name carries its version)
+]
 
 self.addEventListener('install', (event) => {
   event.waitUntil(self.skipWaiting())
@@ -31,7 +35,7 @@ self.addEventListener('fetch', (event) => {
   const { request } = event
   if (request.method !== 'GET') return
 
-  if (request.url.startsWith(FACE_MODEL_PREFIX)) {
+  if (FACE_MODEL_PREFIXES.some((prefix) => request.url.startsWith(prefix))) {
     event.respondWith(faceModelResponse(request))
     return
   }

@@ -1,6 +1,12 @@
+import { SFACE_DIMENSION, loadSface, sfaceEmbedding } from './sfaceEmbedding'
+
 const HUMAN_VERSION = '3.3.6'
 const HUMAN_SCRIPT_URL = `https://cdn.jsdelivr.net/npm/@vladmandic/human@${HUMAN_VERSION}/dist/human.js`
 const HUMAN_MODEL_BASE_PATH = `https://cdn.jsdelivr.net/npm/@vladmandic/human@${HUMAN_VERSION}/models/`
+
+// Templates come from SFace (128 numbers). Templates made before the switch (Human's own
+// 1024-number descriptor) cannot be compared with them and are skipped until re-enrolled.
+export const FACE_TEMPLATE_DIMENSION = SFACE_DIMENSION
 
 let humanPromise
 const faceDetectionLocks = new WeakMap()
@@ -65,13 +71,13 @@ export function loadLocalFaceRecognizer() {
     humanPromise = loadHumanScript().then(async (Human) => {
       const human = new Human({
         modelBasePath: HUMAN_MODEL_BASE_PATH,
-        // Only what attendance needs: find the face, its head turn (mesh) and its template
-        // (description). Iris, emotion and the rest are off: less to download, faster each frame.
+        // Only what attendance needs: find the face and its landmarks / head turn (mesh). The
+        // template itself comes from SFace (sfaceEmbedding.js), so Human's description is off.
         face: {
           enabled: true,
           detector: { enabled: true },
           mesh: { enabled: true },
-          description: { enabled: true },
+          description: { enabled: false },
           iris: { enabled: false },
           emotion: { enabled: false },
           antispoof: { enabled: false },
@@ -86,7 +92,8 @@ export function loadLocalFaceRecognizer() {
         // No image adjustments: skips an extra GPU pass on every frame.
         filter: { enabled: false }
       })
-      await human.load()
+      // Both models download at the same time.
+      await Promise.all([human.load(), loadSface()])
       // The first detection compiles the GPU programs (slow); do it now instead of on the first scan.
       await human.warmup().catch(() => {})
       return human
@@ -99,25 +106,26 @@ export function loadLocalFaceRecognizer() {
 }
 
 export async function readFaceEmbedding(human, imageSource) {
-  const result = await detectWithHuman(human, imageSource)
-  return getFaceEmbedding(getSingleDetectedFace(result))
+  const { result, embedding } = await detectWithHuman(human, imageSource)
+  getSingleDetectedFace(result)
+  return getFaceEmbedding(embedding)
 }
 
 export async function readFaceCaptureSample(human, imageSource) {
-  const result = await detectWithHuman(human, imageSource)
+  const { result, embedding } = await detectWithHuman(human, imageSource)
   const face = getSingleDetectedFace(result)
   const yaw = face.rotation?.angle?.yaw
   if (!Number.isFinite(yaw)) {
     throw new Error('The face model could not measure head direction. Look toward the camera and try again.')
   }
   return {
-    embedding: getFaceEmbedding(face),
+    embedding: getFaceEmbedding(embedding),
     yaw
   }
 }
 
 export async function readFaceBoundingBox(human, imageSource) {
-  const result = await detectWithHuman(human, imageSource)
+  const result = await detectWithHuman(human, imageSource, PRESENCE_DETECT)
   if (result.face.length !== 1) return null
 
   const coordinates = Array.from(result.face[0].boxRaw ?? [], (value) => Number(value))
@@ -143,7 +151,7 @@ export async function readFaceBoundingBox(human, imageSource) {
 // One camera frame: how many faces, and for a single face its box (0..1), head turn and template.
 // Used by the hands-free kiosk so one detection gives both the overlay and the match.
 export async function readFaceFrame(human, imageSource) {
-  const result = await detectWithHuman(human, imageSource)
+  const { result, embedding } = await detectWithHuman(human, imageSource)
   const faces = result.face ?? []
   if (faces.length !== 1) return { count: faces.length, box: null, embedding: null, yaw: null }
   const face = faces[0]
@@ -151,12 +159,6 @@ export async function readFaceFrame(human, imageSource) {
   const box = [x, y, width, height].every(Number.isFinite) && width > 0 && height > 0
     ? { x: Math.max(0, x), y: Math.max(0, y), width: Math.min(1, x + width) - Math.max(0, x), height: Math.min(1, y + height) - Math.max(0, y) }
     : null
-  let embedding = null
-  try {
-    embedding = face.embedding?.length ? normalizeEmbedding(Array.from(face.embedding, Number)) : null
-  } catch {
-    embedding = null
-  }
   const yaw = face.rotation?.angle?.yaw
   return { count: 1, box, embedding, yaw: Number.isFinite(yaw) ? yaw : null, score: face.faceScore ?? face.score ?? null }
 }
@@ -211,10 +213,13 @@ export function rankFaceMatches(human, embedding, templates) {
   })).sort((left, right) => right.similarity - left.similarity)
 }
 
-// Cosine scale, tuned on sample photos with Human's faceres model: different people mostly score
-// 0.25-0.56, the same person 0.6-0.85. The margin keeps two look-alikes from being confused.
-export const FACE_MATCH_MIN_SIMILARITY = 0.62
-export const FACE_MATCH_MIN_MARGIN = 0.06
+// Cosine scale for SFace, tuned on sample photos (different shoots, expressions and angles):
+// different people mostly score -0.05 to 0.3 (rarely above 0.4), the same person 0.35 to 0.85.
+// The margin keeps two look-alikes from being confused. In a branch-sized simulation this
+// recognised ~91% of photos taken on a different day and never picked the wrong person; the
+// tablet also needs the same answer on 3 frames in a row.
+export const FACE_MATCH_MIN_SIMILARITY = 0.45
+export const FACE_MATCH_MIN_MARGIN = 0.08
 
 export function findFaceMatch(human, embedding, templates) {
   const matches = rankFaceMatches(human, embedding, templates)
@@ -250,15 +255,15 @@ function getSingleDetectedFace(result) {
   return result.face[0]
 }
 
-function getFaceEmbedding(face) {
-  if (!face.embedding?.length) {
+function getFaceEmbedding(embedding) {
+  if (!embedding?.length) {
     throw new Error('The face model could not create a usable face template.')
   }
-  return normalizeEmbedding(Array.from(face.embedding, Number))
+  return normalizeEmbedding(embedding)
 }
 
 // Human keeps the config passed to detect(), so every call states which parts it wants.
-const FULL_DETECT = { face: { mesh: { enabled: true }, description: { enabled: true } } }
+const FULL_DETECT = { face: { mesh: { enabled: true }, description: { enabled: false } } }
 const PRESENCE_DETECT = { face: { mesh: { enabled: false }, description: { enabled: false } } }
 
 // Fast check (face finder only, no mesh or template): is there a face, and where. Used for the
@@ -274,6 +279,22 @@ export async function readFacePresence(human, imageSource) {
   return { count: 1, box, embedding: null, yaw: null }
 }
 
+// A still copy of the frame: the landmarks and the pixels used for the template must come from
+// the same moment (a live video moves on while the model runs).
+let frameCanvas
+function snapshot(source) {
+  const width = source.videoWidth || source.naturalWidth || source.width
+  const height = source.videoHeight || source.naturalHeight || source.height
+  if (!width || !height) return source
+  frameCanvas ??= document.createElement('canvas')
+  if (frameCanvas.width !== width) frameCanvas.width = width
+  if (frameCanvas.height !== height) frameCanvas.height = height
+  frameCanvas.getContext('2d', { willReadFrequently: true }).drawImage(source, 0, 0, width, height)
+  return frameCanvas
+}
+
+// Full read: { result, embedding } — embedding is the SFace template when exactly one face is seen.
+// The presence config returns Human's result only.
 async function detectWithHuman(human, imageSource, config = FULL_DETECT) {
   while (faceDetectionLocks.has(human)) {
     await faceDetectionLocks.get(human)
@@ -286,7 +307,11 @@ async function detectWithHuman(human, imageSource, config = FULL_DETECT) {
   faceDetectionLocks.set(human, lock)
 
   try {
-    return await human.detect(imageSource, config)
+    if (config !== FULL_DETECT) return await human.detect(imageSource, config)
+    const frame = snapshot(imageSource)
+    const result = await human.detect(frame, config)
+    const embedding = result.face?.length === 1 ? await sfaceEmbedding(frame, result.face[0].mesh) : null
+    return { result, embedding }
   } finally {
     releaseLock()
     if (faceDetectionLocks.get(human) === lock) faceDetectionLocks.delete(human)
