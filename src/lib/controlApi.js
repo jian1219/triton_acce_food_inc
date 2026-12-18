@@ -35,6 +35,7 @@ export const controlApi = {
   auditLog: (limit = 300) => call('sa_audit_log', { p_limit: limit }),
   attendanceScans: (date, branchId) => call('sa_list_attendance_scans', { p_date: date, p_branch_id: branchId || null }),
   faceEnrollment: (branchId) => call('sa_list_face_enrollment', { p_branch_id: branchId }),
+  enrolledFaces: (branchId) => call('sa_list_enrolled_faces', { p_branch_id: branchId }),
   tabletEnrollmentStatus: (branchId) => call('sa_tablet_enrollment_status', { p_branch_id: branchId }),
   requestFaceEnrollment: (branchId, employeeCode, consent, slot) =>
     call('sa_create_facial_enrollment_request', { p_branch_id: branchId, p_employee_code: employeeCode, p_consent: consent, p_profile_slot: slot }),
