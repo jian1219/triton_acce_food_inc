@@ -44,3 +44,16 @@
   --color-gold-800: #5f4a1f;
   --color-gold-900: #44351a;
 }
+
+/* Word files shown in the phone apps' file viewer (FileViewer.jsx). */
+.doc-view { font-size: 0.875rem; line-height: 1.6; overflow-wrap: anywhere; }
+.doc-view > * + * { margin-top: 0.75em; }
+.doc-view h1 { font-size: 1.35rem; font-weight: 700; }
+.doc-view h2 { font-size: 1.15rem; font-weight: 700; }
+.doc-view h3, .doc-view h4 { font-size: 1rem; font-weight: 600; }
+.doc-view ul { list-style: disc; padding-left: 1.4em; }
+.doc-view ol { list-style: decimal; padding-left: 1.4em; }
+.doc-view a { color: #0b5556; text-decoration: underline; }
+.doc-view img { max-width: 100%; height: auto; }
+.doc-view table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; }
+.doc-view td, .doc-view th { border: 1px solid #e2e8f0; padding: 0.35em 0.6em; vertical-align: top; }

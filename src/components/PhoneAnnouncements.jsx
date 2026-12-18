@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { ChevronRight, Download, FileText, ImageIcon, Megaphone, X } from 'lucide-react'
+import { Download, Eye, FileText, ImageIcon, Megaphone, X } from 'lucide-react'
+import FileViewer, { canView } from './FileViewer'
 import { supabase } from '../lib/client'
 import { formatDate } from '../lib/workflowApi'
 import { LIVE } from '../lib/liveUpdates'
@@ -31,53 +32,62 @@ const fileSize = (bytes) => {
   return value >= 1048576 ? `${(value / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(value / 1024))} KB`
 }
 
-const toBlobUrl = (file) => {
+const decode = (file) => {
   const bytes = Uint8Array.from(atob(file.file_base64), (char) => char.charCodeAt(0))
-  return URL.createObjectURL(new Blob([bytes], { type: file.content_type }))
+  return { bytes, url: URL.createObjectURL(new Blob([bytes], { type: file.content_type })) }
 }
 
-// A tappable file row: images open in the viewer, other files download. loadFile returns
-// { file_name, content_type, file_base64 }. Also used by memos (PhoneMenu).
-export function FileAttachment({ name, contentType, sizeBytes, loadFile, onViewImage }) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const image = isImage(contentType)
+const saveFile = (url, name) => {
+  const link = document.createElement('a')
+  link.href = url
+  link.download = name
+  link.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 60000)
+}
 
-  const open = async () => {
-    setBusy(true)
+// A file row: tap to view it in the app (images, PDF, Word .docx, Excel .xlsx, text), or use the
+// download button. Older .doc / .xls files can only be downloaded. loadFile returns
+// { file_name, content_type, file_base64 }. onViewImage gets { url, name, contentType, bytes } for
+// the FileViewer. Also used by memos (PhoneMenu).
+export function FileAttachment({ name, contentType, sizeBytes, loadFile, onViewImage }) {
+  const [busy, setBusy] = useState('')
+  const [error, setError] = useState('')
+  const viewable = canView(contentType)
+
+  const run = async (mode) => {
+    setBusy(mode)
     setError('')
     try {
       const file = await loadFile()
       if (!file) throw new Error('The file was not found')
-      const url = toBlobUrl(file)
-      if (image) {
-        onViewImage({ url, name: file.file_name })
-      } else {
-        const link = document.createElement('a')
-        link.href = url
-        link.download = file.file_name
-        link.click()
-        window.setTimeout(() => URL.revokeObjectURL(url), 60000)
-      }
+      const { bytes, url } = decode(file)
+      if (mode === 'view') onViewImage({ url, bytes, name: file.file_name, contentType: file.content_type })
+      else saveFile(url, file.file_name)
     } catch (err) {
       setError(err.message)
     } finally {
-      setBusy(false)
+      setBusy('')
     }
   }
 
-  const Icon = image ? ImageIcon : FileText
+  const Icon = isImage(contentType) ? ImageIcon : FileText
   return (
     <>
-      <button type="button" onClick={open} disabled={busy}
-        className="mt-2 flex w-full items-center gap-3 rounded-2xl bg-slate-50 p-2.5 text-left ring-1 ring-slate-200/70 active:scale-[0.99] disabled:opacity-60">
-        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white text-brand-600 ring-1 ring-slate-200"><Icon className="size-4" /></span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium text-slate-900">{name}</span>
-          <span className="block text-[11px] text-slate-500">{fileSize(sizeBytes)} · {busy ? 'Opening…' : image ? 'Tap to view' : 'Tap to download'}</span>
-        </span>
-        {image ? <ChevronRight className="size-4 text-slate-300" /> : <Download className="size-4 text-slate-400" />}
-      </button>
+      <div className="mt-2 flex items-center gap-2 rounded-2xl bg-slate-50 p-2.5 ring-1 ring-slate-200/70">
+        <button type="button" onClick={() => run(viewable ? 'view' : 'download')} disabled={Boolean(busy)}
+          className="flex min-w-0 flex-1 items-center gap-3 text-left active:scale-[0.99] disabled:opacity-60">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white text-brand-600 ring-1 ring-slate-200"><Icon className="size-4" /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-medium text-slate-900">{name}</span>
+            <span className="block text-[11px] text-slate-500">{fileSize(sizeBytes)} · {busy ? 'Opening…' : viewable ? 'Tap to view' : 'Tap to download'}</span>
+          </span>
+          {viewable && <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-700 px-2.5 py-1 text-[11px] font-semibold text-white"><Eye className="size-3.5" /> View</span>}
+        </button>
+        <button type="button" onClick={() => run('download')} disabled={Boolean(busy)} aria-label={`Download ${name}`}
+          className="grid size-9 shrink-0 place-items-center rounded-full text-slate-500 hover:bg-white disabled:opacity-60">
+          <Download className="size-4" />
+        </button>
+      </div>
       {error && <p className="mt-1 text-xs text-rose-600">{error}</p>}
     </>
   )
@@ -100,19 +110,9 @@ function AnnouncementItem({ announcement, isNew, onViewImage }) {
   )
 }
 
+// Kept under its old name: shows any attached file (see FileViewer).
 export function ImageViewer({ image, onClose }) {
-  if (!image) return null
-  return (
-    <div className="fixed inset-0 z-[70] flex flex-col bg-slate-950" role="dialog" aria-modal="true" aria-label={image.name}>
-      <div className="flex items-center gap-3 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))] text-white">
-        <p className="min-w-0 flex-1 truncate text-sm font-medium">{image.name}</p>
-        <button type="button" onClick={onClose} className="grid size-10 place-items-center rounded-full bg-white/10" aria-label="Close"><X className="size-5" /></button>
-      </div>
-      <div className="flex flex-1 items-center justify-center overflow-auto p-3">
-        <img src={image.url} alt={image.name} className="max-h-full max-w-full rounded-xl object-contain" />
-      </div>
-    </div>
-  )
+  return <FileViewer file={image} onClose={onClose} />
 }
 
 // Full list in a bottom sheet.
