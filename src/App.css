@@ -23825,3 +23825,49 @@ button.bei-chip.is-action:hover { background: rgba(255, 255, 255, 0.18); }
 .weekly-payroll-table td.payroll-sticky-name {
   background: #ffffff;
 }
+
+/* Cash Receipts Journal: SI No. and Date stay on the left while the other columns scroll sideways.
+   SI No. has a fixed width so Date can sit right after it. Row hover, selection and stripe colours
+   still apply. */
+.branch-crj-table .crj-sticky-si,
+.branch-crj-table .crj-sticky-date {
+  position: sticky;
+  z-index: 2;
+}
+
+.branch-crj-table .crj-sticky-si {
+  left: 0;
+  width: 120px;
+  min-width: 120px;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.branch-crj-table .crj-sticky-date {
+  left: 120px;
+  box-shadow: inset -1px 0 0 #e2e8f0, 6px 0 8px -6px rgba(15, 23, 42, 0.3);
+}
+
+.branch-crj-table thead .crj-sticky-si,
+.branch-crj-table thead .crj-sticky-date {
+  z-index: 4;
+}
+
+.branch-crj-table td.crj-sticky-si,
+.branch-crj-table td.crj-sticky-date {
+  background: #ffffff;
+}
+
+.finance-skin .branch-crj-table td.crj-sticky-si {
+  box-shadow: none;
+}
+
+.finance-skin .branch-crj-table thead th.crj-sticky-si,
+.finance-skin .branch-crj-table thead th.crj-sticky-date {
+  z-index: 4;
+}
+
+.finance-skin .branch-crj-table td.crj-sticky-date {
+  z-index: 1;
+}

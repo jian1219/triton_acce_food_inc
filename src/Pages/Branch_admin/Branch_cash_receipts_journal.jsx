@@ -85,6 +85,9 @@ const entryFormSections = [
   }
 ]
 
+// SI No. and Date stay pinned on the left while the other columns scroll (App.css).
+const stickyColumnClass = { si_no: 'crj-sticky-si', date: 'crj-sticky-date' }
+
 const journalColumns = [
   { key: 'si_no', label: 'SI No.', isText: true },
   { key: 'date', label: 'Date', isText: true },
@@ -805,7 +808,7 @@ export default function BranchCashReceiptsJournal({
           <table className="cash-advance-table branch-cdj-table branch-crj-table">
             <thead>
               <tr>
-                {journalColumns.map(({ key, label }) => <th key={key}>{label}</th>)}
+                {journalColumns.map(({ key, label }) => <th key={key} className={stickyColumnClass[key]}>{label}</th>)}
                 {canEditJournalEntries && <th>Actions</th>}
               </tr>
             </thead>
@@ -826,7 +829,7 @@ export default function BranchCashReceiptsJournal({
                   }}
                 >
                   {journalColumns.map(({ key, isText }) => (
-                    <td key={key}>
+                    <td key={key} className={stickyColumnClass[key]}>
                       {isText ? entry[key] : formatCurrency(entry[key])}
                     </td>
                   ))}
