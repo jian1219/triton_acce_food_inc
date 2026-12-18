@@ -54,7 +54,7 @@ function ActionSheet({ pending, step, onClose, onDone }) {
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true">
       <div className="absolute inset-0 bg-slate-950/50 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-3xl bg-white p-5 pb-[var(--badge-clear)] shadow-2xl">
+      <div className="relative max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-3xl bg-white p-5 pb-[var(--bottom-clear)] shadow-2xl">
         <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-slate-200" />
         <p className="text-lg font-semibold text-slate-900">{deny ? 'Deny request' : `${stepLabel(step, item)} request`}</p>
         <p className="text-sm text-slate-500">

@@ -11,12 +11,11 @@
 @import "./styles/workspace-theme.css" layer(ws-theme);
 
 /*
-  The host adds a "Powered by Netlify" badge in the bottom-right corner (about 170 x 40 px,
-  18 px from the edges) that cannot be turned off. Anything pinned to the bottom of a phone
-  screen keeps this much space free so the badge never covers a button.
+  Space kept free at the bottom of phone screens (sheets, dialogs, scanners) so content clears
+  the home indicator.
 */
 :root {
-  --badge-clear: calc(76px + env(safe-area-inset-bottom));
+  --bottom-clear: calc(1rem + env(safe-area-inset-bottom));
 }
 
 @theme {

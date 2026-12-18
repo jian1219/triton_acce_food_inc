@@ -19,7 +19,7 @@ export default function DeviceGate({
   const wrongAccount = status === 'ready' && workspace && !roles.includes(workspace.role)
 
   return (
-    <div className="relative flex min-h-screen flex-col overflow-hidden bg-[linear-gradient(160deg,#0a4a4b_0%,#0b5556_45%,#073a3b_100%)] px-5 pt-8 pb-[var(--badge-clear)]">
+    <div className="relative flex min-h-screen flex-col overflow-hidden bg-[linear-gradient(160deg,#0a4a4b_0%,#0b5556_45%,#073a3b_100%)] px-5 pt-8 pb-[var(--bottom-clear)]">
       <div className="pointer-events-none absolute -top-40 left-1/2 size-[560px] -translate-x-1/2 rounded-full bg-gold-400/20 blur-3xl" />
       <header className="relative flex items-center justify-between">
         <BrandMark size="sm" />

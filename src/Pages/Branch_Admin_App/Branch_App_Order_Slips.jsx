@@ -193,7 +193,7 @@ function SlipCamera({ onDone, onCancel, onFallback }) {
         </div>
       )}
 
-      <div className="flex items-center justify-center pb-[var(--badge-clear)] pt-2">
+      <div className="flex items-center justify-center pb-[var(--bottom-clear)] pt-2">
         <button type="button" onClick={shoot} disabled={state !== 'ready'} aria-label="Take photo"
           className="grid size-20 place-items-center rounded-full border-4 border-white/80 disabled:opacity-40 active:scale-95">
           <span className="size-16 rounded-full bg-white" />
@@ -254,7 +254,7 @@ function SlipViewer({ token, photos, index, onIndex, onClose, onDeleted }) {
         {image.loading && <Loader2 className="absolute left-1/2 top-1/2 size-7 -translate-x-1/2 -translate-y-1/2 animate-spin text-white/80" />}
         {image.error && <p className="absolute inset-x-4 bottom-4 rounded-xl bg-rose-500/20 px-3 py-2 text-center text-xs text-rose-200">{image.error}</p>}
       </div>
-      <div className="flex items-center justify-between px-4 pb-[var(--badge-clear)] pt-3">
+      <div className="flex items-center justify-between px-4 pb-[var(--bottom-clear)] pt-3">
         <button type="button" disabled={index === 0} onClick={() => onIndex(index - 1)} className="rounded-full bg-white/10 p-3 disabled:opacity-30" aria-label="Previous photo"><ChevronLeft className="size-5" /></button>
         <p className="text-xs text-white/60">{photo.can_delete ? 'Can be removed within 24 hours of saving' : 'Saved record'}</p>
         <button type="button" disabled={index >= photos.length - 1} onClick={() => onIndex(index + 1)} className="rounded-full bg-white/10 p-3 disabled:opacity-30" aria-label="Next photo"><ChevronRight className="size-5" /></button>

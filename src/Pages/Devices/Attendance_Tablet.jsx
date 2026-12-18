@@ -887,7 +887,7 @@ function AttendanceKiosk({ workspace }) {
           {!enroll && (
             <>
               <div className="pointer-events-none absolute left-5 top-5 sm:left-7 sm:top-6 md:landscape:hidden"><ClockFace /></div>
-              <div className="absolute inset-x-0 bottom-0 flex flex-col gap-3 bg-gradient-to-t from-brand-950/95 via-brand-950/60 to-transparent p-5 pt-16 pb-[var(--badge-clear)] text-center sm:px-6 sm:pt-20">
+              <div className="absolute inset-x-0 bottom-0 flex flex-col gap-3 bg-gradient-to-t from-brand-950/95 via-brand-950/60 to-transparent p-5 pt-16 pb-[var(--bottom-clear)] text-center sm:px-6 sm:pt-20">
                 <div>
                   <p className="text-xl font-semibold leading-snug sm:text-2xl">{settings.autoScan ? 'Look at the camera to time in or out' : 'Stand in front of the camera, then tap Scan'}</p>
                   <p className={cx('mt-1 min-h-5 text-sm', hint.startsWith('Face not') ? 'text-amber-300' : 'text-slate-300')}>
@@ -939,7 +939,7 @@ function AttendanceKiosk({ workspace }) {
                   className="w-full rounded-xl bg-white/5 py-1.5 pl-8 pr-2 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-gold-400" aria-label="Search employees" />
               </div>
             </div>
-            <ul className="min-h-0 flex-1 divide-y divide-white/5 overflow-y-auto pb-[var(--badge-clear)]">
+            <ul className="min-h-0 flex-1 divide-y divide-white/5 overflow-y-auto pb-[var(--bottom-clear)]">
               {loading ? (
                 <li className="p-6 text-center text-sm text-slate-500">Loading…</li>
               ) : sortedRoster.length === 0 ? (

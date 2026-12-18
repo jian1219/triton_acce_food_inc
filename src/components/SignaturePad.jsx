@@ -239,7 +239,7 @@ export function SignatureScreen({ title = 'Your signature', doneLabel = 'Use thi
 
       {error && <p className="mx-3 mb-2 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700" role="alert">{error}</p>}
 
-      <div className="mx-auto flex w-full max-w-4xl gap-2 px-3 pb-[var(--badge-clear)] pt-1">
+      <div className="mx-auto flex w-full max-w-4xl gap-2 px-3 pb-[var(--bottom-clear)] pt-1">
         <button type="button" onClick={() => clearRef.current?.()} disabled={busy || !image}
           className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-5 py-3.5 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 disabled:opacity-40">
           <Eraser className="size-4" /> Clear

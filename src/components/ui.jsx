@@ -130,7 +130,7 @@ export function Modal({ open, title, description, onClose, children, footer, wid
 
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center p-4 pb-[var(--badge-clear)] sm:items-center sm:pb-4" role="dialog" aria-modal="true" aria-label={title}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center p-4 pb-[var(--bottom-clear)] sm:items-center sm:pb-4" role="dialog" aria-modal="true" aria-label={title}>
       <div className="absolute inset-0 bg-slate-950/50 backdrop-blur-sm" onClick={onClose} />
       <div className={cx('relative w-full overflow-hidden rounded-2xl bg-white shadow-2xl', width)}>
         <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-4">

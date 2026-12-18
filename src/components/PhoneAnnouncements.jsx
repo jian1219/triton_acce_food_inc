@@ -120,7 +120,7 @@ function AllAnnouncements({ announcements, seenAt, onClose, onViewImage }) {
           <p className="flex-1 text-lg font-semibold text-slate-900">Announcements</p>
           <button type="button" onClick={onClose} className="grid size-9 place-items-center rounded-full bg-slate-100 text-slate-600" aria-label="Close"><X className="size-4" /></button>
         </div>
-        <ul className="divide-y divide-slate-100 overflow-y-auto px-5 pt-4 pb-[var(--badge-clear)]">
+        <ul className="divide-y divide-slate-100 overflow-y-auto px-5 pt-4 pb-[var(--bottom-clear)]">
           {announcements.map((announcement) => (
             <AnnouncementItem key={announcement.announcement_id} announcement={announcement}
               isNew={isNewSince(seenAt)(announcement)} onViewImage={onViewImage} />

@@ -290,8 +290,8 @@ export default function StoreManagerPhoneApp() {
   }[current.id]
 
   return (
-    <div className="min-h-screen bg-slate-100 pb-[calc(var(--badge-clear)+1rem)]">
-      <header className="bg-[linear-gradient(160deg,#0a4a4b_0%,#0b5556_45%,#073a3b_100%)] px-5 pb-16 pt-[max(1.25rem,env(safe-area-inset-top))] text-white">
+    <div className="min-h-screen bg-slate-100 pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
+      <header className="bg-[linear-gradient(160deg,#0a4a4b_0%,#0b5556_45%,#073a3b_100%)] px-5 pb-8 pt-[max(1.25rem,env(safe-area-inset-top))] text-white">
         <div className="mx-auto flex max-w-xl items-center justify-between">
           <BrandMark size="sm" />
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] text-brand-50/90">
@@ -312,9 +312,9 @@ export default function StoreManagerPhoneApp() {
         </div>
       </header>
 
-      {/* Navigation sits at the top so nothing in a screen corner (like a host badge) can cover it. */}
-      <nav className="sticky top-0 z-30 -mt-12 px-4 pt-[max(0.5rem,env(safe-area-inset-top))]" aria-label="Store Manager app">
-        <div className="mx-auto grid max-w-xl grid-cols-5 gap-1 rounded-3xl bg-white/95 p-1.5 shadow-lg ring-1 ring-slate-200/70 backdrop-blur">
+      {/* Bottom tab bar, within thumb reach; it clears the phone's home indicator. */}
+      <nav className="fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]" aria-label="Store Manager app">
+        <div className="mx-auto grid max-w-xl grid-cols-5 gap-1 rounded-3xl bg-white/95 p-1.5 shadow-[0_-4px_24px_rgba(15,23,42,0.12)] ring-1 ring-slate-200/70 backdrop-blur">
           {TABS.map(({ id, label, icon: Icon }) => (
             <button key={id} type="button" onClick={() => navigate(id)} aria-current={tab === id ? 'page' : undefined}
               className={cx('relative flex flex-col items-center gap-1 rounded-2xl py-2 text-[11px] font-medium transition',
@@ -329,7 +329,7 @@ export default function StoreManagerPhoneApp() {
         </div>
       </nav>
 
-      <main className="mx-auto mt-4 max-w-xl px-4">{page}</main>
+      <main className="mx-auto -mt-4 max-w-xl px-4">{page}</main>
     </div>
   )
 }

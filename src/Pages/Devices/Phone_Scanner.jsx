@@ -161,7 +161,7 @@ function ScannerApp({ workspace }) {
   const isIn = mode === 'in'
 
   return (
-    <div className="min-h-screen bg-[linear-gradient(160deg,#0a4a4b_0%,#0b5556_45%,#073a3b_100%)] pb-[var(--badge-clear)] text-white">
+    <div className="min-h-screen bg-[linear-gradient(160deg,#0a4a4b_0%,#0b5556_45%,#073a3b_100%)] pb-[var(--bottom-clear)] text-white">
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-white/5 bg-brand-900/90 px-4 py-3 backdrop-blur">
         <span className="grid size-9 place-items-center rounded-xl bg-gold-400 text-brand-950"><ScanBarcode className="size-5" /></span>
         <div className="min-w-0 flex-1">
@@ -333,7 +333,7 @@ function ScannerApp({ workspace }) {
       {/* Confirm sheet for camera scans */}
       {pending && (
         <div className="fixed inset-0 z-40 flex items-end bg-slate-950/70 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Confirm scan">
-          <div className="w-full rounded-t-3xl bg-white p-5 pb-[var(--badge-clear)] text-slate-900 shadow-2xl">
+          <div className="w-full rounded-t-3xl bg-white p-5 pb-[var(--bottom-clear)] text-slate-900 shadow-2xl">
             <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-slate-200" />
             <p className={cx('text-xs font-bold uppercase tracking-wider', isIn ? 'text-emerald-600' : 'text-rose-600')}>
               {isIn ? 'Stock IN · Main → Ref' : 'Stock OUT · remove from Ref'}

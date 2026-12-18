@@ -33,3 +33,6 @@ supabase/imports/
 
 # Order slip reader
 .slip-reader/
+
+# Local Netlify folder
+.netlify
