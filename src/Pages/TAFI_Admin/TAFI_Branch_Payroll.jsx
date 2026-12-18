@@ -504,7 +504,7 @@ export default function TafiBranchPayroll({ sessionToken, readOnly = false }) {
           <thead>
             <tr>
               <th>Employee ID</th>
-              <th>Employee name</th>
+              <th className="payroll-sticky-name">Employee name</th>
               <th>Employment status</th>
               <th>Monthly rate</th>
               <th>Daily rate</th>
@@ -548,7 +548,7 @@ export default function TafiBranchPayroll({ sessionToken, readOnly = false }) {
                 }}
               >
                 <td>{employee.id}</td>
-                <td><strong>{employee.name}</strong></td>
+                <td className="payroll-sticky-name"><strong>{employee.name}</strong></td>
                 <td>{employee.employmentClassification || '—'}</td>
                 <td>{employee.monthlyRate === null ? 'Not set' : formatCurrency(employee.monthlyRate)}</td>
                 <td>{employee.dailyRate === null ? 'Not set' : formatCurrency(employee.dailyRate)}</td>

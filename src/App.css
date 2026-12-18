@@ -23808,3 +23808,20 @@ button.bei-chip.is-action:hover { background: rgba(255, 255, 255, 0.18); }
 .attendance-table tbody .attendance-sticky-name {
   background: #f6f8fa;
 }
+
+/* Payroll tables (Branch Payroll, All Branch Payroll): the Employee name column stays on the left
+   while the other columns scroll sideways. Row hover and selection colours still apply to it. */
+.weekly-payroll-table .payroll-sticky-name {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  box-shadow: inset -1px 0 0 #e2e8f0, 6px 0 8px -6px rgba(15, 23, 42, 0.3);
+}
+
+.weekly-payroll-table th.payroll-sticky-name {
+  z-index: 3;
+}
+
+.weekly-payroll-table td.payroll-sticky-name {
+  background: #ffffff;
+}

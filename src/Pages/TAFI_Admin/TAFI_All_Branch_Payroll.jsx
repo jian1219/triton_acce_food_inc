@@ -58,7 +58,7 @@ function BranchPayrollCard({ section, open, onToggle, onDownload, busy }) {
               <tr>
                 <th>No.</th>
                 <th>Employee ID</th>
-                <th>Employee name</th>
+                <th className="payroll-sticky-name">Employee name</th>
                 <th>Status</th>
                 <th>Daily rate</th>
                 <th>Total days</th>
@@ -74,7 +74,7 @@ function BranchPayrollCard({ section, open, onToggle, onDownload, busy }) {
                 <tr key={row.id}>
                   <td>{index + 1}</td>
                   <td>{row.id}</td>
-                  <td><strong>{row.name}</strong></td>
+                  <td className="payroll-sticky-name"><strong>{row.name}</strong></td>
                   <td>{row.employmentClassification || '—'}</td>
                   <td>{row.dailyRate === null ? 'Not set' : money(row.dailyRate)}</td>
                   <td>{row.totalDays ?? '—'}</td>
