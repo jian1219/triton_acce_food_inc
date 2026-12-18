@@ -351,6 +351,50 @@ function ResetPasswordModal({ account, onClose, onSaved }) {
   )
 }
 
+// Who runs a branch: its Branch Admins and Store Managers, shown on the Branches cards.
+// Tapping a person opens their account to edit.
+function BranchTeam({ team, onEdit }) {
+  const groups = [
+    { role: 'branch_admin', label: 'Branch Admin', icon: Store },
+    { role: 'store_manager', label: 'Store Manager', icon: BadgeCheck },
+  ]
+  return (
+    <dl className="mt-4 space-y-3 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-100">
+      {groups.map(({ role, label, icon: Icon }) => {
+        const people = team?.[role] ?? []
+        return (
+          <div key={role}>
+            <dt className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              <Icon className="size-3.5" aria-hidden="true" /> {label}{people.length > 1 ? 's' : ''}
+            </dt>
+            {people.length === 0 ? (
+              <dd className="mt-1 text-sm text-rose-600">None assigned yet</dd>
+            ) : people.map((person) => (
+              <dd key={person.auth_user_id} className="mt-1">
+                <button type="button" onClick={() => onEdit(person)} title="Edit account"
+                  className="group flex w-full min-w-0 items-center gap-2 rounded-lg px-1 py-0.5 text-left hover:bg-white">
+                  <span className={cx('grid size-7 shrink-0 place-items-center rounded-full text-[11px] font-bold',
+                    person.is_active ? 'bg-slate-900 text-amber-400' : 'bg-slate-200 text-slate-500')}>
+                    {person.full_name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase()}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className={cx('block truncate text-sm font-medium', person.is_active ? 'text-slate-900' : 'text-slate-400 line-through')}>
+                      {person.full_name}
+                    </span>
+                    <span className="block truncate text-xs text-slate-500">{person.email}</span>
+                  </span>
+                  {!person.is_active && <Badge tone="slate">Disabled</Badge>}
+                  <Pencil className="size-3.5 shrink-0 text-slate-300 opacity-0 transition group-hover:opacity-100" aria-hidden="true" />
+                </button>
+              </dd>
+            ))}
+          </div>
+        )
+      })}
+    </dl>
+  )
+}
+
 function BranchModal({ open, branch, onClose, onSaved }) {
   const [name, setName] = useState('')
   const [location, setLocation] = useState('')
@@ -629,6 +673,18 @@ export default function ControlCenter() {
   }, [data.accounts, query, roleFilter])
 
   const devices = data.accounts.filter((a) => DEVICE_ROLES.includes(a.role))
+  // Each branch's Branch Admins and Store Managers, for the Branches cards (active ones first).
+  const teamByBranch = useMemo(() => {
+    const teams = {}
+    for (const account of data.accounts) {
+      if (!account.branch_id || !['branch_admin', 'store_manager'].includes(account.role)) continue
+      const team = (teams[account.branch_id] ??= { branch_admin: [], store_manager: [] })
+      team[account.role].push(account)
+    }
+    const order = (a, b) => Number(b.is_active) - Number(a.is_active) || a.full_name.localeCompare(b.full_name)
+    Object.values(teams).forEach((team) => { team.branch_admin.sort(order); team.store_manager.sort(order) })
+    return teams
+  }, [data.accounts])
   const employeeByUser = useMemo(() => Object.fromEntries(
     data.employees.filter((e) => e.account_user_id).map((e) => [e.account_user_id, e])
   ), [data.employees])
@@ -785,6 +841,8 @@ export default function ControlCenter() {
                       <Badge tone={Number(b.admins) ? 'green' : 'red'}>{b.admins} admin{Number(b.admins) === 1 ? '' : 's'}</Badge>
                       <Badge tone="blue">{b.devices} device{Number(b.devices) === 1 ? '' : 's'}</Badge>
                     </div>
+                    <BranchTeam team={teamByBranch[b.branch_id]} onEdit={actions.onEdit} />
+
                     <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
                       <Button tone="subtle" icon={Store} className="text-xs" onClick={() => setAccountModal({ mode: 'create', presetRole: 'branch_admin', presetBranchId: b.branch_id })}>Add admin</Button>
                       <Button tone="subtle" icon={BadgeCheck} className="text-xs" onClick={() => setAccountModal({ mode: 'create', presetRole: 'store_manager', presetBranchId: b.branch_id })}>Add store manager</Button>
