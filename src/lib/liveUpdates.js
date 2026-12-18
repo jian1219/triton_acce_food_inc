@@ -14,6 +14,7 @@ export const LIVE = {
   cashAdvances: 'employee_app_cash_advance_request',
   leaves: 'branch_employee_leave_request',
   announcements: 'tafi_connect_announcement',
+  memos: 'tafi_memo',
   inventoryLog: 'branch_inventory_daily_log',
   attendance: 'employee_attendance',
   orderSlips: 'branch_order_slip_photo',

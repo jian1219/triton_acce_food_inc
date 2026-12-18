@@ -2454,6 +2454,70 @@ export async function deleteTafiAdminAnnouncement(sessionToken, announcementId) 
   }
 }
 
+export async function listTafiAdminMemos(sessionToken) {
+  try {
+    const supabaseClient = await getSupabaseClient()
+    return await supabaseClient.rpc('tafi_admin_list_memos', {
+      p_session_token: sessionToken,
+      p_limit: 200
+    })
+  } catch (error) {
+    return {
+      data: null,
+      error: error instanceof Error ? error : new Error('Unable to load memos.')
+    }
+  }
+}
+
+export async function createTafiAdminMemo(sessionToken, memo) {
+  try {
+    const supabaseClient = await getSupabaseClient()
+    return await supabaseClient.rpc('tafi_admin_create_memo', {
+      p_session_token: sessionToken,
+      p_subject: memo.subject,
+      p_body: memo.body,
+      p_attachment_name: memo.attachmentName,
+      p_attachment_content_type: memo.attachmentContentType,
+      p_attachment_base64: memo.attachmentBase64
+    })
+  } catch (error) {
+    return {
+      data: null,
+      error: error instanceof Error ? error : new Error('Unable to post the memo.')
+    }
+  }
+}
+
+export async function getTafiAdminMemoAttachment(sessionToken, memoId) {
+  try {
+    const supabaseClient = await getSupabaseClient()
+    return await supabaseClient.rpc('tafi_admin_get_memo_attachment', {
+      p_session_token: sessionToken,
+      p_memo_id: memoId
+    })
+  } catch (error) {
+    return {
+      data: null,
+      error: error instanceof Error ? error : new Error('Unable to load the memo file.')
+    }
+  }
+}
+
+export async function deleteTafiAdminMemo(sessionToken, memoId) {
+  try {
+    const supabaseClient = await getSupabaseClient()
+    return await supabaseClient.rpc('tafi_admin_delete_memo', {
+      p_session_token: sessionToken,
+      p_memo_id: memoId
+    })
+  } catch (error) {
+    return {
+      data: null,
+      error: error instanceof Error ? error : new Error('Unable to delete the memo.')
+    }
+  }
+}
+
 export async function listTafiAdminEmployeeFeedPosts(sessionToken, offset = 0, limit = 50) {
   try {
     const supabaseClient = await getSupabaseClient()

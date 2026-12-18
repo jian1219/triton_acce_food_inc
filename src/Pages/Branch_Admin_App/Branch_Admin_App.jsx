@@ -17,6 +17,7 @@ import BranchAppOrderSlips from './Branch_App_Order_Slips'
 import { inventoryApi, loadBranchRequests, needsBranchAdmin } from './branchAppData'
 import AnnouncementsPanel from '../../components/PhoneAnnouncements'
 import { LIVE } from '../../lib/liveUpdates'
+import PhoneMenu from '../../components/PhoneMenu'
 
 const TABS = [
   { id: 'home', label: 'Home', icon: Home, title: 'Home' },
@@ -219,9 +220,12 @@ function BranchAppShell() {
       <header className="bg-[linear-gradient(160deg,#0a4a4b_0%,#0b5556_45%,#073a3b_100%)] px-5 pb-8 pt-[max(1.25rem,env(safe-area-inset-top))] text-white">
         <div className="mx-auto flex max-w-xl items-center justify-between">
           <BrandMark size="sm" />
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] text-brand-50/90">
-            <Store className="size-3" /> {profile?.branch_name}
-          </span>
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] text-brand-50/90">
+              <Store className="size-3" /> {profile?.branch_name}
+            </span>
+            <PhoneMenu />
+          </div>
         </div>
         <div className="mx-auto mt-6 flex max-w-xl items-center gap-4">
           <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-3xl bg-gold-400 text-xl font-bold text-brand-950 ring-4 ring-white/10">

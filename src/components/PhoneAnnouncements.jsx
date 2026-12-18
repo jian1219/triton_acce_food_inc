@@ -36,17 +36,19 @@ const toBlobUrl = (file) => {
   return URL.createObjectURL(new Blob([bytes], { type: file.content_type }))
 }
 
-function Attachment({ announcement, onViewImage }) {
+// A tappable file row: images open in the viewer, other files download. loadFile returns
+// { file_name, content_type, file_base64 }. Also used by memos (PhoneMenu).
+export function FileAttachment({ name, contentType, sizeBytes, loadFile, onViewImage }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const image = isImage(announcement.attachment_content_type)
+  const image = isImage(contentType)
 
   const open = async () => {
     setBusy(true)
     setError('')
     try {
-      const [file] = await call('app_get_announcement_attachment', { p_announcement_id: announcement.announcement_id })
-      if (!file) throw new Error('This announcement has no file')
+      const file = await loadFile()
+      if (!file) throw new Error('The file was not found')
       const url = toBlobUrl(file)
       if (image) {
         onViewImage({ url, name: file.file_name })
@@ -71,8 +73,8 @@ function Attachment({ announcement, onViewImage }) {
         className="mt-2 flex w-full items-center gap-3 rounded-2xl bg-slate-50 p-2.5 text-left ring-1 ring-slate-200/70 active:scale-[0.99] disabled:opacity-60">
         <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white text-brand-600 ring-1 ring-slate-200"><Icon className="size-4" /></span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium text-slate-900">{announcement.attachment_name}</span>
-          <span className="block text-[11px] text-slate-500">{fileSize(announcement.attachment_size_bytes)} · {busy ? 'Opening…' : image ? 'Tap to view' : 'Tap to download'}</span>
+          <span className="block truncate text-sm font-medium text-slate-900">{name}</span>
+          <span className="block text-[11px] text-slate-500">{fileSize(sizeBytes)} · {busy ? 'Opening…' : image ? 'Tap to view' : 'Tap to download'}</span>
         </span>
         {image ? <ChevronRight className="size-4 text-slate-300" /> : <Download className="size-4 text-slate-400" />}
       </button>
@@ -89,12 +91,16 @@ function AnnouncementItem({ announcement, isNew, onViewImage }) {
         {isNew && <span className="rounded-full bg-gold-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-gold-700">New</span>}
       </div>
       {announcement.body && <p className="mt-1 whitespace-pre-line break-words text-sm leading-relaxed text-slate-800">{announcement.body}</p>}
-      {announcement.attachment_name && <Attachment announcement={announcement} onViewImage={onViewImage} />}
+      {announcement.attachment_name && (
+        <FileAttachment name={announcement.attachment_name} contentType={announcement.attachment_content_type}
+          sizeBytes={announcement.attachment_size_bytes} onViewImage={onViewImage}
+          loadFile={async () => (await call('app_get_announcement_attachment', { p_announcement_id: announcement.announcement_id }))?.[0]} />
+      )}
     </li>
   )
 }
 
-function ImageViewer({ image, onClose }) {
+export function ImageViewer({ image, onClose }) {
   if (!image) return null
   return (
     <div className="fixed inset-0 z-[70] flex flex-col bg-slate-950" role="dialog" aria-modal="true" aria-label={image.name}>

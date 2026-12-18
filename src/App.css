@@ -2907,6 +2907,14 @@ button {
   white-space: pre-wrap;
 }
 
+.tafi-memo-subject {
+  margin: 0;
+  color: #0f172a;
+  font-size: 1.05rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
 .tafi-announcement-attachment-name {
   overflow-wrap: anywhere;
 }

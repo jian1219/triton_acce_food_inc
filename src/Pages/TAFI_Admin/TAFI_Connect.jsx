@@ -1,13 +1,15 @@
 import { lazy, Suspense, useState } from 'react'
-import { Compass, Megaphone, MessageCircle } from 'lucide-react'
+import { Compass, FileText, Megaphone, MessageCircle } from 'lucide-react'
 
 const TafiConnectDiscovery = lazy(() => import('./TAFI_Connect_Discovery'))
 const TafiConnectAnnouncement = lazy(() => import('./TAFI_Connect_Announcement'))
 const TafiConnectPost = lazy(() => import('./TAFI_Connect_Post'))
+const TafiConnectMemo = lazy(() => import('./TAFI_Connect_Memo'))
 
 const sections = [
 	{ id: 'discovery', label: 'Discovery', icon: Compass },
 	{ id: 'announcements', label: 'Announcement', icon: Megaphone },
+	{ id: 'memo', label: 'Memo', icon: FileText },
 	{ id: 'employee-posts', label: 'Employee Posts', icon: MessageCircle }
 ]
 
@@ -37,6 +39,8 @@ export default function TafiConnect({ sessionToken }) {
 						<TafiConnectDiscovery sessionToken={sessionToken} />
 					) : activeSection === 'announcements' ? (
 						<TafiConnectAnnouncement sessionToken={sessionToken} />
+					) : activeSection === 'memo' ? (
+						<TafiConnectMemo sessionToken={sessionToken} />
 					) : (
 						<TafiConnectPost sessionToken={sessionToken} />
 					)}
