@@ -23871,3 +23871,27 @@ button.bei-chip.is-action:hover { background: rgba(255, 255, 255, 0.18); }
 .finance-skin .branch-crj-table td.crj-sticky-date {
   z-index: 1;
 }
+
+/* Sales Summary and Cash Disbursement Journal: the Date column stays on the left while the other
+   columns scroll sideways. In the CDJ the date cell spans the day's entries, so it stays beside
+   each of them. Row hover and selection colours still apply. */
+.branch-crj-summary-table .summary-sticky-date,
+.branch-cdj-table th.cdj-sticky-date,
+.branch-cdj-table td.branch-cdj-date-cell {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  box-shadow: inset -1px 0 0 #e2e8f0, 6px 0 8px -6px rgba(15, 23, 42, 0.3);
+}
+
+.branch-crj-summary-table td.summary-sticky-date,
+.branch-cdj-table td.branch-cdj-date-cell {
+  background: #ffffff;
+}
+
+.branch-crj-summary-table thead .summary-sticky-date,
+.branch-cdj-table thead th.cdj-sticky-date,
+.finance-skin .branch-crj-summary-table thead th.summary-sticky-date,
+.finance-skin .branch-cdj-table thead th.cdj-sticky-date {
+  z-index: 4;
+}

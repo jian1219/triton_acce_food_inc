@@ -690,7 +690,7 @@ export default function AccountantBranchCDJ({
             <table className="cash-advance-table branch-cdj-table">
               <thead>
                 <tr>
-                  <th>Date</th>
+                  <th className="cdj-sticky-date">Date</th>
                   <th>Check / Ref No.</th>
                   <th>Disbursement Voucher No.</th>
                   <th>Description</th>
@@ -828,7 +828,7 @@ export default function AccountantBranchCDJ({
             <table className="cash-advance-table branch-cdj-table branch-daily-summary-cdj-table accountant-daily-summary-cdj-table">
               <thead>
                 <tr>
-                  <th>Date</th>
+                  <th className="cdj-sticky-date">Date</th>
                   <th>Check / Ref No.</th>
                   <th>Disbursement Voucher No.</th>
                   <th>Cash</th>

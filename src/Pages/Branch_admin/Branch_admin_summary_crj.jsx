@@ -148,7 +148,7 @@ export default function BranchAdminSummaryCRJ({ branchName = 'Branch', branchAdm
           <table className="cash-advance-table branch-crj-summary-table">
             <thead>
               <tr>
-                {summaryColumns.map(({ key, label }) => <th key={key} scope="col">{label}</th>)}
+                {summaryColumns.map(({ key, label }) => <th key={key} scope="col" className={key === 'date' ? 'summary-sticky-date' : undefined}>{label}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -168,7 +168,7 @@ export default function BranchAdminSummaryCRJ({ branchName = 'Branch', branchAdm
                   }}
                 >
                   {summaryColumns.map(({ key, isDate, isAmount }) => (
-                    <td key={key}>
+                    <td key={key} className={key === 'date' ? 'summary-sticky-date' : undefined}>
                       {isDate
                         ? formatDate(summary[key])
                         : isAmount

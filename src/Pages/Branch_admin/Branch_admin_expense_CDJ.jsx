@@ -538,7 +538,7 @@ export default function BranchAdminExpenseCDJ({ branchName = 'Branch', branchAdm
           <table className="cash-advance-table branch-cdj-table">
             <thead>
               <tr>
-                <th>Date</th>
+                <th className="cdj-sticky-date">Date</th>
                 <th>Check / Ref No.</th>
                 <th>Disbursement Voucher No.</th>
                 <th>Description</th>
