@@ -23761,6 +23761,21 @@ button.bei-chip.is-action:hover { background: rgba(255, 255, 255, 0.18); }
   }
 }
 
+/* Employee face (profile photo thumbnail) in the employee lists. */
+.bei-avatar.is-face,
+.bei-profile-avatar.is-face {
+  background: #e2e8f0;
+}
+
+.bei-avatar.is-face img,
+.bei-profile-avatar.is-face img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
 /* Temporary employee picture (until a real profile photo is uploaded). */
 .bei-avatar.is-placeholder,
 .bei-profile-avatar.is-placeholder {

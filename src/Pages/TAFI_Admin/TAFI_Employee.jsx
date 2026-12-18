@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
 	ArrowLeft,
 	Briefcase,
@@ -28,6 +28,8 @@ import {
 	updateTafiAdminEmployeeIdentity,
 	updateTafiAdminEmployeeProfile,
 	getGuestEmployeePhoto,
+	listGuestEmployeePhotoThumbs,
+	listTafiAdminEmployeePhotoThumbs,
 	listGuestEmployeeAttendance,
 	listGuestEmployeeBranches,
 	listGuestEmployeeContributions,
@@ -40,6 +42,7 @@ import {
 } from '../Branch_admin/branchAttendanceRecords'
 import { recordLegend, statusCodeClassNames, statusCodes } from '../attendanceStatusDisplay'
 import TafiEmployeeDocuments from './TAFI_Employee_Documents'
+import { makePhotoThumb, useEmployeePhotoThumbs } from '../../lib/employeePhotoThumbs'
 
 // Temporary picture shown until an employee has an uploaded profile photo.
 const EMPLOYEE_PLACEHOLDER_PHOTO = '/employee-placeholder.svg'
@@ -258,6 +261,12 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 	const [profileMessage, setProfileMessage] = useState('')
 	const [employeePhotoState, setEmployeePhotoState] = useState(null)
 	const [isEmployeePhotoExpanded, setIsEmployeePhotoExpanded] = useState(false)
+	// Faces in the employee list; reloads by itself when any photo changes.
+	const loadPhotoThumbs = useCallback(
+		() => (readOnly ? listGuestEmployeePhotoThumbs(sessionToken) : listTafiAdminEmployeePhotoThumbs(sessionToken)),
+		[sessionToken, readOnly]
+	)
+	const photoThumbs = useEmployeePhotoThumbs(loadPhotoThumbs, 'employee_id', Boolean(sessionToken))
 	const [identityForm, setIdentityForm] = useState(null)
 	const [isEditingIdentity, setIsEditingIdentity] = useState(false)
 	const [isSavingIdentity, setIsSavingIdentity] = useState(false)
@@ -458,11 +467,13 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 			return
 		}
 
+		const thumbBase64 = await makePhotoThumb(file)
 		const { error } = await saveTafiAdminEmployeePhoto(
 			sessionToken,
 			employeeId,
 			file.type,
-			photoBase64
+			photoBase64,
+			thumbBase64
 		)
 		if (error) {
 			setPhotoFeedback(error.message)
@@ -923,7 +934,7 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 											<img src={currentEmployeePhoto.imageUrl} alt="" />
 										</button>
 									) : (
-										<span className="bei-profile-avatar is-placeholder"><img src={EMPLOYEE_PLACEHOLDER_PHOTO} alt="" /></span>
+										<span className={`bei-profile-avatar ${photoThumbs[selectedEmployee.employee_id] ? 'is-face' : 'is-placeholder'}`}><img src={photoThumbs[selectedEmployee.employee_id]?.url ?? EMPLOYEE_PLACEHOLDER_PHOTO} alt="" /></span>
 									)}
 									{!readOnly && (
 										<label className="bei-photo-upload">
@@ -1791,8 +1802,8 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 												}}
 											>
 												<span className="bei-card-top">
-													<span className="bei-avatar is-placeholder">
-														<img src={EMPLOYEE_PLACEHOLDER_PHOTO} alt="" />
+													<span className={`bei-avatar ${photoThumbs[employee.employee_id] ? 'is-face' : 'is-placeholder'}`}>
+														<img src={photoThumbs[employee.employee_id]?.url ?? EMPLOYEE_PLACEHOLDER_PHOTO} alt="" />
 														<i className="bei-avatar-dot" aria-hidden="true" />
 													</span>
 													<StatusPill label={todayStatusOf(employee)} />

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
 	ArrowLeft,
 	Briefcase,
@@ -15,9 +15,11 @@ import {
 } from 'lucide-react'
 import {
 	getBranchAdminEmployeePhoto,
+	listBranchAdminEmployeePhotoThumbs,
 	listBranchAttendanceHistory
 } from '../../lib/supabase'
 import { getBranchEmployees } from './branchEmployees'
+import { useEmployeePhotoThumbs } from '../../lib/employeePhotoThumbs'
 import {
 	getAttendanceDayValue,
 	getAttendanceRemark,
@@ -261,6 +263,10 @@ export default function BranchAdminEmployee({ branchName = 'Bansasi Branch', bra
 		: hasCurrentAttendanceHistory ? attendanceHistoryState.error : ''
 
 	const selectedEmployee = employees.find((employee) => employee.id === selectedEmployeeId)
+	// Faces in the employee list (by employee code); reloads by itself when any photo changes.
+	const loadPhotoThumbs = useCallback(() => listBranchAdminEmployeePhotoThumbs(sessionToken), [sessionToken])
+	const photoThumbs = useEmployeePhotoThumbs(loadPhotoThumbs, 'employee_code', Boolean(sessionToken))
+	const selectedPhotoVersion = selectedEmployee ? photoThumbs[selectedEmployee.id]?.updatedAt : null
 
 	useEffect(() => {
 		let isCurrent = true
@@ -288,7 +294,7 @@ export default function BranchAdminEmployee({ branchName = 'Bansasi Branch', bra
 		return () => {
 			isCurrent = false
 		}
-	}, [sessionToken, selectedEmployee])
+	}, [sessionToken, selectedEmployee, selectedPhotoVersion])
 
 	const currentEmployeePhoto = employeePhotoState?.sessionToken === sessionToken
 		&& employeePhotoState?.employeeId === selectedEmployee?.id
@@ -390,7 +396,9 @@ export default function BranchAdminEmployee({ branchName = 'Bansasi Branch', bra
 								<img src={currentEmployeePhoto.imageUrl} alt="" />
 							</button>
 						) : (
-							<span className={`bei-profile-avatar ${getAvatarPalette(selectedEmployee.id)}`}>{getInitials(selectedEmployee.name)}</span>
+							photoThumbs[selectedEmployee.id]
+								? <span className="bei-profile-avatar is-face"><img src={photoThumbs[selectedEmployee.id].url} alt="" /></span>
+								: <span className={`bei-profile-avatar ${getAvatarPalette(selectedEmployee.id)}`}>{getInitials(selectedEmployee.name)}</span>
 						)}
 						<div className="bei-profile-identity">
 							<p className="bei-eyebrow">Employee profile · {branchName}</p>
@@ -726,8 +734,8 @@ export default function BranchAdminEmployee({ branchName = 'Bansasi Branch', bra
 								aria-label={`View details for ${employee.name}`}
 							>
 								<span className="bei-card-top">
-									<span className={`bei-avatar ${getAvatarPalette(employee.id)}`}>
-										{getInitials(employee.name)}
+									<span className={`bei-avatar ${photoThumbs[employee.id] ? 'is-face' : getAvatarPalette(employee.id)}`}>
+										{photoThumbs[employee.id] ? <img src={photoThumbs[employee.id].url} alt="" /> : getInitials(employee.name)}
 										<i className="bei-avatar-dot" aria-hidden="true" />
 									</span>
 									<StatusPill label={employee.todayStatus} />

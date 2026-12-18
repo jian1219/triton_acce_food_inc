@@ -19,6 +19,7 @@ export const LIVE = {
   attendance: 'employee_attendance',
   orderSlips: 'branch_order_slip_photo',
   orderSlipReadings: 'branch_order_slip_reading',
+  employeePhotos: 'employee_profile_photo',
 }
 
 const EVERYTHING = '*'

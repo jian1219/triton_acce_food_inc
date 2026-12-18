@@ -2287,19 +2287,33 @@ export async function updateTafiAdminEmployeeProfile(sessionToken, employeeId, p
   }
 }
 
-export async function saveTafiAdminEmployeePhoto(sessionToken, employeeId, contentType, photoBase64) {
+export async function saveTafiAdminEmployeePhoto(sessionToken, employeeId, contentType, photoBase64, thumbBase64 = null) {
   try {
     const supabaseClient = await getSupabaseClient()
     return await supabaseClient.rpc('tafi_admin_save_employee_photo', {
       p_session_token: sessionToken,
       p_employee_id: employeeId,
       p_content_type: contentType,
-      p_photo_base64: photoBase64
+      p_photo_base64: photoBase64,
+      p_thumb_base64: thumbBase64
     })
   } catch (error) {
     return {
       data: null,
       error: error instanceof Error ? error : new Error('Unable to save the employee photo.')
+    }
+  }
+}
+
+// Small employee faces for the employee list (migration 20261218410000).
+export async function listTafiAdminEmployeePhotoThumbs(sessionToken) {
+  try {
+    const supabaseClient = await getSupabaseClient()
+    return await supabaseClient.rpc('tafi_admin_list_employee_photo_thumbs', { p_session_token: sessionToken })
+  } catch (error) {
+    return {
+      data: null,
+      error: error instanceof Error ? error : new Error('Unable to load the employee photos.')
     }
   }
 }
@@ -2958,6 +2972,19 @@ export async function listGuestEmployeeRankings(sessionToken, startDate, endDate
     return {
       data: null,
       error: error instanceof Error ? error : new Error('Unable to load employee rankings.')
+    }
+  }
+}
+
+// Small employee faces for the employee list (migration 20261218410000).
+export async function listGuestEmployeePhotoThumbs(sessionToken) {
+  try {
+    const supabaseClient = await getSupabaseClient()
+    return await supabaseClient.rpc('guest_list_employee_photo_thumbs', { p_session_token: sessionToken })
+  } catch (error) {
+    return {
+      data: null,
+      error: error instanceof Error ? error : new Error('Unable to load the employee photos.')
     }
   }
 }
@@ -5094,6 +5121,19 @@ export async function getBranchEmployeeDocument(sessionToken, documentId) {
     return {
       data: null,
       error: error instanceof Error ? error : new Error('Unable to load the employee record.')
+    }
+  }
+}
+
+// Small employee faces for the employee list (migration 20261218410000).
+export async function listBranchAdminEmployeePhotoThumbs(sessionToken) {
+  try {
+    const supabaseClient = await getSupabaseClient()
+    return await supabaseClient.rpc('branch_admin_list_employee_photo_thumbs', { p_session_token: sessionToken })
+  } catch (error) {
+    return {
+      data: null,
+      error: error instanceof Error ? error : new Error('Unable to load the employee photos.')
     }
   }
 }
