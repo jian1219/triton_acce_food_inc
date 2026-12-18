@@ -95,6 +95,7 @@ function PrintSheet({ cards, onClose }) {
             <p className="mt-3 rounded-full bg-slate-100 px-3 py-1 text-[10px] font-medium text-slate-600">
               Scan as many times as needed until {shortTime(card.expiresAt)} · keep it private
             </p>
+            <p className="mt-2 break-all text-xs font-semibold text-slate-800">Email: {card.email || '—'}</p>
           </div>
         ))}
       </div>
@@ -175,6 +176,7 @@ export default function LoginQrCodes({ accounts, employees, branches }) {
         role: byUser[m.auth_user_id]?.role,
         url: `${window.location.origin}${QR_APPS[byUser[m.auth_user_id]?.role]?.path ?? '/employee'}?c=${encodeURIComponent(m.code)}`,
         name: byUser[m.auth_user_id]?.full_name ?? '',
+        email: byUser[m.auth_user_id]?.email ?? '',
         employeeCode: byUser[m.auth_user_id]?.employeeCode,
         branch: byUser[m.auth_user_id]?.branch,
       })).sort((a, b) => (a.branch ?? '').localeCompare(b.branch ?? '') || a.name.localeCompare(b.name)))

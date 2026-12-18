@@ -15,7 +15,6 @@ export async function downloadLoginQrPdf(cards, { appLabel, expiryText }) {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' })
   const cardWidth = (PAGE.width - MARGIN * 2 - GAP * (COLS - 1)) / COLS
   const cardHeight = (PAGE.height - MARGIN * 2 - GAP * (ROWS - 1)) / ROWS
-  const qrSize = 34
 
   for (let index = 0; index < cards.length; index += 1) {
     const card = cards[index]
@@ -52,36 +51,45 @@ export async function downloadLoginQrPdf(cards, { appLabel, expiryText }) {
     const sub = [card.employeeCode, card.branch].filter(Boolean).join(' · ')
     if (sub) doc.text(doc.splitTextToSize(plain(sub), inner).slice(0, 1), cx, ty, { align: 'center' })
 
-    // QR (PNG, sharp at print size)
-    const png = await QRCode.toDataURL(card.url, { errorCorrectionLevel: 'M', margin: 1, width: 600 })
-    const qrTop = y + 21
-    doc.addImage(png, 'PNG', cx - qrSize / 2, qrTop, qrSize, qrSize, undefined, 'FAST')
+    // Laid out from the bottom up: email, validity pill, steps; the QR takes the space left.
+    const bottom = y + cardHeight
 
-    // Steps
-    let sy = qrTop + qrSize + 3.5
-    doc.setFontSize(6)
-    doc.setTextColor(71, 85, 105)
-    const steps = [
-      '1. Open your phone camera and point it at this code.',
-      '2. Tap the link that appears. You are signed in. (In the app, "Scan QR code" on the sign-in screen works too.)',
-      '3. Install the app when asked (iPhone: Share > Add to Home Screen).',
-    ]
-    for (const step of steps) {
-      const lines = doc.splitTextToSize(plain(step), inner)
-      doc.text(lines, x + 4, sy)
-      sy += lines.length * 2.5 + 0.5
-    }
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(6.8)
+    doc.setTextColor(15, 23, 42)
+    const emailLines = doc.splitTextToSize(plain(`Email: ${card.email || '-'}`), inner).slice(0, 2)
+    const emailY = bottom - 3.2 - (emailLines.length - 1) * 2.8
+    doc.text(emailLines, cx, emailY, { align: 'center' })
+    doc.setFont('helvetica', 'normal')
 
-    // Validity pill
     const pill = plain(`Scan as many times as needed until ${expiryText(card)} · keep it private`)
     doc.setFontSize(5.6)
     const pillLines = doc.splitTextToSize(pill, inner - 4)
     const pillHeight = pillLines.length * 2.4 + 2.4
-    const pillY = y + cardHeight - pillHeight - 3
+    const pillY = emailY - 3.6 - pillHeight
     doc.setFillColor(241, 245, 249)
     doc.roundedRect(x + 3, pillY, cardWidth - 6, pillHeight, 1.5, 1.5, 'F')
     doc.setTextColor(71, 85, 105)
     doc.text(pillLines, cx, pillY + 3.4, { align: 'center' })
+
+    doc.setFontSize(6)
+    const steps = [
+      '1. Open your phone camera and point it at this code.',
+      '2. Tap the link that appears. You are signed in. (In the app, "Scan QR code" on the sign-in screen works too.)',
+      '3. Install the app when asked (iPhone: Share > Add to Home Screen).',
+    ].map((step) => doc.splitTextToSize(plain(step), inner))
+    const stepsHeight = steps.reduce((sum, lines) => sum + lines.length * 2.5 + 0.5, 0)
+    let sy = pillY - 1.5 - stepsHeight + 2
+    for (const lines of steps) {
+      doc.text(lines, x + 4, sy)
+      sy += lines.length * 2.5 + 0.5
+    }
+
+    // QR (PNG, sharp at print size) in the space between the header and the steps
+    const qrTop = y + 21
+    const qrSize = Math.min(36, pillY - 1.5 - stepsHeight - 2 - qrTop)
+    const png = await QRCode.toDataURL(card.url, { errorCorrectionLevel: 'M', margin: 1, width: 600 })
+    doc.addImage(png, 'PNG', cx - qrSize / 2, qrTop, qrSize, qrSize, undefined, 'FAST')
   }
 
   const now = new Date()
