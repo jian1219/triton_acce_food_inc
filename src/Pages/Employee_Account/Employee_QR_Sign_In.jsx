@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react'
-import { AlertTriangle, Download, Loader2, PlusSquare, Share, Smartphone, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { AlertTriangle, Download, Loader2, PlusSquare, QrCode, Share, Smartphone, X } from 'lucide-react'
 import { useAuth } from '../../lib/auth'
 import { supabase } from '../../lib/client'
 import useInstallableApp from '../../lib/useInstallableApp'
 import { BrandMark } from '../../components/ui'
 
-// One-time QR sign-in for the employee app (codes made in Super Admin > QR sign-in; migration
-// 20261218380000_employee_qr_login). The QR opens /employee?c=<code>.
+// QR sign-in for the employee app (codes made in Super Admin > QR sign-in; migrations
+// 20261218380000_employee_qr_login and 20261218390000_qr_login_reusable_two_hours). A code works
+// any number of times until it expires (2 hours by default). The QR opens /employee?c=<code>, or
+// it is read with the "Scan QR code" button on the app's sign-in screen (ScanQrButton below).
 //
 // Android and computers: the code is used right away, then the app offers to install itself (the
 // installed app shares the browser's sign-in). iPhone: an app added to the Home Screen does not
@@ -27,8 +29,7 @@ const dropCodeFromUrl = () => window.history.replaceState(null, '', window.locat
 
 const STATUS_TEXT = {
   invalid: 'This QR code is not valid.',
-  used: 'This QR code was already used. Each code works only once.',
-  replaced: 'This QR code was replaced by a newer one.',
+  replaced: 'This QR code was replaced by a newer one or cancelled.',
   expired: 'This QR code has expired.',
   disabled: 'This account is disabled.',
 }
@@ -159,7 +160,7 @@ export default function EmployeeQrSignIn({ code, onDone }) {
           <li className="flex gap-3"><span className="grid size-8 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700"><PlusSquare className="size-4" /></span><span>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</span></li>
           <li className="flex gap-3"><span className="grid size-8 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700"><Smartphone className="size-4" /></span><span>Open <b>Triton Employee</b> from your Home Screen. You are signed in automatically.</span></li>
         </ol>
-        <p className="mt-4 rounded-xl bg-amber-50 p-3 text-xs text-amber-800">Your code is used when the installed app opens, so do these steps on this phone only.</p>
+        <p className="mt-4 rounded-xl bg-amber-50 p-3 text-xs text-amber-800">If the app opens at the sign-in screen instead, tap <b>Scan QR code</b> there and scan this code again.</p>
       </div>
       <button type="button" onClick={() => setUseSafari(true)} className="mt-5 text-sm text-brand-100/80 underline underline-offset-4">
         Use it in Safari instead (the app on the Home Screen will ask for a password)
@@ -223,5 +224,104 @@ export function InstallAppBanner() {
         </button>
       </div>
     </div>
+  )
+}
+
+// A code from a scanned QR: our /employee?c=... link, or the bare code.
+export function codeFromScan(text) {
+  const value = (text ?? '').trim()
+  if (/^[A-Za-z0-9_-]{20,100}$/.test(value)) return value
+  try {
+    const url = new URL(value, window.location.origin)
+    const code = url.searchParams.get('c')
+    if (url.pathname.startsWith('/employee') && code && /^[A-Za-z0-9_-]{20,100}$/.test(code)) return code
+  } catch {
+    // not a link
+  }
+  return null
+}
+
+// Full-screen camera that reads a QR sign-in code.
+function QrScanner({ onCode, onClose }) {
+  const videoRef = useRef(null)
+  const [error, setError] = useState('')
+  const [hint, setHint] = useState('')
+
+  useEffect(() => {
+    let controls = null
+    let stopped = false
+    ;(async () => {
+      if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+        setError('The camera needs the app to be opened over https.')
+        return
+      }
+      try {
+        const { BrowserQRCodeReader } = await import('@zxing/browser')
+        const reader = new BrowserQRCodeReader()
+        controls = await reader.decodeFromConstraints(
+          { video: { facingMode: { ideal: 'environment' } } },
+          videoRef.current,
+          (result) => {
+            if (!result || stopped) return
+            const code = codeFromScan(result.getText())
+            if (!code) {
+              setHint('That QR code is not an employee sign-in code.')
+              return
+            }
+            stopped = true
+            navigator.vibrate?.(40)
+            controls?.stop()
+            onCode(code)
+          },
+        )
+        if (stopped) controls.stop()
+      } catch (err) {
+        setError(/denied|NotAllowed/i.test(String(err?.name ?? err?.message))
+          ? 'Camera permission was blocked. Allow the camera for this app in the phone settings, then try again.'
+          : `Could not start the camera: ${err?.message ?? err}`)
+      }
+    })()
+    return () => {
+      stopped = true
+      controls?.stop()
+    }
+  }, [onCode])
+
+  return (
+    <div className="fixed inset-0 z-[70] flex flex-col bg-slate-950 text-white" role="dialog" aria-modal="true" aria-label="Scan QR code">
+      <div className="flex items-center gap-3 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))]">
+        <p className="flex-1 text-sm font-semibold">Scan your QR sign-in code</p>
+        <button type="button" onClick={onClose} className="grid size-10 place-items-center rounded-full bg-white/10" aria-label="Close camera"><X className="size-5" /></button>
+      </div>
+      <div className="relative flex-1 overflow-hidden">
+        <video ref={videoRef} className="absolute inset-0 size-full object-cover" playsInline muted />
+        <div className="pointer-events-none absolute inset-0 grid place-items-center">
+          <div className="size-64 rounded-3xl shadow-[0_0_0_9999px_rgba(2,6,23,0.55)] ring-4 ring-gold-400" />
+        </div>
+      </div>
+      <div className="px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-center">
+        {error
+          ? <p className="text-sm text-rose-300">{error}</p>
+          : <p className="text-sm text-slate-300">{hint || 'Point the camera at the QR code on your card.'}</p>}
+      </div>
+    </div>
+  )
+}
+
+// "Scan QR code" on the employee app's sign-in screen.
+export function ScanQrButton({ onCode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <div className="my-4 flex items-center gap-3 text-xs text-slate-400">
+        <span className="h-px flex-1 bg-slate-200" /> or <span className="h-px flex-1 bg-slate-200" />
+      </div>
+      <button type="button" onClick={() => setOpen(true)}
+        className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 py-3 text-sm font-semibold text-white hover:bg-brand-600">
+        <QrCode className="size-5" aria-hidden="true" /> Scan QR code
+      </button>
+      <p className="mt-2 text-center text-xs text-slate-500">Got a QR sign-in card? Scan it to sign in without a password.</p>
+      {open && <QrScanner onCode={(code) => { setOpen(false); onCode(code) }} onClose={() => setOpen(false)} />}
+    </>
   )
 }

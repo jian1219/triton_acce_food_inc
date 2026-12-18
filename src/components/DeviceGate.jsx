@@ -9,6 +9,7 @@ import useInstallableApp from '../lib/useInstallableApp'
 export default function DeviceGate({
   roles, icon: Icon, title, description, manifest, appTitle, children,
   submitLabel = 'Unlock device', footnote = 'Device accounts are created by the Super Admin.', wrongAccountLabel = 'Sign out and use a device account',
+  belowSignIn = null,
 }) {
   const { status, workspace } = useAuth()
   useInstallableApp(manifest, '#0a4a4b', appTitle)
@@ -37,7 +38,10 @@ export default function DeviceGate({
           {wrongAccount ? (
             <WrongAccount label={wrongAccountLabel} />
           ) : (
-            <SignInForm allowedRoles={roles} submitLabel={submitLabel} />
+            <>
+              <SignInForm allowedRoles={roles} submitLabel={submitLabel} />
+              {belowSignIn}
+            </>
           )}
         </div>
         <p className="mt-6 flex items-center justify-center gap-1.5 text-xs text-brand-100/60">

@@ -1,27 +1,30 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Ban, Printer, QrCode, RefreshCw, Search, X } from 'lucide-react'
-import { Alert, Badge, Button, Card, EmptyState, Input, Select, cx, formatDateTime } from '../../components/ui'
+import { Alert, Badge, Button, Card, EmptyState, Input, Select, cx } from '../../components/ui'
 import { controlApi } from '../../lib/controlApi'
 
-// Super Admin > QR sign-in. Tick employee app accounts, make a one-time QR code for each, and
-// print them. Scanning one opens /employee?c=<code>, which signs that employee in once and offers
-// to install the app (see Employee_QR_Sign_In.jsx and migration 20261218380000_employee_qr_login).
-// Codes are only shown right after they are made; the database keeps just a hash.
+// Super Admin > QR sign-in. Tick employee app accounts, make a QR sign-in code for each, and print
+// them. A code works for a few hours (2 by default) and can be scanned any number of times until
+// then: with the phone camera (opens /employee?c=<code>) or the "Scan QR code" button on the
+// employee app's sign-in screen (Employee_QR_Sign_In.jsx; migrations 20261218380000 and
+// 20261218390000). Codes are only shown right after they are made; the database keeps just a hash.
 
 const VALIDITY = [
-  { days: 7, label: '7 days' },
-  { days: 30, label: '30 days' },
-  { days: 90, label: '90 days' },
+  { minutes: 60, label: '1 hour' },
+  { minutes: 120, label: '2 hours' },
+  { minutes: 240, label: '4 hours' },
+  { minutes: 480, label: '8 hours' },
 ]
 
-const shortDate = (value) => new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium' }).format(new Date(value))
+const shortTime = (value) => new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
+const isActive = (code) => Boolean(code) && !code.revoked_at && new Date(code.expires_at) > new Date()
+const uses = (code) => (code?.use_count ? ` · used ${code.use_count}×` : ' · not used yet')
 
 function codeStatus(code) {
   if (!code) return { tone: 'slate', label: 'No code yet' }
-  if (code.used_at) return { tone: 'green', label: `Signed in ${formatDateTime(code.used_at)}` }
-  if (code.revoked_at) return { tone: 'slate', label: 'Cancelled' }
-  if (new Date(code.expires_at) <= new Date()) return { tone: 'red', label: `Expired ${shortDate(code.expires_at)}` }
-  return { tone: 'amber', label: `Printed, not used · until ${shortDate(code.expires_at)}` }
+  if (code.revoked_at) return { tone: 'slate', label: `Cancelled${uses(code)}` }
+  if (!isActive(code)) return { tone: code.use_count ? 'green' : 'red', label: `Expired ${shortTime(code.expires_at)}${uses(code)}` }
+  return { tone: 'amber', label: `Works until ${shortTime(code.expires_at)}${uses(code)}` }
 }
 
 // The printable sheet: one card per employee with their QR code.
@@ -63,11 +66,11 @@ function PrintSheet({ cards, onClose }) {
               dangerouslySetInnerHTML={{ __html: images[card.code] ?? '' }} />
             <ol className="mt-3 space-y-0.5 text-left text-[11px] leading-snug text-slate-600">
               <li>1. Open your phone camera and point it at this code.</li>
-              <li>2. Tap the link that appears. You are signed in.</li>
+              <li>2. Tap the link that appears. You are signed in. (In the app, “Scan QR code” on the sign-in screen works too.)</li>
               <li>3. Install the app when asked (iPhone: Share → Add to Home Screen).</li>
             </ol>
             <p className="mt-3 rounded-full bg-slate-100 px-3 py-1 text-[10px] font-medium text-slate-600">
-              Works once · until {shortDate(card.expiresAt)} · keep it private
+              Scan as many times as needed until {shortTime(card.expiresAt)} · keep it private
             </p>
           </div>
         ))}
@@ -83,7 +86,7 @@ export default function LoginQrCodes({ accounts, employees, branches }) {
   const [branchFilter, setBranchFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [selected, setSelected] = useState(() => new Set())
-  const [days, setDays] = useState(30)
+  const [minutes, setMinutes] = useState(120)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -111,9 +114,9 @@ export default function LoginQrCodes({ accounts, employees, branches }) {
       .filter((a) => !branchFilter || a.branchId === branchFilter)
       .filter((a) => !q || `${a.full_name} ${a.email} ${a.employeeCode ?? ''} ${a.branch ?? ''}`.toLowerCase().includes(q))
       .filter((a) => statusFilter === 'all'
-        || (statusFilter === 'none' && (!a.code || a.code.revoked_at || (!a.code.used_at && new Date(a.code.expires_at) <= new Date())))
-        || (statusFilter === 'waiting' && a.code && !a.code.used_at && !a.code.revoked_at && new Date(a.code.expires_at) > new Date())
-        || (statusFilter === 'used' && a.code?.used_at))
+        || (statusFilter === 'none' && !isActive(a.code))
+        || (statusFilter === 'waiting' && isActive(a.code))
+        || (statusFilter === 'used' && a.code?.use_count > 0))
       .sort((a, b) => (a.branch ?? '').localeCompare(b.branch ?? '') || a.full_name.localeCompare(b.full_name))
   }, [accounts, employeeByUser, codes, query, branchFilter, statusFilter])
 
@@ -132,7 +135,7 @@ export default function LoginQrCodes({ accounts, employees, branches }) {
   })
 
   const chosen = rows.filter((r) => selected.has(r.auth_user_id) && r.is_active)
-  const replacing = chosen.filter((r) => r.code && !r.code.used_at && !r.code.revoked_at && new Date(r.code.expires_at) > new Date()).length
+  const replacing = chosen.filter((r) => isActive(r.code)).length
 
   const generate = async () => {
     setError('')
@@ -140,7 +143,7 @@ export default function LoginQrCodes({ accounts, employees, branches }) {
     if (chosen.length === 0) return setError('Tick at least one employee.')
     setBusy(true)
     try {
-      const made = await controlApi.createLoginCodes(chosen.map((r) => r.auth_user_id), days)
+      const made = await controlApi.createLoginCodes(chosen.map((r) => r.auth_user_id), minutes)
       const byUser = Object.fromEntries(rows.map((r) => [r.auth_user_id, r]))
       setSheet((made ?? []).map((m) => ({
         code: m.code,
@@ -164,7 +167,7 @@ export default function LoginQrCodes({ accounts, employees, branches }) {
     setNotice('')
     try {
       await controlApi.revokeLoginCodes(row.auth_user_id)
-      setNotice(`${row.full_name}'s printed code no longer works.`)
+      setNotice(`${row.full_name}'s code no longer works.`)
       loadCodes()
     } catch (err) {
       setError(err.message)
@@ -176,17 +179,17 @@ export default function LoginQrCodes({ accounts, employees, branches }) {
       <Card className="p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end">
           <div className="min-w-0 flex-1">
-            <p className="flex items-center gap-2 font-semibold text-slate-900"><QrCode className="size-5 text-amber-500" /> One-time QR sign-in</p>
+            <p className="flex items-center gap-2 font-semibold text-slate-900"><QrCode className="size-5 text-amber-500" /> QR sign-in</p>
             <p className="mt-1 text-sm text-slate-500">
-              Tick employees, then print their codes. Each code signs that employee into the employee app once, on their own phone, and offers to install it.
+              Tick employees, then print their codes. A code signs that employee into the employee app and can be scanned any number of times until it expires.
               Making a new code cancels the old one.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <label className="flex items-center gap-2 text-sm text-slate-600">
               Valid for
-              <Select value={days} onChange={(event) => setDays(Number(event.target.value))} className="w-28">
-                {VALIDITY.map((v) => <option key={v.days} value={v.days}>{v.label}</option>)}
+              <Select value={minutes} onChange={(event) => setMinutes(Number(event.target.value))} className="w-28">
+                {VALIDITY.map((v) => <option key={v.minutes} value={v.minutes}>{v.label}</option>)}
               </Select>
             </label>
             <Button icon={Printer} onClick={generate} loading={busy} disabled={busy || chosen.length === 0}>
@@ -194,7 +197,7 @@ export default function LoginQrCodes({ accounts, employees, branches }) {
             </Button>
           </div>
         </div>
-        {replacing > 0 && <p className="mt-3 text-xs text-amber-700">{replacing} of the ticked employees already have an unused printed code. It will stop working.</p>}
+        {replacing > 0 && <p className="mt-3 text-xs text-amber-700">{replacing} of the ticked employees already have a code that still works. It will stop working.</p>}
         {error && <div className="mt-3"><Alert>{error}</Alert></div>}
         {loadError && <div className="mt-3"><Alert>{loadError}</Alert></div>}
         {notice && <div className="mt-3"><Alert tone="green">{notice}</Alert></div>}
@@ -213,8 +216,8 @@ export default function LoginQrCodes({ accounts, employees, branches }) {
           <Select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} aria-label="Code status" className="sm:w-52">
             <option value="all">Any code status</option>
             <option value="none">Needs a code</option>
-            <option value="waiting">Printed, not used</option>
-            <option value="used">Already signed in</option>
+            <option value="waiting">Code still works</option>
+            <option value="used">Signed in with a code</option>
           </Select>
           <Button tone="ghost" icon={RefreshCw} onClick={loadCodes} aria-label="Refresh code status" />
         </div>
@@ -230,7 +233,7 @@ export default function LoginQrCodes({ accounts, employees, branches }) {
             </li>
             {rows.map((row) => {
               const status = codeStatus(row.code)
-              const waiting = row.code && !row.code.used_at && !row.code.revoked_at && new Date(row.code.expires_at) > new Date()
+              const waiting = isActive(row.code)
               return (
                 <li key={row.auth_user_id} className={cx('flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center', !row.is_active && 'opacity-60')}>
                   <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
@@ -244,8 +247,8 @@ export default function LoginQrCodes({ accounts, employees, branches }) {
                   <div className="sm:w-64"><Badge tone={status.tone}>{status.label}</Badge></div>
                   <div className="w-8">
                     {waiting && (
-                      <Button tone="ghost" className="px-2" icon={Ban} title="Cancel the printed code (lost or given to the wrong person)"
-                        aria-label={`Cancel ${row.full_name}'s printed code`} onClick={() => revoke(row)} />
+                      <Button tone="ghost" className="px-2" icon={Ban} title="Cancel the code now (lost or given to the wrong person)"
+                        aria-label={`Cancel ${row.full_name}'s code`} onClick={() => revoke(row)} />
                     )}
                   </div>
                 </li>

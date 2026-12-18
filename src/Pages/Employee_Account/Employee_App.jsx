@@ -12,7 +12,7 @@ import EmployeeLeave from './Employee_Leave'
 import EmployeeProfile from './Employee_Profile'
 import { useLoad } from './employeeUi'
 import PhoneMenu from '../../components/PhoneMenu'
-import EmployeeQrSignIn, { InstallAppBanner, qrCodeFromUrl } from './Employee_QR_Sign_In'
+import EmployeeQrSignIn, { InstallAppBanner, qrCodeFromUrl, ScanQrButton } from './Employee_QR_Sign_In'
 
 const TABS = [
   { id: 'home', label: 'Home', icon: Home, title: 'Home' },
@@ -125,6 +125,7 @@ export default function EmployeeApp() {
       submitLabel="Sign in"
       footnote="Your account is created by the Super Admin. Forgot your password? Ask the Super Admin to reset it."
       wrongAccountLabel="Sign out and use an employee account"
+      belowSignIn={<ScanQrButton onCode={setQrCode} />}
     >
       {() => <EmployeeShell />}
     </DeviceGate>
