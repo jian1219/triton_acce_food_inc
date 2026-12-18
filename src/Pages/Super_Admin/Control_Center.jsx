@@ -54,7 +54,7 @@ const AUDIT_LABEL = {
   branch_updated: 'Branch updated', account_deleted: 'Account deleted',
   facial_punch_deleted: 'Attendance scan deleted', face_enrollment_requested: 'Face enrollment sent to tablet',
   face_enrollment_cancelled: 'Face enrollment cancelled', face_enrollment_deleted: 'Face enrollment deleted',
-  login_code_created: 'QR sign-in code made', login_code_used: 'Signed in with QR code', login_code_revoked: 'QR sign-in code cancelled', face_enrolled_by_phone: 'Face enrolled with the phone app',
+  login_code_created: 'QR sign-in code made', login_code_used: 'Signed in with QR code', login_code_revoked: 'QR sign-in code cancelled', face_enrolled_by_phone: 'Face enrolled with the phone app', tablet_unlocked_by_qr: 'Attendance tablet unlocked by QR',
 }
 
 function RoleBadge({ role }) {

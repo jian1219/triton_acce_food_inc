@@ -43,6 +43,9 @@ export const tabletApi = {
     if (!result?.ok) throw new Error(result?.error || 'Could not unlock the tablet.')
     return result
   },
+  // QR unlock: the tablet shows a code, a manager approves it from the TAFI Admin phone app
+  qrUnlockStart: (token) => call('attendance_tablet_qr_unlock_start', { p_session_token: token }),
+  qrUnlockPoll: (token, code) => call('attendance_tablet_qr_unlock_poll', { p_session_token: token, p_code: code }),
   lock: (token, unlock) => call('attendance_tablet_lock', { p_session_token: token, p_unlock: unlock }),
   saveFace: (token, unlock, employeeCode, slot, embedding) =>
     call('attendance_tablet_save_face', {

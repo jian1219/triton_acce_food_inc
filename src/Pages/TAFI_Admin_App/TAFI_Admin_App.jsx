@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Building2, ChevronRight, ClipboardCheck, FileText, Home, IdCard, Images, Landmark, LogOut, Monitor, ScanFace, Settings, Smartphone } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { Building2, CheckCircle2, ChevronRight, ClipboardCheck, FileText, Home, IdCard, Images, Landmark, Loader2, LogOut, Monitor, ScanFace, ScanQrCode, Settings, Smartphone, TriangleAlert, X } from 'lucide-react'
 import DeviceGate from '../../components/DeviceGate'
 import PhoneNotifications from '../../components/PhoneNotifications'
 import { MySignature } from '../../components/SignaturePad'
@@ -19,6 +19,60 @@ import TafiAppRoyalty from './TAFI_App_Royalty'
 import TafiAppFaces from './TAFI_App_Faces'
 import { useRoyaltyMonths } from './royaltyData'
 import PhoneMenu from '../../components/PhoneMenu'
+import { QrScanner } from '../../components/QrSignIn'
+import { supabase } from '../../lib/client'
+
+// Tablet QR unlock (migration 20261218450000_tablet_qr_unlock): the attendance tablet's Manager
+// screen shows a QR with /tafi-app?unlock=<code>. Scanning it here (or with the phone camera, which
+// opens this app with the link) approves it, and the tablet unlocks by itself.
+const UNLOCK_CODE = /^[A-Za-z0-9_-]{20,100}$/
+function unlockCodeFrom(text) {
+  const value = (text ?? '').trim()
+  try {
+    const url = new URL(value, window.location.origin)
+    const code = url.searchParams.get('unlock')
+    if (url.pathname.startsWith('/tafi-app') && code && UNLOCK_CODE.test(code)) return code
+  } catch {
+    // not a link
+  }
+  return null
+}
+
+function useTabletUnlock() {
+  const [state, setState] = useState(null) // { status: busy | ok | error, text }
+  const approve = useCallback(async (code) => {
+    setState({ status: 'busy', text: 'Unlocking the tablet…' })
+    const { data, error } = await supabase.rpc('tablet_qr_unlock_approve', { p_code: code })
+    if (error) setState({ status: 'error', text: error.message })
+    else {
+      navigator.vibrate?.(60)
+      setState({ status: 'ok', text: `${data} tablet unlocked for 10 minutes. You can enroll faces on it now.` })
+    }
+  }, [])
+  // Opened from the tablet QR with the phone camera.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const code = params.get('unlock')
+    if (!code) return
+    window.history.replaceState(null, '', window.location.pathname)
+    if (UNLOCK_CODE.test(code)) approve(code)
+  }, [approve])
+  return { state, approve, clear: () => setState(null) }
+}
+
+function UnlockNotice({ state, onClose }) {
+  if (!state) return null
+  const Icon = state.status === 'busy' ? Loader2 : state.status === 'ok' ? CheckCircle2 : TriangleAlert
+  return (
+    <div className={cx('mb-4 flex items-start gap-3 rounded-3xl p-4 text-sm shadow-sm ring-1',
+      state.status === 'ok' ? 'bg-emerald-50 text-emerald-800 ring-emerald-200'
+        : state.status === 'error' ? 'bg-rose-50 text-rose-800 ring-rose-200' : 'bg-white text-slate-700 ring-slate-200')}>
+      <Icon className={cx('mt-0.5 size-5 shrink-0', state.status === 'busy' && 'animate-spin')} />
+      <p className="min-w-0 flex-1">{state.text}</p>
+      {state.status !== 'busy' && <button type="button" onClick={onClose} aria-label="Close"><X className="size-4" /></button>}
+    </div>
+  )
+}
 
 const TABS = [
   { id: 'home', label: 'Home', icon: Home, title: 'Home' },
@@ -45,7 +99,7 @@ const TAFI_STEP = {
   done: (isLeave) => (isLeave ? 'Leave certified. It now goes to the Store Manager.' : 'Cash advance approved. It is added to the employee’s balance for payroll deduction.'),
 }
 
-function TafiHome({ requests, royalty, employee, onNavigate }) {
+function TafiHome({ requests, royalty, employee, onNavigate, onScanTablet }) {
   const todo = (requests.data ?? []).filter(needsTafi)
   // Billed months before this one that still have no receipt image.
   const thisMonth = manilaToday().slice(0, 7)
@@ -96,6 +150,16 @@ function TafiHome({ requests, royalty, employee, onNavigate }) {
           </span>
         </span>
         <ChevronRight className="size-5 text-slate-500" />
+      </button>
+
+      <button type="button" onClick={onScanTablet}
+        className="flex w-full items-center gap-4 rounded-3xl bg-white p-4 text-left shadow-sm ring-1 ring-slate-200/70 active:scale-[0.99]">
+        <span className="grid size-12 place-items-center rounded-2xl bg-gold-100 text-gold-700"><ScanQrCode className="size-6" /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold text-slate-900">Unlock a tablet</span>
+          <span className="block text-xs text-slate-500">Scan the QR on the attendance tablet&apos;s Manager screen</span>
+        </span>
+        <ChevronRight className="size-5 text-slate-300" />
       </button>
 
       <button type="button" onClick={() => onNavigate('faces')}
@@ -169,6 +233,8 @@ export function TafiAppShell() {
   const photo = useLoad(async () => (employee.data ? employeeApi.photo() : null), [employee.data])
   const current = TABS.find((item) => item.id === tab) ?? TABS[0]
   const todoCount = (requests.data ?? []).filter(needsTafi).length
+  const tabletUnlock = useTabletUnlock()
+  const [scanningTablet, setScanningTablet] = useState(false)
 
   const navigate = (id) => {
     setTab(id)
@@ -177,7 +243,7 @@ export function TafiAppShell() {
   const initials = (profile?.admin_name || 'T').split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
 
   const page = {
-    home: <TafiHome requests={requests} royalty={royalty} employee={employee} onNavigate={navigate} />,
+    home: <TafiHome requests={requests} royalty={royalty} employee={employee} onNavigate={navigate} onScanTablet={() => setScanningTablet(true)} />,
     requests: <BranchAppRequests requests={requests} onChanged={requests.reload} step={TAFI_STEP} />,
     royalty: <TafiAppRoyalty token={token} />,
     faces: <TafiAppFaces />,
@@ -228,7 +294,20 @@ export function TafiAppShell() {
         </div>
       </nav>
 
-      <main className="mx-auto -mt-4 max-w-xl px-4">{page}</main>
+      <main className="mx-auto -mt-4 max-w-xl px-4">
+        <UnlockNotice state={tabletUnlock.state} onClose={tabletUnlock.clear} />
+        {page}
+      </main>
+      {scanningTablet && (
+        <QrScanner
+          title="Scan the tablet's unlock QR"
+          help="Tap Manager on the attendance tablet, then point the camera at its QR code."
+          wrong="That is not a tablet unlock QR code."
+          parse={unlockCodeFrom}
+          onClose={() => setScanningTablet(false)}
+          onCode={(code) => { setScanningTablet(false); tabletUnlock.approve(code) }}
+        />
+      )}
     </div>
   )
 }

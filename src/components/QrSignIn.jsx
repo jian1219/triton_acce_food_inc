@@ -256,11 +256,19 @@ export function codeFromScan(text) {
   return null
 }
 
-// Full-screen camera that reads a QR sign-in code.
-function QrScanner({ onCode, onClose }) {
+// Full-screen camera that reads a QR code. parse(text) returns what onCode gets, or null for a QR
+// that is not ours (default: a sign-in code).
+export function QrScanner({
+  onCode, onClose, parse = codeFromScan, title = 'Scan your QR sign-in code',
+  help = 'Point the camera at the QR code on your card.', wrong = 'That QR code is not a Triton sign-in code.',
+}) {
   const videoRef = useRef(null)
   const [error, setError] = useState('')
   const [hint, setHint] = useState('')
+  // The camera starts once; the latest callbacks are read through a ref, so a parent re-render
+  // (e.g. a live refresh behind the scanner) does not restart it.
+  const latest = useRef({ onCode, parse, wrong })
+  latest.current = { onCode, parse, wrong }
 
   useEffect(() => {
     let controls = null
@@ -272,21 +280,22 @@ function QrScanner({ onCode, onClose }) {
       }
       try {
         const { BrowserQRCodeReader } = await import('@zxing/browser')
+        if (stopped) return // closed (or React's dev double start) before the camera opened
         const reader = new BrowserQRCodeReader()
         controls = await reader.decodeFromConstraints(
           { video: { facingMode: { ideal: 'environment' } } },
           videoRef.current,
           (result) => {
             if (!result || stopped) return
-            const code = codeFromScan(result.getText())
+            const code = latest.current.parse(result.getText())
             if (!code) {
-              setHint('That QR code is not a Triton sign-in code.')
+              setHint(latest.current.wrong)
               return
             }
             stopped = true
             navigator.vibrate?.(40)
             controls?.stop()
-            onCode(code)
+            latest.current.onCode(code)
           },
         )
         if (stopped) controls.stop()
@@ -300,12 +309,12 @@ function QrScanner({ onCode, onClose }) {
       stopped = true
       controls?.stop()
     }
-  }, [onCode])
+  }, [])
 
   return (
     <div className="fixed inset-0 z-[70] flex flex-col bg-slate-950 text-white" role="dialog" aria-modal="true" aria-label="Scan QR code">
       <div className="flex items-center gap-3 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))]">
-        <p className="flex-1 text-sm font-semibold">Scan your QR sign-in code</p>
+        <p className="flex-1 text-sm font-semibold">{title}</p>
         <button type="button" onClick={onClose} className="grid size-10 place-items-center rounded-full bg-white/10" aria-label="Close camera"><X className="size-5" /></button>
       </div>
       <div className="relative flex-1 overflow-hidden">
@@ -317,7 +326,7 @@ function QrScanner({ onCode, onClose }) {
       <div className="px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-center">
         {error
           ? <p className="text-sm text-rose-300">{error}</p>
-          : <p className="text-sm text-slate-300">{hint || 'Point the camera at the QR code on your card.'}</p>}
+          : <p className="text-sm text-slate-300">{hint || help}</p>}
       </div>
     </div>
   )

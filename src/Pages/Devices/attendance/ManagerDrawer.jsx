@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Check, Fingerprint, KeyRound, Lock, LogOut, Plus, RefreshCw, ScanFace, Search, ShieldCheck, Trash2, Volume2, X, Zap } from 'lucide-react'
+import { Check, Fingerprint, KeyRound, Loader2, Lock, LogOut, Plus, QrCode, RefreshCw, ScanFace, Search, ShieldCheck, Trash2, Volume2, X, Zap } from 'lucide-react'
 import { Alert, Button, Field, Input, PasswordInput, cx } from '../../../components/ui'
 import { tabletApi } from './tabletApi'
 
@@ -16,6 +16,72 @@ function Countdown({ expiresAt, onExpire }) {
   const minutes = Math.floor(left / 60000)
   const seconds = String(Math.floor((left % 60000) / 1000)).padStart(2, '0')
   return <span className="tabular-nums">{minutes}:{seconds}</span>
+}
+
+// QR unlock: shows a code (new one every 2 minutes) and checks every 2 seconds whether a manager
+// approved it with the TAFI Admin phone app (migration 20261218450000_tablet_qr_unlock).
+function QrUnlock({ token, onUnlocked }) {
+  const [code, setCode] = useState(null) // { code, expires_at }
+  const [svg, setSvg] = useState('')
+  const [error, setError] = useState('')
+  const [round, setRound] = useState(0)
+
+  useEffect(() => {
+    let alive = true
+    tabletApi.qrUnlockStart(token)
+      .then(async (next) => {
+        if (!alive) return
+        const { default: QRCode } = await import('qrcode')
+        const url = `${window.location.origin}/tafi-app?unlock=${encodeURIComponent(next.code)}`
+        const image = await QRCode.toString(url, { type: 'svg', errorCorrectionLevel: 'L', margin: 2 }) // big blocks: easy to read off a screen
+        if (!alive) return
+        setCode(next)
+        setSvg(image)
+        setError('')
+      })
+      .catch((err) => alive && setError(err.message))
+    return () => { alive = false }
+  }, [token, round])
+
+  useEffect(() => {
+    if (!code) return undefined
+    let alive = true
+    const timer = window.setInterval(async () => {
+      try {
+        const result = await tabletApi.qrUnlockPoll(token, code.code)
+        if (!alive) return
+        if (result?.status === 'approved') {
+          window.clearInterval(timer)
+          onUnlocked(result)
+        } else if (result?.status === 'expired') {
+          window.clearInterval(timer)
+          setSvg('')
+          setRound((n) => n + 1) // a fresh code
+        }
+      } catch {
+        // offline for a moment: keep trying
+      }
+    }, 2000)
+    return () => { alive = false; window.clearInterval(timer) }
+  }, [token, code, onUnlocked])
+
+  return (
+    <div className="flex items-center gap-4 rounded-2xl bg-brand-50 p-4 ring-1 ring-brand-100">
+      <div className="grid size-36 shrink-0 place-items-center rounded-2xl bg-white p-2 ring-1 ring-slate-200">
+        {svg
+          // eslint-disable-next-line react/no-danger -- SVG made by the qrcode library from our own URL
+          ? <div className="size-full [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: svg }} aria-label="Unlock QR code" />
+          : error ? <QrCode className="size-10 text-slate-300" /> : <Loader2 className="size-8 animate-spin text-slate-400" />}
+      </div>
+      <div className="min-w-0 text-sm">
+        <p className="font-semibold text-slate-900">Unlock with your phone</p>
+        <p className="mt-1 text-slate-600">Open the <b>TAFI Admin app</b> and tap <b>Unlock a tablet</b>, then scan this code. The tablet unlocks by itself.</p>
+        {error
+          ? <p className="mt-2 text-xs text-rose-600">{error} <button type="button" className="underline" onClick={() => setRound((n) => n + 1)}>Try again</button></p>
+          : <p className="mt-2 text-xs text-slate-500">A new code appears every 2 minutes.</p>}
+      </div>
+    </div>
+  )
 }
 
 function UnlockForm({ token, onUnlocked }) {
@@ -47,6 +113,10 @@ function UnlockForm({ token, onUnlocked }) {
           Enrolling faces needs the Branch Admin or Store Manager of this branch (or TAFI Admin). Use your own email and
           password. The tablet locks itself again after 10 minutes without use.
         </p>
+      </div>
+      <QrUnlock token={token} onUnlocked={onUnlocked} />
+      <div className="flex items-center gap-3 text-xs text-slate-400">
+        <span className="h-px flex-1 bg-slate-200" /> or use your email and password <span className="h-px flex-1 bg-slate-200" />
       </div>
       <Alert>{error}</Alert>
       <Field label="Your email" htmlFor="mgr-email">
