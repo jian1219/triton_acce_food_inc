@@ -13,6 +13,7 @@ import { controlApi, generatePassword, passwordProblem } from '../../lib/control
 import { ROLE_LABEL } from '../../lib/session'
 import AttendanceScans from './Attendance_Scans'
 import RemoteEnrollment from './Remote_Enrollment'
+import BulkEmployeeAccounts from './Bulk_Employee_Accounts'
 
 const ROLE_META = {
   super_admin: { icon: Crown, tone: 'violet' },
@@ -629,6 +630,7 @@ export default function ControlCenter() {
   const [query, setQuery] = useState('')
   const [roleFilter, setRoleFilter] = useState('all')
   const [accountModal, setAccountModal] = useState(null)
+  const [bulkOpen, setBulkOpen] = useState(false)
   const [resetFor, setResetFor] = useState(null)
   const [branchModal, setBranchModal] = useState(null)
   const [confirm, setConfirm] = useState(null)
@@ -790,6 +792,7 @@ export default function ControlCenter() {
             <p className="text-xs text-slate-500">Super Admin · Triton ACCE Food Inc.</p>
           </div>
           <Button tone="subtle" icon={RefreshCw} onClick={load} loading={loading} className="hidden sm:inline-flex">Refresh</Button>
+          {section === 'accounts' && <Button tone="subtle" icon={Users} onClick={() => setBulkOpen(true)} className="hidden sm:inline-flex">Add many employees</Button>}
           {section === 'accounts' && <Button tone="subtle" icon={IdCard} onClick={() => setAccountModal({ mode: 'create', presetRole: 'employee' })} className="hidden sm:inline-flex">Add employee</Button>}
           {section === 'accounts' && <Button icon={Plus} onClick={() => setAccountModal({ mode: 'create' })}>Add person</Button>}
           {section === 'branches' && <Button icon={Plus} onClick={() => setBranchModal({ branch: null })}>Add branch</Button>}
@@ -935,6 +938,14 @@ export default function ControlCenter() {
           )}
         </main>
       </div>
+
+      <BulkEmployeeAccounts
+        open={bulkOpen}
+        branches={data.branches}
+        existingEmails={data.accounts.map((a) => a.email).filter(Boolean)}
+        onClose={() => setBulkOpen(false)}
+        onDone={onSaved}
+      />
 
       <AccountModal
         open={Boolean(accountModal)}
