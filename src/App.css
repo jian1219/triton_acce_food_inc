@@ -23775,3 +23775,36 @@ button.bei-chip.is-action:hover { background: rgba(255, 255, 255, 0.18); }
   border-radius: inherit;
   object-fit: cover;
 }
+
+/* Attendance tables (weekly and monthly, TAFI Admin and Branch Admin): No. and Employee name stay
+   on the left while the days scroll sideways. Collapsed borders do not move with sticky cells, so
+   the right edge is drawn with a shadow. */
+.attendance-table .attendance-sticky-no,
+.attendance-table .attendance-sticky-name {
+  position: sticky;
+  z-index: 2;
+}
+
+.attendance-table .attendance-sticky-no {
+  left: 0;
+  box-shadow: inset 1px 0 0 #4b5563;
+  width: 48px;
+  min-width: 48px;
+  max-width: 48px;
+}
+
+.attendance-table .attendance-sticky-name {
+  left: 48px;
+  box-shadow: inset -1px 0 0 #4b5563, 6px 0 8px -6px rgba(15, 23, 42, 0.35);
+}
+
+.attendance-table thead .attendance-sticky-no,
+.attendance-table thead .attendance-sticky-name {
+  z-index: 3;
+  background: #eeeeee;
+}
+
+.attendance-table tbody .attendance-sticky-no,
+.attendance-table tbody .attendance-sticky-name {
+  background: #f6f8fa;
+}

@@ -853,8 +853,8 @@ export default function BranchAttendanceMonitoring({ branchName = 'Bansasi Branc
                   </colgroup>
                   <thead>
                     <tr>
-                      <th>No.</th>
-                      <th>Employee name</th>
+                      <th className="attendance-sticky-no">No.</th>
+                      <th className="attendance-sticky-name">Employee name</th>
                       <th>Employee ID</th>
                       {selectedWeek.days.map(({ day, date: weekDate }) => (
                         <th
@@ -883,8 +883,8 @@ export default function BranchAttendanceMonitoring({ branchName = 'Bansasi Branc
 
                       return (
                         <tr key={employee.id}>
-                          <td>{employee.no}</td>
-                          <td className="attendance-employee-name">{employee.name}</td>
+                          <td className="attendance-sticky-no">{employee.no}</td>
+                          <td className="attendance-employee-name attendance-sticky-name">{employee.name}</td>
                           <td>{employee.id}</td>
                           {weekDays.map((value, index) => (
                             <td
@@ -958,8 +958,8 @@ export default function BranchAttendanceMonitoring({ branchName = 'Bansasi Branc
               </colgroup>
               <thead>
                 <tr>
-                  <th rowSpan="2">No.</th>
-                  <th rowSpan="2">Employee name</th>
+                  <th rowSpan="2" className="attendance-sticky-no">No.</th>
+                  <th rowSpan="2" className="attendance-sticky-name">Employee name</th>
                   <th rowSpan="2">Employee ID</th>
                   {Array.from({ length: daysInMonth }, (_, index) => index + 1).map((day) => (
                     <th key={`day-${day}`}>{day}</th>
@@ -978,8 +978,8 @@ export default function BranchAttendanceMonitoring({ branchName = 'Bansasi Branc
                 {monthRecords.map((employee) => {
                   return (
                     <tr key={employee.id}>
-                      <td>{employee.no}</td>
-                      <td className="attendance-employee-name">{employee.name}</td>
+                      <td className="attendance-sticky-no">{employee.no}</td>
+                      <td className="attendance-employee-name attendance-sticky-name">{employee.name}</td>
                       <td>{employee.id}</td>
                       {employee.days.map((value, index) => (
                         <td

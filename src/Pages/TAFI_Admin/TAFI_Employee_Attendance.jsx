@@ -1152,8 +1152,8 @@ export default function TafiEmployeeAttendance({ sessionToken, readOnly = false 
 								<table className="attendance-table weekly-attendance-table">
 									<thead>
 										<tr>
-											<th>No.</th>
-											<th>Employee name</th>
+											<th className="attendance-sticky-no">No.</th>
+											<th className="attendance-sticky-name">Employee name</th>
 											<th>Employee ID</th>
 											{selectedWeek.days.map(({ day, date }) => (
 												<th key={day}>
@@ -1166,8 +1166,8 @@ export default function TafiEmployeeAttendance({ sessionToken, readOnly = false 
 									<tbody>
 										{branchEmployees.map((employee, index) => (
 											<tr key={employee.id}>
-												<td>{index + 1}</td>
-												<td className="attendance-employee-name">{employee.name}</td>
+												<td className="attendance-sticky-no">{index + 1}</td>
+												<td className="attendance-employee-name attendance-sticky-name">{employee.name}</td>
 												<td>{employee.id}</td>
 												{selectedWeek.days.map(({ day }) => {
 													const record = selectedWeek.records.find((item) =>
@@ -1460,8 +1460,8 @@ export default function TafiEmployeeAttendance({ sessionToken, readOnly = false 
 							</colgroup>
 							<thead>
 								<tr>
-									<th rowSpan="2">No.</th>
-									<th rowSpan="2">Employee name</th>
+									<th rowSpan="2" className="attendance-sticky-no">No.</th>
+									<th rowSpan="2" className="attendance-sticky-name">Employee name</th>
 									<th rowSpan="2">Employee ID</th>
 									{Array.from({ length: monthDates.days }, (_, index) => (
 										<th key={`month-day-${index + 1}`}>{index + 1}</th>
@@ -1479,8 +1479,8 @@ export default function TafiEmployeeAttendance({ sessionToken, readOnly = false 
 							<tbody>
 								{monthRecords.map((employee) => (
 									<tr key={employee.id}>
-										<td>{employee.no}</td>
-										<td className="attendance-employee-name">{employee.name}</td>
+										<td className="attendance-sticky-no">{employee.no}</td>
+										<td className="attendance-employee-name attendance-sticky-name">{employee.name}</td>
 										<td>{employee.id}</td>
 										{employee.days.map((value, index) => (
 											<td
