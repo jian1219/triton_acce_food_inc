@@ -202,6 +202,152 @@ export async function downloadCashAdvanceForm(form) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Approved cash advance receipt: the employee shows it to the cashier to receive the money.
+// Half letter (5.5 × 8.5 in), portrait.
+// ---------------------------------------------------------------------------------------------
+const ONES = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve',
+  'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen']
+const TENS = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety']
+
+function belowThousand(n) {
+  const parts = []
+  if (n >= 100) parts.push(`${ONES[Math.floor(n / 100)]} Hundred`)
+  const rest = n % 100
+  if (rest >= 20) parts.push(TENS[Math.floor(rest / 10)] + (rest % 10 ? `-${ONES[rest % 10]}` : ''))
+  else if (rest) parts.push(ONES[rest])
+  return parts.join(' ')
+}
+
+// 1250.5 → "One Thousand Two Hundred Fifty Pesos and 50/100"
+export function pesosInWords(value) {
+  const amount = Math.round(Number(value ?? 0) * 100)
+  let whole = Math.floor(amount / 100)
+  const cents = amount % 100
+  if (!whole) return `Zero Pesos and ${String(cents).padStart(2, '0')}/100`
+  const groups = []
+  for (const scale of ['', 'Thousand', 'Million', 'Billion']) {
+    const chunk = whole % 1000
+    if (chunk) groups.unshift(`${belowThousand(chunk)}${scale ? ` ${scale}` : ''}`)
+    whole = Math.floor(whole / 1000)
+    if (!whole) break
+  }
+  return `${groups.join(' ')} Peso${amount >= 200 ? 's' : ''}${cents ? ` and ${String(cents).padStart(2, '0')}/100` : ' Only'}`
+}
+
+export async function downloadCashAdvanceReceipt(form) {
+  if (form.status !== 'approved') throw new Error('A receipt is available only after the cash advance is approved.')
+  const { jsPDF } = await import('jspdf')
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [139.7, 215.9] })
+  const signatures = await loadSignatures(form.signatures)
+  const pageWidth = doc.internal.pageSize.getWidth()
+  const x = 10
+  const width = pageWidth - 20
+  const center = pageWidth / 2
+
+  doc.setLineWidth(0.3)
+  doc.setDrawColor(20, 20, 20)
+  doc.rect(x - 4, 6, width + 8, 203.9)
+
+  doc.setFillColor(205, 205, 205)
+  doc.rect(x, 10, width, 17, 'F')
+  doc.setTextColor(20, 20, 20)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(15)
+  doc.text(COMPANY, center, 17.5, { align: 'center' })
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(10)
+  doc.text('CASH ADVANCE RELEASE RECEIPT', center, 23.5, { align: 'center' })
+
+  // APPROVED stamp
+  let y = 33
+  doc.setDrawColor(22, 128, 61)
+  doc.setTextColor(22, 128, 61)
+  doc.setLineWidth(0.8)
+  doc.roundedRect(center - 24, y, 48, 11, 2, 2)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(16)
+  doc.text('APPROVED', center, y + 8, { align: 'center' })
+  doc.setLineWidth(0.3)
+  doc.setDrawColor(20, 20, 20)
+  doc.setTextColor(20, 20, 20)
+  y += 18
+
+  const row = (label, value) => {
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(9)
+    doc.setTextColor(90, 90, 90)
+    doc.text(label, x, y)
+    doc.setTextColor(20, 20, 20)
+    doc.setFont('helvetica', 'bold')
+    const lines = doc.splitTextToSize(String(value ?? '') || '-', width - 36)
+    doc.text(lines.slice(0, 3), x + 36, y)
+    y += 5.5 + (Math.min(lines.length, 3) - 1) * 4.2
+  }
+  row('CA No.', form.ca_no)
+  row('Employee', form.employee_name ?? form.payee)
+  if (form.employee_code) row('Employee code', form.employee_code)
+  row('Branch', form.branch_name)
+  if (form.department) row('Department', form.department)
+  row('Date approved', form.approved_at ? stamp(form.approved_at) : '')
+  row('Purpose', form.purpose)
+
+  // Amount box
+  y += 2
+  doc.rect(x, y, width, 22)
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(9)
+  doc.text('Amount to release', center, y + 5.5, { align: 'center' })
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(18)
+  doc.text(money(form.amount), center, y + 13.5, { align: 'center' })
+  doc.setFont('helvetica', 'italic')
+  doc.setFontSize(8)
+  doc.text(doc.splitTextToSize(pesosInWords(form.amount), width - 6)[0], center, y + 19, { align: 'center' })
+  y += 30
+
+  const half = width / 2
+  const sign = (label, cx, { name, title, date, image }) => {
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(8.5)
+    doc.setTextColor(90, 90, 90)
+    doc.text(label, cx - half / 2 + 2, y)
+    doc.setTextColor(20, 20, 20)
+    const lineY = y + 13
+    drawSignature(doc, image, cx, lineY - 1.5, 40, 10)
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(8.5)
+    if (name) doc.text(doc.splitTextToSize(name.toUpperCase(), half - 6)[0], cx, lineY - 0.8, { align: 'center' })
+    doc.line(cx - half / 2 + 3, lineY, cx + half / 2 - 3, lineY)
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(7.5)
+    doc.text(title, cx, lineY + 3.8, { align: 'center' })
+    if (date) doc.text(date, cx, lineY + 7.3, { align: 'center' })
+  }
+  sign('Prepared by:', x + half / 2, {
+    name: form.prepared_by_name, title: 'Prepared', image: signatures.prepared,
+    date: form.prepared_at ? stamp(form.prepared_at) : '',
+  })
+  sign('Approved by:', x + half + half / 2, {
+    name: form.approved_by_name, title: 'Approved', image: signatures.approved,
+    date: form.approved_at ? stamp(form.approved_at) : '',
+  })
+  y += 33
+  sign('Received by:', x + half / 2, {
+    name: form.employee_name ?? form.payee, title: 'Employee signature / date', image: null,
+  })
+  sign('Released by:', x + half + half / 2, { name: '', title: 'Cashier signature / date', image: null })
+
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(7)
+  doc.setTextColor(110, 110, 110)
+  const note = 'Present this receipt to the cashier to receive the cash advance. The amount is deducted from your salary every payroll until fully paid.'
+  doc.text(doc.splitTextToSize(note, width), center, 196, { align: 'center' })
+  doc.text(`Generated from the Triton employee app on ${stamp(new Date().toISOString())}.`, center, 204, { align: 'center' })
+
+  doc.save(`${safeFileName('CA_Receipt', form.ca_no, form.payee)}.pdf`)
+}
+
+// ---------------------------------------------------------------------------------------------
 // Signatures and logo
 // ---------------------------------------------------------------------------------------------
 const LONG_BOND = [215.9, 330.2]

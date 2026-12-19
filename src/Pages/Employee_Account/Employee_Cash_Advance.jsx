@@ -1,11 +1,67 @@
-import { useState } from 'react'
-import { Download, Plus, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { BadgeCheck, Download, Plus, Receipt, X } from 'lucide-react'
 import { Alert, Badge, Button, Field, Input, inputClass } from '../../components/ui'
-import { downloadCashAdvanceForm } from '../../lib/requestForms'
+import { downloadCashAdvanceForm, downloadCashAdvanceReceipt, pesosInWords } from '../../lib/requestForms'
 import { LIVE } from '../../lib/liveUpdates'
 import { HEAD_OFFICE_BRANCH, cashAdvanceStatus, employeeApi, formatDate, peso, signRequest, workflowApi } from '../../lib/workflowApi'
 import SignatureField from '../../components/SignaturePad'
 import { Panel, Stat, useLoad } from './employeeUi'
+
+// Full-screen approved receipt the employee shows the cashier. The live clock shows it is open
+// now in the app, not an old screenshot.
+function ReceiptView({ request, profile, onClose, onDownload, downloading }) {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 1000)
+    const onKey = (event) => event.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => { window.clearInterval(timer); window.removeEventListener('keydown', onKey) }
+  }, [onClose])
+  const time = now.toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'Asia/Manila' })
+  const detail = (label, value) => value ? (
+    <div className="flex items-start justify-between gap-4 py-2">
+      <dt className="text-sm text-slate-500">{label}</dt>
+      <dd className="text-right text-sm font-semibold text-slate-900">{value}</dd>
+    </div>
+  ) : null
+
+  return (
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/70 p-4" role="dialog" aria-modal="true" aria-labelledby="ca-receipt-title">
+      <div className="mx-auto max-w-md overflow-hidden rounded-3xl bg-white shadow-xl">
+        <div className="bg-emerald-600 px-5 py-5 text-center text-white">
+          <BadgeCheck className="mx-auto size-10" aria-hidden="true" />
+          <p id="ca-receipt-title" className="mt-1 text-xl font-bold tracking-wide">CASH ADVANCE APPROVED</p>
+          <p className="text-xs opacity-90">Show this receipt to the cashier to receive the money</p>
+        </div>
+        <div className="px-5 py-4">
+          <div className="rounded-2xl bg-emerald-50 p-4 text-center ring-1 ring-emerald-200">
+            <p className="text-xs font-medium text-emerald-800">Amount to release</p>
+            <p className="mt-1 text-3xl font-bold tracking-tight text-emerald-900">{peso(request.amount)}</p>
+            <p className="mt-1 text-xs italic text-emerald-800">{pesosInWords(request.amount)}</p>
+          </div>
+          <dl className="mt-3 divide-y divide-slate-100">
+            {detail('CA No.', request.ca_no)}
+            {detail('Employee', request.employee_name ?? profile.name)}
+            {detail('Employee code', request.employee_code ?? profile.employee_code)}
+            {detail('Branch', request.branch_name ?? profile.branch_name)}
+            {detail('Purpose', request.purpose)}
+            {detail('Prepared by', request.prepared_by_name && `${request.prepared_by_name} · ${formatDate(request.prepared_at)}`)}
+            {detail('Approved by', request.approved_by_name)}
+            {detail('Approved on', formatDate(request.approved_at, { dateStyle: 'medium', timeStyle: 'short' }))}
+          </dl>
+          <p className="mt-3 flex items-center justify-center gap-2 rounded-2xl bg-slate-50 py-2 text-xs text-slate-600" aria-live="off">
+            <span className="size-2 animate-pulse rounded-full bg-emerald-500" aria-hidden="true" />
+            Live as of {time}
+          </p>
+          <div className="mt-4 flex gap-2">
+            <Button tone="subtle" icon={Download} className="flex-1" loading={downloading} onClick={onDownload}>Download PDF</Button>
+            <Button className="flex-1" onClick={onClose}>Close</Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
 
 function RequestForm({ profile, requesterRole, onDone, onCancel }) {
   const [amount, setAmount] = useState('')
@@ -68,6 +124,10 @@ export default function EmployeeCashAdvance({ profile, requesterRole = 'employee
   const requests = useLoad(async () => (await workflowApi.listCashAdvances() ?? []).filter((row) => row.employee_id === profile.id), [profile.id], { live: [LIVE.cashAdvances] })
   const [actionError, setActionError] = useState('')
   const [busyId, setBusyId] = useState('')
+  const [receiptId, setReceiptId] = useState('')
+  const receiptRequest = (requests.data ?? []).find((request) => request.id === receiptId && request.status === 'approved')
+  const downloadReceipt = (request) => run(`receipt-${request.id}`, async () =>
+    downloadCashAdvanceReceipt(await workflowApi.getCashAdvanceForm(request.id)))
 
   const balance = (loans.data ?? []).reduce((sum, loan) => sum + Number(loan.balance), 0)
   const hasOpen = (requests.data ?? []).some((request) => ['pending', 'prepared'].includes(request.status))
@@ -121,7 +181,18 @@ export default function EmployeeCashAdvance({ profile, requesterRole = 'employee
                         {request.status === 'rejected' && <p className="text-rose-600">Denied by {request.rejected_by_name}: {request.rejection_reason}</p>}
                         {request.status === 'approved' && <p>Balance left: <strong className="text-slate-700">{peso(request.loan_balance)}</strong></p>}
                       </div>
-                      <div className="mt-3 flex gap-2">
+                      {request.status === 'approved' && (
+                        <div className="mt-3 flex gap-2">
+                          <Button icon={Receipt} className="flex-1 px-3 py-2 text-xs" onClick={() => setReceiptId(request.id)}>
+                            Show receipt
+                          </Button>
+                          <Button tone="subtle" icon={Download} className="flex-1 px-3 py-2 text-xs" loading={busyId === `receipt-${request.id}`}
+                            onClick={() => downloadReceipt(request)}>
+                            Download receipt
+                          </Button>
+                        </div>
+                      )}
+                      <div className="mt-2 flex gap-2">
                         <Button tone="subtle" icon={Download} className="flex-1 px-3 py-2 text-xs" loading={busyId === `pdf-${request.id}`}
                           onClick={() => run(`pdf-${request.id}`, async () => downloadCashAdvanceForm(await workflowApi.getCashAdvanceForm(request.id)))}>
                           CA form
@@ -143,6 +214,16 @@ export default function EmployeeCashAdvance({ profile, requesterRole = 'employee
               </ul>
             )}
       </Panel>
+
+      {receiptRequest && (
+        <ReceiptView
+          request={receiptRequest}
+          profile={profile}
+          onClose={() => setReceiptId('')}
+          onDownload={() => downloadReceipt(receiptRequest)}
+          downloading={busyId === `receipt-${receiptRequest.id}`}
+        />
+      )}
 
       <Panel title="Deduction history">
         {loans.loading ? <p className="text-sm text-slate-500">Loading…</p>
