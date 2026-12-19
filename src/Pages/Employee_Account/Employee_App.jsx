@@ -11,6 +11,7 @@ import EmployeeLeave from './Employee_Leave'
 import EmployeeProfile from './Employee_Profile'
 import { useLoad } from './employeeUi'
 import PhoneMenu from '../../components/PhoneMenu'
+import CameraButton from '../../components/WatermarkCamera'
 import { QrGate, ScanQrButton } from '../../components/QrSignIn'
 
 const TABS = [
@@ -62,6 +63,7 @@ function EmployeeShell() {
           <BrandMark size="sm" />
           <div className="flex min-w-0 items-center gap-2">
             <span className="rounded-full bg-white/10 px-3 py-1 text-[11px] text-brand-50/90">{data.branch_name}</span>
+            <CameraButton />
             <PhoneMenu />
           </div>
         </div>

@@ -19,6 +19,7 @@ import TafiAppRoyalty from './TAFI_App_Royalty'
 import TafiAppFaces from './TAFI_App_Faces'
 import { useRoyaltyMonths } from './royaltyData'
 import PhoneMenu from '../../components/PhoneMenu'
+import CameraButton from '../../components/WatermarkCamera'
 import { QrScanner } from '../../components/QrSignIn'
 import { supabase } from '../../lib/client'
 
@@ -260,6 +261,7 @@ export function TafiAppShell() {
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] text-brand-50/90">
               <Building2 className="size-3" /> Head office
             </span>
+            <CameraButton canSeeOthers />
             <PhoneMenu />
           </div>
         </div>

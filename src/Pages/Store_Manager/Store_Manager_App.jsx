@@ -16,6 +16,7 @@ import { getBranchEmployees } from '../Branch_admin/branchEmployees'
 import AnnouncementsPanel from '../../components/PhoneAnnouncements'
 import { LIVE } from '../../lib/liveUpdates'
 import PhoneMenu from '../../components/PhoneMenu'
+import CameraButton from '../../components/WatermarkCamera'
 
 const TABS = [
   { id: 'home', label: 'Home', icon: Home, title: 'Home' },
@@ -299,6 +300,7 @@ export default function StoreManagerPhoneApp() {
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] text-brand-50/90">
               <Store className="size-3" /> {profile?.branch_name}
             </span>
+            <CameraButton canSeeOthers />
             <PhoneMenu />
           </div>
         </div>

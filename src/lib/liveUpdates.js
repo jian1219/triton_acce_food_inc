@@ -21,6 +21,7 @@ export const LIVE = {
   orderSlipReadings: 'branch_order_slip_reading',
   employeePhotos: 'employee_profile_photo',
   faceTemplates: 'branch_employee_face_template',
+  cameraPhotos: 'app_camera_photo',
 }
 
 const EVERYTHING = '*'
