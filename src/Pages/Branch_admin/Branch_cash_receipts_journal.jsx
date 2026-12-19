@@ -632,7 +632,7 @@ export default function BranchCashReceiptsJournal({
           hidden={canManageEntries && activePageSection !== 'entry'}
         >
           <form
-            className={`branch-cdj-form crj-entry-form${canManageEntries ? '' : ' accountant-crj-edit-dialog'}`}
+            className={`branch-cdj-form crj-entry-form fm-theme${canManageEntries ? ' fm-card' : ' accountant-crj-edit-dialog'}`}
             role={canManageEntries ? undefined : 'dialog'}
             aria-modal={canManageEntries ? undefined : 'true'}
             aria-labelledby={canManageEntries ? undefined : 'accountant-crj-edit-title'}
@@ -881,7 +881,7 @@ export default function BranchCashReceiptsJournal({
         hidden={activePageSection !== 'targets'}
       >
         {canManageTargets && (
-          <form className="crj-target-form" onSubmit={handleTargetSubmit}>
+          <form className="crj-target-form fm-theme fm-card" onSubmit={handleTargetSubmit}>
             <label className="branch-cdj-field">
               <span>Target date</span>
               <input

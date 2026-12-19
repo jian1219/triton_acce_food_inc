@@ -1,8 +1,9 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
-import { Pencil, Plus, ReceiptText, Trash2, X } from 'lucide-react'
+import { Pencil, Plus, ReceiptText, Trash2 } from 'lucide-react'
 import { ExpenseSnapshot, FinanceBranchHero } from '../../components/financeWorkspace'
 import { ExpenseMonthlySummary } from '../../components/monthlySummary'
 import { useConfirm } from '../../lib/ConfirmationContext'
+import FormModal from '../../components/FormModal'
 import {
   listAccountantBranchDailySummaryCDJ,
   listAccountantBranchCDJEntries,
@@ -550,34 +551,15 @@ export default function AccountantBranchCDJ({
             <p className="cash-advance-message" role="status">{journalActionMessage}</p>
           )}
           {editingEntryId && (
-            <div className="accountant-cdj-edit-backdrop">
-              <section
-                className="accountant-cdj-edit-dialog"
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="accountant-cdj-edit-title"
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape' && !isSavingEntry) handleCancelEdit()
-                }}
-              >
-                <header className="accountant-cdj-edit-heading">
-                  <div>
-                    <p className="employee-info-eyebrow">{selectedBranch.branch_name}</p>
-                    <h4 id="accountant-cdj-edit-title">{isAddingEntry ? 'Add Expense' : 'Edit Cash Disbursement Entry'}</h4>
-                  </div>
-                  <button
-                    type="button"
-                    className="accountant-cdj-edit-close"
-                    aria-label="Close edit dialog"
-                    onClick={handleCancelEdit}
-                    disabled={isSavingEntry}
-                    autoFocus
-                  >
-                    <X size={18} aria-hidden="true" />
-                  </button>
-                </header>
+            <FormModal
+              title={isAddingEntry ? 'Add expense' : 'Edit cash disbursement entry'}
+              subtitle={`${selectedBranch.branch_name} · Cash Disbursement Journal`}
+              icon={ReceiptText}
+              size="lg"
+              busy={isSavingEntry}
+              onClose={handleCancelEdit}
+            >
                 {journalActionError && <p className="cash-advance-message error" role="alert">{journalActionError}</p>}
-                {journalActionMessage && <p className="cash-advance-message" role="status">{journalActionMessage}</p>}
                 <form className="branch-cdj-form" onSubmit={handleSaveEdit}>
               <label className="branch-cdj-field">
                 <span>Date</span>
@@ -668,17 +650,18 @@ export default function AccountantBranchCDJ({
                   {formatCurrency(paymentFields.reduce((total, { name }) => total + (Number(editForm[name]) || 0), 0))}
                 </strong>
               </div>
-              <button type="submit" disabled={isSavingEntry || Boolean(deletingEntryId)}>
-                {isSavingEntry
-                  ? (isAddingEntry ? 'Saving…' : 'Updating…')
-                  : (isAddingEntry ? 'Save Expense' : 'Update Entry')}
-              </button>
-              <button type="button" disabled={isSavingEntry || Boolean(deletingEntryId)} onClick={handleCancelEdit}>
-                Cancel
-              </button>
+              <div className="fm-actions">
+                <button type="button" disabled={isSavingEntry || Boolean(deletingEntryId)} onClick={handleCancelEdit}>
+                  Cancel
+                </button>
+                <button type="submit" disabled={isSavingEntry || Boolean(deletingEntryId)}>
+                  {isSavingEntry
+                    ? (isAddingEntry ? 'Saving…' : 'Updating…')
+                    : (isAddingEntry ? 'Save Expense' : 'Update Entry')}
+                </button>
+              </div>
                 </form>
-              </section>
-            </div>
+            </FormModal>
           )}
 
           <div

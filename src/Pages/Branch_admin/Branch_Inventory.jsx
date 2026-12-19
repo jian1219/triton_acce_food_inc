@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useConfirm } from '../../lib/ConfirmationContext'
-import { Plus, Trash2, X } from 'lucide-react'
+import { PackagePlus, Plus, Trash2 } from 'lucide-react'
+import FormModal from '../../components/FormModal'
 import {
 	addBranchInventoryRefItem,
 	addBranchLocalInventoryItem,
@@ -565,7 +566,7 @@ export default function BranchInventory({ branchName = 'Branch', branchAdmin }) 
 							</button>
 						</p>
 					)}
-					{mainInventoryActionError && (
+					{mainInventoryActionError && !isMainInventoryItemFormOpen && (
 						<p className="accountant-inventory-error" role="alert">
 							{mainInventoryActionError}
 						</p>
@@ -586,23 +587,29 @@ export default function BranchInventory({ branchName = 'Branch', branchAdmin }) 
 							aria-controls="branch-main-inventory-add-form"
 							disabled={isAddingMainInventoryItem}
 							onClick={() => {
-								setIsMainInventoryItemFormOpen((current) => !current)
+								setIsMainInventoryItemFormOpen(true)
 								setMainInventoryActionError('')
 								setMainInventoryActionMessage('')
 							}}
 						>
-							{isMainInventoryItemFormOpen
-								? <X size={16} aria-hidden="true" />
-								: <Plus size={16} aria-hidden="true" />}
-							{isMainInventoryItemFormOpen ? 'Close form' : 'Add Item'}
+							<Plus size={16} aria-hidden="true" />
+							Add Item
 						</button>
 					</div>
 					{isMainInventoryItemFormOpen && (
+						<FormModal
+							title="Add inventory item"
+							subtitle="Add an item to this branch's main inventory."
+							icon={PackagePlus}
+							busy={isAddingMainInventoryItem}
+							onClose={() => setIsMainInventoryItemFormOpen(false)}
+						>
 						<form
 							id="branch-main-inventory-add-form"
 							className="tafi-stock-inventory-filters accountant-inventory-ref-form branch-main-inventory-add-form"
 							onSubmit={addMainInventoryItem}
 						>
+							{mainInventoryActionError && <p className="accountant-inventory-error" role="alert">{mainInventoryActionError}</p>}
 							<label>
 								<span>Stock no.</span>
 								<input
@@ -671,6 +678,9 @@ export default function BranchInventory({ branchName = 'Branch', branchAdmin }) 
 								/>
 							</label>
 							<div className="branch-main-inventory-add-actions">
+								<button type="button" onClick={() => setIsMainInventoryItemFormOpen(false)} disabled={isAddingMainInventoryItem}>
+									Cancel
+								</button>
 								<button
 									type="submit"
 									className="accountant-inventory-submit"
@@ -680,6 +690,7 @@ export default function BranchInventory({ branchName = 'Branch', branchAdmin }) 
 								</button>
 							</div>
 						</form>
+						</FormModal>
 					)}
 					{isLoading ? (
 						<p className="accountant-inventory-empty" role="status">Loading branch inventory...</p>
@@ -801,7 +812,7 @@ export default function BranchInventory({ branchName = 'Branch', branchAdmin }) 
 						Ref items can only be deleted when Available is 0. Scan out any remaining Ref stock first.
 					</p>
 					<form
-						className="tafi-stock-inventory-filters accountant-inventory-ref-form"
+						className="tafi-stock-inventory-filters accountant-inventory-ref-form fm-theme fm-card"
 						onSubmit={addRefInventoryItem}
 					>
 						<label>

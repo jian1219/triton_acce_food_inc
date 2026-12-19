@@ -372,7 +372,7 @@ export default function TafiCashAdvance({ sessionToken, readOnly = false }) {
 				</label>
 			</header>
 
-			{!readOnly && <form className="cash-advance-form" onSubmit={handleCreateAdvance}>
+			{!readOnly && <form className="cash-advance-form fm-theme fm-card" onSubmit={handleCreateAdvance}>
 				<label>
 					<span>Employee</span>
 					<select

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Pencil, Trash2 } from 'lucide-react'
 import { useConfirm } from '../../lib/ConfirmationContext'
+import FormModal from '../../components/FormModal'
 import {
   createBranchHdmfLoan,
   createBranchHdmfPayment,
@@ -504,7 +505,7 @@ export default function BranchOtherDeduction({
         <>
       <section className="other-deduction-panel">
         <h4>Record an HDMF loan</h4>
-        <form className="other-deduction-form" onSubmit={handleCreateLoan}>
+        <form className="other-deduction-form fm-theme fm-card" onSubmit={handleCreateLoan}>
           <label>
             <span>Employee</span>
             <select
@@ -539,7 +540,7 @@ export default function BranchOtherDeduction({
       <section className="other-deduction-panel">
         <h4>Record an HDMF repayment for a payroll {periodWord}</h4>
         <p className="other-deduction-help">The employee may pay a chosen weekly amount or the full remaining balance. A loan cannot be overpaid.</p>
-        <form className="other-deduction-form" onSubmit={handleCreatePayment}>
+        <form className="other-deduction-form fm-theme fm-card" onSubmit={handleCreatePayment}>
           <label>
             <span>Open HDMF loan</span>
             <select
@@ -697,7 +698,7 @@ export default function BranchOtherDeduction({
             <p className="other-deduction-help">
               Enter the date and minutes of undertime. The deduction is calculated as daily rate ÷ 8 ÷ 60 × undertime minutes.
             </p>
-            <form className="other-deduction-form" onSubmit={handleSaveUndertime}>
+            <form className="other-deduction-form fm-theme fm-card" onSubmit={handleSaveUndertime}>
               <label>
                 <span>Employee</span>
                 <select
@@ -825,7 +826,7 @@ export default function BranchOtherDeduction({
             <p className="other-deduction-help">
               Add a description and amount for the selected employee and payroll {periodWord}. Each saved entry appears in payroll under Others.
             </p>
-            <form className="other-deduction-form" onSubmit={handleSaveOtherDeduction}>
+            <form className="other-deduction-form fm-theme fm-card" onSubmit={handleSaveOtherDeduction}>
               <label>
                 <span>Employee</span>
                 <select
@@ -954,34 +955,14 @@ export default function BranchOtherDeduction({
         </>
       )}
       {editingOtherDeduction && (
-        <div
-          className="other-deduction-edit-backdrop"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !isSaving) setEditingOtherDeduction(null)
-          }}
+        <FormModal
+          title="Edit other deduction"
+          subtitle={`Update the employee, payroll ${periodWord}, description, or amount.`}
+          icon={Pencil}
+          busy={isSaving}
+          onClose={() => setEditingOtherDeduction(null)}
         >
-          <section
-            className="other-deduction-edit-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="other-deduction-edit-title"
-          >
-            <div className="other-deduction-edit-heading">
-              <div>
-                <h4 id="other-deduction-edit-title">Edit other deduction</h4>
-                <p>Update the employee, payroll {periodWord}, description, or amount.</p>
-              </div>
-              <button
-                type="button"
-                className="other-deduction-edit-close"
-                aria-label="Close edit form"
-                disabled={isSaving}
-                onClick={() => setEditingOtherDeduction(null)}
-              >
-                ×
-              </button>
-            </div>
-            <form className="other-deduction-form" onSubmit={handleSaveOtherDeduction}>
+            <form className="other-deduction-form fm-theme" onSubmit={handleSaveOtherDeduction}>
               <label>
                 <span>Employee</span>
                 <select
@@ -1038,8 +1019,7 @@ export default function BranchOtherDeduction({
                 </button>
               </div>
             </form>
-          </section>
-        </div>
+        </FormModal>
       )}
     </section>
   )

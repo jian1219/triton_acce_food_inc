@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Pencil, Plus, ReceiptText, Trash2, X } from 'lucide-react'
+import { Pencil, Plus, ReceiptText, Trash2 } from 'lucide-react'
 import { ExpenseSnapshot, FinanceBranchHero } from '../../components/financeWorkspace'
 import { useConfirm } from '../../lib/ConfirmationContext'
+import FormModal from '../../components/FormModal'
 import {
   createAccountantTafiCDJEntry,
   deleteAccountantTafiCDJEntry,
@@ -338,57 +339,30 @@ export default function AccountantTafiCDJ({
           aria-expanded={isFormOpen}
           aria-controls="tafi-cdj-entry-form"
           onClick={() => {
-            setIsFormOpen((isOpen) => !isOpen)
+            setForm(createEmptyEntry())
+            setIsFormOpen(true)
             setError('')
             setMessage('')
-            if (isFormOpen) setForm(createEmptyEntry())
           }}
         >
-          {isFormOpen
-            ? <X size={17} aria-hidden="true" />
-            : <Plus size={17} aria-hidden="true" />}
-          {isFormOpen ? 'Close form' : 'Add CDJ Entry'}
+          <Plus size={17} aria-hidden="true" />
+          Add CDJ Entry
         </button>}
       >
         <ExpenseSnapshot entries={entries} isLoading={status === 'loading'} />
       </FinanceBranchHero>
 
-      {!readOnly && <div
-        className={editingEntryId ? 'accountant-cdj-edit-backdrop' : ''}
-        hidden={!isFormOpen && !editingEntryId}
+      {!readOnly && (isFormOpen || editingEntryId) && (
+      <FormModal
+        title={editingEntryId ? 'Edit TAFI cash disbursement entry' : 'New TAFI cash disbursement entry'}
+        subtitle="TAFI Cash Disbursement Journal"
+        icon={ReceiptText}
+        size="lg"
+        busy={isSaving}
+        onClose={editingEntryId ? cancelEdit : () => { setIsFormOpen(false); setForm(createEmptyEntry()) }}
       >
-      <form
-        id="tafi-cdj-entry-form"
-        className={`branch-cdj-form${editingEntryId ? ' accountant-cdj-edit-dialog' : ''}`}
-        role={editingEntryId ? 'dialog' : undefined}
-        aria-modal={editingEntryId ? 'true' : undefined}
-        aria-labelledby={editingEntryId ? 'accountant-tafi-cdj-edit-title' : undefined}
-        hidden={!isFormOpen && !editingEntryId}
-        onKeyDown={(event) => {
-          if (editingEntryId && event.key === 'Escape' && !isSaving) cancelEdit()
-        }}
-        onSubmit={handleSubmit}
-      >
-        {editingEntryId && (
-          <header className="accountant-cdj-edit-heading">
-            <div>
-              <p className="employee-info-eyebrow">TAFI</p>
-              <h4 id="accountant-tafi-cdj-edit-title">Edit TAFI Cash Disbursement Entry</h4>
-            </div>
-            <button
-              type="button"
-              className="accountant-cdj-edit-close"
-              aria-label="Close TAFI Cash Disbursement Journal edit dialog"
-              onClick={cancelEdit}
-              disabled={isSaving}
-              autoFocus
-            >
-              <X size={18} aria-hidden="true" />
-            </button>
-          </header>
-        )}
-        {editingEntryId && error && <p className="cash-advance-message error" role="alert">{error}</p>}
-        {editingEntryId && message && <p className="cash-advance-message" role="status">{message}</p>}
+      <form id="tafi-cdj-entry-form" className="branch-cdj-form" onSubmit={handleSubmit}>
+        {error && <p className="cash-advance-message error" role="alert">{error}</p>}
         <label className="branch-cdj-field">
           <span>Date</span>
           <input
@@ -474,26 +448,27 @@ export default function AccountantTafiCDJ({
           <span>Total</span>
           <strong>{formatCurrency(total)}</strong>
         </div>
-        <button type="submit" disabled={isSaving || Boolean(deletingEntryId) || status !== 'ready'}>
-          {isSaving ? (editingEntryId ? 'Updating…' : 'Saving…') : (editingEntryId ? 'Update Entry' : 'Save Entry')}
-        </button>
-        {editingEntryId && (
+        <div className="fm-actions">
           <button
             type="button"
             disabled={isSaving || Boolean(deletingEntryId)}
-            onClick={cancelEdit}
+            onClick={editingEntryId ? cancelEdit : () => { setIsFormOpen(false); setForm(createEmptyEntry()) }}
           >
             Cancel
           </button>
-        )}
+          <button type="submit" disabled={isSaving || Boolean(deletingEntryId) || status !== 'ready'}>
+            {isSaving ? (editingEntryId ? 'Updating…' : 'Saving…') : (editingEntryId ? 'Update Entry' : 'Save Entry')}
+          </button>
+        </div>
       </form>
-      </div>}
+      </FormModal>
+      )}
 
       {status === 'loading' && (
         <p className="cash-advance-message" role="status">Loading TAFI Cash Disbursement Journal…</p>
       )}
-      {!(editingEntryId && !readOnly) && error && <p className="cash-advance-message error" role="alert">{error}</p>}
-      {!(editingEntryId && !readOnly) && message && <p className="cash-advance-message" role="status">{message}</p>}
+      {!(editingEntryId || isFormOpen) && error && <p className="cash-advance-message error" role="alert">{error}</p>}
+      {message && <p className="cash-advance-message" role="status">{message}</p>}
 
       <div className="cash-advance-history-heading">
         <div>

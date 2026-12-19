@@ -219,7 +219,7 @@ export default function BranchAdminRefundReplacement({ branchName = 'Branch', br
       {error && <p className="cash-advance-message error" role="alert">{error}</p>}
       {message && <p className="cash-advance-message" role="status">{message}</p>}
 
-      <form className="branch-cdj-form" onSubmit={handleSubmit}>
+      <form className="branch-cdj-form fm-theme fm-card" onSubmit={handleSubmit}>
         <label className="branch-cdj-field">
           <span>Date</span>
           <input

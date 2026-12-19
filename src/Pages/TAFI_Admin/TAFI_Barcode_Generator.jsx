@@ -123,7 +123,7 @@ export default function TafiBarcodeGenerator({ stockItems, barcodeScans }) {
 				</div>
 			</div>
 
-			<form className="accountant-inventory-form barcode-generator-form" onSubmit={handleGenerate}>
+			<form className="accountant-inventory-form barcode-generator-form fm-theme fm-card" onSubmit={handleGenerate}>
 				<label>
 					<span>Barcode value source</span>
 					<select value={barcodeMode} onChange={(event) => setBarcodeMode(event.target.value)}>

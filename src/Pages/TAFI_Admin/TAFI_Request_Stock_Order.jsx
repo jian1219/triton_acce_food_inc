@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Check, Download, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react'
+import { Check, Download, Hash, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react'
+import FormModal from '../../components/FormModal'
 import { useConfirm } from '../../lib/ConfirmationContext'
 import {
 	addTafiAdminStockRequestPreparationItem,
@@ -1931,7 +1932,7 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 							type="button"
 							className={`accountant-inventory-add-toggle${isHoitfNumberFormOpen ? ' open' : ''}`}
 							onClick={() => {
-								setIsHoitfNumberFormOpen((isOpen) => !isOpen)
+								setIsHoitfNumberFormOpen(true)
 								setNextHoitfNumberDraft(nextHoitfNumber)
 								setHoitfNumberError('')
 							}}
@@ -1939,15 +1940,24 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 							aria-controls="tafi-hoitf-number-form"
 							disabled={isSavingHoitfNumber || isLoadingHoitfNumbers}
 						>
-							{isHoitfNumberFormOpen ? 'Cancel' : 'Set Next No.'}
+							Set Next No.
 						</button>
 					</div>
 					{isHoitfNumberFormOpen && (
+						<FormModal
+							title="Set the next HOITF No."
+							subtitle="The next Inventory Transfer Form gets this number, in the format year-number (e.g. 2026-40)."
+							icon={Hash}
+							size="sm"
+							busy={isSavingHoitfNumber}
+							onClose={() => setIsHoitfNumberFormOpen(false)}
+						>
 						<form
 							id="tafi-hoitf-number-form"
 							className="tafi-stock-hoitf-number-form"
 							onSubmit={handleSetNextHoitfNumber}
 						>
+							{hoitfNumberError && <p className="accountant-inventory-error" role="alert">{hoitfNumberError}</p>}
 							<label htmlFor="tafi-next-hoitf-number">
 								<span>Next HOITF No.</span>
 								<input
@@ -1961,16 +1971,20 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 									required
 								/>
 							</label>
-							<button
-								type="submit"
-								className="accountant-inventory-submit"
-								disabled={isSavingHoitfNumber}
-							>
-								{isSavingHoitfNumber ? 'Saving...' : 'Save next No.'}
-							</button>
+							<div className="fm-actions">
+								<button type="button" onClick={() => setIsHoitfNumberFormOpen(false)} disabled={isSavingHoitfNumber}>Cancel</button>
+								<button
+									type="submit"
+									className="accountant-inventory-submit"
+									disabled={isSavingHoitfNumber}
+								>
+									{isSavingHoitfNumber ? 'Saving...' : 'Save next No.'}
+								</button>
+							</div>
 						</form>
+						</FormModal>
 					)}
-					{hoitfNumberError && (
+					{hoitfNumberError && !isHoitfNumberFormOpen && (
 						<p className="accountant-inventory-error" role="alert">{hoitfNumberError}</p>
 					)}
 					{isLoadingHoitfNumbers ? (
@@ -2262,7 +2276,7 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 											</label>
 											{addablePreparationStockItems.length ? (
 												<form
-													className="accountant-inventory-form tafi-stock-preparation-item-form"
+													className="accountant-inventory-form tafi-stock-preparation-item-form fm-theme fm-card"
 													onSubmit={handleAddPreparationItem}
 												>
 													<label>
@@ -2490,7 +2504,7 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 										{' · '}{scannedBarcodeItem.unit_of_measure}
 										{' · '}Barcode balance: {scannedBarcodeItem.barcode_available}
 									</p>
-									<form className="accountant-inventory-form tafi-stock-preparation-item-form" onSubmit={handleSavePreparedItem}>
+									<form className="accountant-inventory-form tafi-stock-preparation-item-form fm-theme fm-card" onSubmit={handleSavePreparedItem}>
 										<label>
 											<span>Quantity to prepare</span>
 											<input

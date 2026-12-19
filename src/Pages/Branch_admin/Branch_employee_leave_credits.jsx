@@ -422,7 +422,7 @@ export default function BranchEmployeeLeaveCredits({ branchName = 'Bansasi Branc
 				</>
 			) : activeTab === 'requests' ? (
 				<div className="leave-request-content">
-					<form className="leave-request-form" onSubmit={submitRequest}>
+					<form className="leave-request-form fm-theme fm-card" onSubmit={submitRequest}>
 						<div className="leave-request-form-heading">
 							<div>
 								<h4>File a leave request</h4>

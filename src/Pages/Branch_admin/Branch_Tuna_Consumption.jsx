@@ -67,7 +67,7 @@ function DayEntry({ date, products, dayRows, isSaving, onSave, onDirtyChange }) 
   }
 
   return (
-    <form className="tuna-entry" onSubmit={submit}>
+    <form className="tuna-entry fm-theme fm-card" onSubmit={submit}>
       <div className="tuna-entry-head">
         <div>
           <h3>{longDay(date)}</h3>

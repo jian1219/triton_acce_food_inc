@@ -245,7 +245,7 @@ export default function BranchCRJReceiptsUpload({
             <p>Choose the business date, then add one or more images.</p>
           </div>
         </div>
-        <form className="branch-crj-upload-form" onSubmit={handleSubmit}>
+        <form className="branch-crj-upload-form fm-theme fm-card" onSubmit={handleSubmit}>
           <label className="branch-crj-date-field">
             <span>Receipt date</span>
             <span className="branch-crj-date-input">

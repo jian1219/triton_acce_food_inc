@@ -224,7 +224,7 @@ export default function TafiPurchaseOrder({ sessionToken }) {
         </p>
       )}
 
-      <form className="tafi-purchase-order-form" onSubmit={handleDownload}>
+      <form className="tafi-purchase-order-form fm-theme fm-card" onSubmit={handleDownload}>
         <section className="tafi-purchase-order-panel" aria-labelledby="tafi-purchase-order-details">
           <h3 id="tafi-purchase-order-details">Purchase order details</h3>
           <div className="tafi-purchase-order-fields">

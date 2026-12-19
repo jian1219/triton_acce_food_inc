@@ -267,7 +267,7 @@ export default function BranchDeposit({
           aria-labelledby="deposit-entry-tab"
           hidden={activeSection !== 'entry'}
         >
-          <form className="deposit-entry-form" onSubmit={handleSubmit}>
+          <form className="deposit-entry-form fm-theme fm-card" onSubmit={handleSubmit}>
           <label>
             <span>Deposit date</span>
             <input

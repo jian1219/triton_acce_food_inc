@@ -87,7 +87,7 @@ function BillingEditor({ row, defaultRate, isSaving, saveProgress, error, sessio
 
   return (
     <div className="royalty-modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && !isBusy && onClose()}>
-      <form className="royalty-modal" role="dialog" aria-modal="true" aria-labelledby="royalty-modal-title" onSubmit={submit}>
+      <form className="royalty-modal fm-theme" role="dialog" aria-modal="true" aria-labelledby="royalty-modal-title" onSubmit={submit}>
         <header className="royalty-modal-head">
           <div>
             <p>{row.billing_id ? 'Edit billing' : 'New billing'}</p>

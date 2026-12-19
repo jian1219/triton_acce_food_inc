@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Download, History, Plus, X } from 'lucide-react'
+import { Download, History, PackagePlus, Plus, X } from 'lucide-react'
+import FormModal from '../../components/FormModal'
 import {
 	createAccountantInventoryInformation,
 	listAccountantBranchStockInventory,
@@ -299,19 +300,20 @@ export default function AccountantInventoryInformation({ sessionToken }) {
 						disabled={isSaving}
 						onClick={toggleForm}
 					>
-						{isFormOpen ? <X size={17} aria-hidden="true" /> : <Plus size={17} aria-hidden="true" />}
-						{isFormOpen ? 'Cancel' : 'Add'}
+						<Plus size={17} aria-hidden="true" />
+						Add
 					</button>
 				</div>
 				{isFormOpen && (
-					<>
-						<div className="accountant-inventory-heading">
-							<div>
-								<h2>Add inventory information</h2>
-								<p>Enter the stock details to add an item to the inventory list.</p>
-							</div>
-						</div>
+					<FormModal
+						title="Add inventory item"
+						subtitle="Enter the stock details to add an item to the inventory list."
+						icon={PackagePlus}
+						busy={isSaving}
+						onClose={toggleForm}
+					>
 						<form id="accountant-inventory-form" className="accountant-inventory-form" onSubmit={handleSubmit}>
+							{errorMessage && <p className="accountant-inventory-error" role="alert">{errorMessage}</p>}
 							<label>
 								<span>Stock no.</span>
 								<input name="stockNo" value={form.stockNo} onChange={handleChange} required />
@@ -332,14 +334,17 @@ export default function AccountantInventoryInformation({ sessionToken }) {
 								<span>Supplier</span>
 								<input name="supplier" value={form.supplier} onChange={handleChange} required />
 							</label>
-							<button type="submit" className="accountant-inventory-submit" disabled={isSaving}>
-								{isSaving ? 'Saving...' : 'Add inventory item'}
-							</button>
+							<div className="fm-actions">
+								<button type="button" onClick={toggleForm} disabled={isSaving}>Cancel</button>
+								<button type="submit" className="accountant-inventory-submit" disabled={isSaving}>
+									{isSaving ? 'Saving...' : 'Add inventory item'}
+								</button>
+							</div>
 						</form>
-					</>
+					</FormModal>
 				)}
 
-				{errorMessage && <p className="accountant-inventory-error" role="alert">{errorMessage}</p>}
+				{errorMessage && !isFormOpen && <p className="accountant-inventory-error" role="alert">{errorMessage}</p>}
 				{notice && <p className="accountant-inventory-notice" role="status">{notice}</p>}
 
 				{isLoading ? (

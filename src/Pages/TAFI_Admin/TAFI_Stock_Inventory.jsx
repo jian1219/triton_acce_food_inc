@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useConfirm } from '../../lib/ConfirmationContext'
-import { Check, Download, History, Pencil, Trash2, X } from 'lucide-react'
+import { Check, Download, History, PackagePlus, Pencil, ScanBarcode, Tags, Trash2, X } from 'lucide-react'
+import FormModal from '../../components/FormModal'
 import {
 	addTafiAdminManualStockInventory,
 	addTafiAdminManualBarcodeInventory,
@@ -1138,7 +1139,7 @@ export default function TafiStockInventory({ sessionToken }) {
 						onClick={toggleManualStockForm}
 						disabled={isSavingManualStock || isLoading || Boolean(loadError) || !stockItems.length}
 					>
-						{isManualStockFormOpen ? 'Cancel' : 'Add manually'}
+						+ Add manually
 					</button>
 					<button
 						type="button"
@@ -1157,14 +1158,15 @@ export default function TafiStockInventory({ sessionToken }) {
 				{stockExportError && <p className="accountant-inventory-error" role="alert">{stockExportError}</p>}
 
 				{isManualStockFormOpen && (
-					<>
-						<div className="accountant-inventory-heading">
-							<div>
-								<h2>Add stock manually</h2>
-								<p>Choose a stock item and enter the quantity to add. Barcode inventory is not required.</p>
-							</div>
-						</div>
+					<FormModal
+						title="Add stock manually"
+						subtitle="Choose a stock item and enter the quantity to add. Barcode inventory is not required."
+						icon={PackagePlus}
+						busy={isSavingManualStock}
+						onClose={toggleManualStockForm}
+					>
 						<form className="accountant-inventory-form" onSubmit={handleManualStockSubmit}>
+							{manualStockError && <p className="accountant-inventory-error" role="alert">{manualStockError}</p>}
 							<label>
 								<span>Stock no.</span>
 								<select
@@ -1208,17 +1210,20 @@ export default function TafiStockInventory({ sessionToken }) {
 									required
 								/>
 							</label>
-							<button
-								type="submit"
-								className="accountant-inventory-submit"
-								disabled={isSavingManualStock || !selectedManualStockItem}
-							>
-								{isSavingManualStock ? 'Saving...' : 'Add stock'}
-							</button>
+							<div className="fm-actions">
+								<button type="button" onClick={toggleManualStockForm} disabled={isSavingManualStock}>Cancel</button>
+								<button
+									type="submit"
+									className="accountant-inventory-submit"
+									disabled={isSavingManualStock || !selectedManualStockItem}
+								>
+									{isSavingManualStock ? 'Saving...' : 'Add stock'}
+								</button>
+							</div>
 						</form>
-					</>
+					</FormModal>
 				)}
-				{manualStockError && <p className="accountant-inventory-error" role="alert">{manualStockError}</p>}
+				{manualStockError && !isManualStockFormOpen && <p className="accountant-inventory-error" role="alert">{manualStockError}</p>}
 				{manualStockNotice && <p className="accountant-inventory-notice" role="status">{manualStockNotice}</p>}
 
 				{loadError && <p className="accountant-inventory-error" role="alert">{loadError}</p>}
@@ -1507,7 +1512,7 @@ export default function TafiStockInventory({ sessionToken }) {
 							type="button"
 							className={`accountant-inventory-add-toggle${isManualBarcodeFormOpen ? ' open' : ''}`}
 							onClick={() => {
-								setIsManualBarcodeFormOpen((isOpen) => !isOpen)
+								setIsManualBarcodeFormOpen(true)
 								setManualBarcodeError('')
 								setManualBarcodeNotice('')
 							}}
@@ -1515,7 +1520,7 @@ export default function TafiStockInventory({ sessionToken }) {
 							aria-controls="tafi-manual-barcode-form"
 							disabled={isSavingManualBarcode || isLoading || Boolean(loadError) || !stockItems.length}
 						>
-							{isManualBarcodeFormOpen ? 'Cancel' : 'Add manually'}
+							+ Add manually
 						</button>
 						<button
 							type="button"
@@ -1548,18 +1553,20 @@ export default function TafiStockInventory({ sessionToken }) {
 					<p className="accountant-inventory-error" role="alert">{barcodeExportError}</p>
 				)}
 				{isManualBarcodeFormOpen && (
-					<>
-						<div className="accountant-inventory-heading">
-							<div>
-								<h3>Add barcode manually</h3>
-								<p>Enter the barcode, select its inventory item, and set the quantity. This adds the quantity to available TAFI stock.</p>
-							</div>
-						</div>
+					<FormModal
+						title="Add barcode manually"
+						subtitle="Enter the barcode, select its inventory item, and set the quantity. This adds the quantity to available TAFI stock."
+						icon={ScanBarcode}
+						busy={isSavingManualBarcode}
+						onClose={() => setIsManualBarcodeFormOpen(false)}
+					>
 						<form
 							id="tafi-manual-barcode-form"
 							className="accountant-inventory-form"
 							onSubmit={saveManualBarcode}
 						>
+							{manualBarcodeError && <p className="accountant-inventory-error" role="alert">{manualBarcodeError}</p>}
+							{manualBarcodeNotice && <p className="accountant-inventory-notice" role="status">{manualBarcodeNotice}</p>}
 							<label>
 								<span>Barcode</span>
 								<input
@@ -1605,21 +1612,18 @@ export default function TafiStockInventory({ sessionToken }) {
 									readOnly
 								/>
 							</label>
-							<button
-								type="submit"
-								className="accountant-inventory-submit"
-								disabled={isSavingManualBarcode}
-							>
-								{isSavingManualBarcode ? 'Saving...' : 'Add barcode to inventory'}
-							</button>
+							<div className="fm-actions">
+								<button type="button" onClick={() => setIsManualBarcodeFormOpen(false)} disabled={isSavingManualBarcode}>Close</button>
+								<button
+									type="submit"
+									className="accountant-inventory-submit"
+									disabled={isSavingManualBarcode}
+								>
+									{isSavingManualBarcode ? 'Saving...' : 'Add barcode to inventory'}
+								</button>
+							</div>
 						</form>
-						{manualBarcodeError && (
-							<p className="accountant-inventory-error" role="alert">{manualBarcodeError}</p>
-						)}
-						{manualBarcodeNotice && (
-							<p className="accountant-inventory-notice" role="status">{manualBarcodeNotice}</p>
-						)}
-					</>
+					</FormModal>
 				)}
 				{isBarcodeLoading ? (
 					<p className="accountant-inventory-empty" role="status">Loading barcode inventory...</p>
@@ -1651,7 +1655,7 @@ export default function TafiStockInventory({ sessionToken }) {
 								type="button"
 								className="accountant-inventory-add-toggle"
 								onClick={() => {
-									const shouldOpen = !isBulkBarcodePriceFormOpen
+									const shouldOpen = true
 									setIsBulkBarcodePriceFormOpen(shouldOpen)
 									setBulkBarcodePriceError('')
 									if (shouldOpen) {
@@ -1661,10 +1665,18 @@ export default function TafiStockInventory({ sessionToken }) {
 								}}
 								disabled={isSavingBulkBarcodePrice}
 							>
-								{isBulkBarcodePriceFormOpen ? 'Cancel bulk price' : 'Set price by stock no.'}
+								Set price by stock no.
 							</button>
 						</div>
 						{isBulkBarcodePriceFormOpen && (
+							<FormModal
+								title="Set price by stock no."
+								subtitle="Give every unpriced barcode of one stock number the same price."
+								icon={Tags}
+								size="sm"
+								busy={isSavingBulkBarcodePrice}
+								onClose={() => setIsBulkBarcodePriceFormOpen(false)}
+							>
 							<form className="tafi-barcode-bulk-price-form" onSubmit={saveBulkBarcodePrice}>
 								<p>
 									Apply one per item price to all {unpricedBulkBarcodeCount} barcode
@@ -1700,7 +1712,11 @@ export default function TafiStockInventory({ sessionToken }) {
 										required
 									/>
 								</label>
+								{bulkBarcodePriceError && (
+									<p className="accountant-inventory-error" role="alert">{bulkBarcodePriceError}</p>
+								)}
 								<div className="tafi-barcode-bulk-price-actions">
+									<button type="button" onClick={() => setIsBulkBarcodePriceFormOpen(false)} disabled={isSavingBulkBarcodePrice}>Cancel</button>
 									<button
 										type="submit"
 										className="accountant-inventory-add-toggle"
@@ -1709,10 +1725,8 @@ export default function TafiStockInventory({ sessionToken }) {
 										{isSavingBulkBarcodePrice ? 'Saving...' : 'Apply to all barcodes'}
 									</button>
 								</div>
-								{bulkBarcodePriceError && (
-									<p className="accountant-inventory-error" role="alert">{bulkBarcodePriceError}</p>
-								)}
 							</form>
+							</FormModal>
 						)}
 						{barcodePriceError && (
 							<p className="accountant-inventory-error" role="alert">{barcodePriceError}</p>

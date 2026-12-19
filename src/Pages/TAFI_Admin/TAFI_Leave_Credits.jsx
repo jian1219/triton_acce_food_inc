@@ -635,7 +635,7 @@ export default function TafiLeaveCredits({ sessionToken }) {
 					</div>
 
 					<div className="leave-request-content">
-						<form className="leave-request-form" onSubmit={addCredits}>
+						<form className="leave-request-form fm-theme fm-card" onSubmit={addCredits}>
 							<div className="leave-request-form-heading">
 								<div>
 									<h4>Add credits</h4>
@@ -760,7 +760,7 @@ export default function TafiLeaveCredits({ sessionToken }) {
 				</>
 			) : activeTab === 'requests' ? (
 				<div className="leave-request-content">
-					<form className="leave-request-form" onSubmit={fileLeaveRequest}>
+					<form className="leave-request-form fm-theme fm-card" onSubmit={fileLeaveRequest}>
 						<div className="leave-request-form-heading">
 							<div>
 								<h4>File a leave request</h4>

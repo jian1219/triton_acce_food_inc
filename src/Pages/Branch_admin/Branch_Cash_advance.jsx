@@ -284,7 +284,7 @@ export default function BranchCashAdvance({ branchName = 'Bansasi Branch', branc
         </div>
       </header>
 
-      <form className="cash-advance-form" onSubmit={handleCreateAdvance}>
+      <form className="cash-advance-form fm-theme fm-card" onSubmit={handleCreateAdvance}>
         <label>
           <span>Employee</span>
           <select

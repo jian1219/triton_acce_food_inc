@@ -296,7 +296,7 @@ export default function BranchOtherAdditionPay({ branchName = 'Bansasi Branch', 
         <p className="other-deduction-help">
           Enter the hours worked on each day. Overtime pay is calculated automatically as daily rate ÷ 8 × total overtime hours.
         </p>
-        <form ref={overtimeFormRef} className="other-deduction-form" onSubmit={saveOvertime}>
+        <form ref={overtimeFormRef} className="other-deduction-form fm-theme fm-card" onSubmit={saveOvertime}>
           <label>
             <span>Employee</span>
             <select

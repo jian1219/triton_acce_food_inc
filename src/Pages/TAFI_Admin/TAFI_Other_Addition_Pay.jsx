@@ -575,7 +575,7 @@ export default function TafiOtherAdditionPay({ sessionToken }) {
 							: 'Enter an amount to add to the selected employee’s payroll for this week.'}
 				</p>
 				<form
-					className="other-deduction-form"
+					className="other-deduction-form fm-theme fm-card"
 					onSubmit={activeType === 'overtime_pay' ? saveOvertime : isHolidayPayType ? saveHoliday : saveAddition}
 				>
 					{!isHolidayPayType && (

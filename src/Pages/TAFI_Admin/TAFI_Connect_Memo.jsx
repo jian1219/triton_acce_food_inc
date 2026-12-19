@@ -307,7 +307,7 @@ export default function TafiConnectMemo({ sessionToken }) {
 						<X size={19} aria-hidden="true" />
 					</button>
 				</div>
-				<form className="tafi-announcement-form" onSubmit={submitMemo}>
+				<form className="tafi-announcement-form fm-theme" onSubmit={submitMemo}>
 					<label>
 						<span>Subject</span>
 						<input

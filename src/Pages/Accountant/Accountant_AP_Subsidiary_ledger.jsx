@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Pencil, Trash2 } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Banknote, Building2, ReceiptText, Contact, FileText, Landmark, Pencil, Smartphone, StickyNote, Trash2, X } from 'lucide-react'
 import { useConfirm } from '../../lib/ConfirmationContext'
+import FormModal from '../../components/FormModal'
 import {
   createAccountantAPSupplier,
   deleteAccountantAPSupplier,
@@ -66,7 +67,7 @@ const supplierFields = [
   { name: 'contact_no', label: 'Contact No.' },
   { name: 'address', label: 'Address', multiline: true },
   { name: 'product_category', label: 'Product Category' },
-  { name: 'payment_terms', label: 'Payment Terms' },
+  { name: 'payment_terms', label: 'Mode of Payment', options: ['Cash', 'GCash', 'Cheque'] },
   { name: 'tin', label: 'TIN' },
   { name: 'bank_details', label: 'Bank Details', multiline: true },
   { name: 'credit_limit', label: 'Credit Limit', type: 'number' },
@@ -120,6 +121,149 @@ const getAutomaticStatus = (entry) => {
 const formatAmount = (value) => value === null || value === ''
   ? '—'
   : Number(value).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+const PAYMENT_MODES = [
+  { value: 'Cash', icon: Banknote, hint: 'Paid in cash' },
+  { value: 'GCash', icon: Smartphone, hint: 'Sent through GCash' },
+  { value: 'Cheque', icon: FileText, hint: 'Paid by cheque' }
+]
+
+const SUPPLIER_SECTIONS = [
+  { title: 'Supplier', icon: Building2, fields: ['supplier_name', 'product_category', 'tin'] },
+  { title: 'Contact', icon: Contact, fields: ['contact_person', 'contact_no', 'address'] },
+  { title: 'Payment', icon: Landmark, fields: ['payment_terms', 'credit_limit', 'terms', 'delivery_lead_time', 'bank_details'] },
+  { title: 'Notes', icon: StickyNote, fields: ['notes'] }
+]
+
+const SUPPLIER_PLACEHOLDER = {
+  supplier_name: 'e.g. Butuan Fresh Seafood Trading',
+  product_category: 'e.g. Seafood, Packaging',
+  tin: '000-000-000-000',
+  contact_person: 'Full name',
+  contact_no: '09XX XXX XXXX',
+  address: 'Street, barangay, city',
+  credit_limit: '0.00',
+  terms: 'e.g. 30 days',
+  delivery_lead_time: 'e.g. 2 days',
+  bank_details: 'Bank, account name and number',
+  notes: 'Anything else to remember about this supplier'
+}
+
+// Add / edit supplier, as a popup over the masterlist.
+function SupplierFormModal({ isEditing, form, setForm, error, saving, onSubmit, onClose }) {
+  const firstFieldRef = useRef(null)
+  const fieldsByName = Object.fromEntries(supplierFields.map((field) => [field.name, field]))
+  const setValue = (name, value) => setForm((current) => ({ ...current, [name]: value }))
+
+  const closeRef = useRef(onClose)
+  const savingRef = useRef(saving)
+  useEffect(() => {
+    closeRef.current = onClose
+    savingRef.current = saving
+  })
+
+  // Once on open: focus the name, stop the page behind from scrolling, Escape closes.
+  useEffect(() => {
+    firstFieldRef.current?.focus()
+    const { overflow } = document.body.style
+    document.body.style.overflow = 'hidden'
+    const onKey = (event) => {
+      if (event.key === 'Escape' && !savingRef.current) closeRef.current()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = overflow
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [])
+
+  const renderField = (name) => {
+    const { label, type = 'text', multiline, required } = fieldsByName[name]
+    if (name === 'payment_terms') {
+      const legacy = form.payment_terms && !PAYMENT_MODES.some((mode) => mode.value === form.payment_terms)
+      return (
+        <fieldset className="ap-supplier-modal-field wide" key={name}>
+          <legend>{label}</legend>
+          <div className="ap-supplier-modal-modes" role="radiogroup" aria-label={label}>
+            {PAYMENT_MODES.map(({ value, icon: Icon, hint }) => {
+              const selected = form.payment_terms === value
+              return (
+                <button
+                  type="button"
+                  key={value}
+                  role="radio"
+                  aria-checked={selected}
+                  className={`ap-supplier-modal-mode${selected ? ' selected' : ''}`}
+                  onClick={() => setValue('payment_terms', selected ? '' : value)}
+                >
+                  <Icon size={20} aria-hidden="true" />
+                  <strong>{value}</strong>
+                  <small>{hint}</small>
+                </button>
+              )
+            })}
+          </div>
+          {legacy && (
+            <p className="ap-supplier-modal-note">Saved before as “{form.payment_terms}”. Choose Cash, GCash or Cheque to update it.</p>
+          )}
+        </fieldset>
+      )
+    }
+    const common = {
+      id: `ap-supplier-${name}`,
+      required,
+      value: form[name],
+      placeholder: SUPPLIER_PLACEHOLDER[name],
+      onChange: (event) => setValue(name, event.target.value),
+      ref: name === 'supplier_name' ? firstFieldRef : undefined
+    }
+    return (
+      <div className={`ap-supplier-modal-field${multiline ? ' wide' : ''}`} key={name}>
+        <label htmlFor={common.id}>
+          {label}{required && <span className="ap-supplier-modal-required" aria-hidden="true"> *</span>}
+        </label>
+        {multiline
+          ? <textarea rows="2" {...common} />
+          : <input type={type} min={type === 'number' ? '0' : undefined} step={type === 'number' ? '0.01' : undefined}
+            inputMode={type === 'number' ? 'decimal' : undefined} {...common} />}
+      </div>
+    )
+  }
+
+  return (
+    <div className="ap-supplier-modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && !saving && onClose()}>
+      <form className="ap-supplier-modal" onSubmit={onSubmit} role="dialog" aria-modal="true" aria-labelledby="ap-supplier-modal-title">
+        <header className="ap-supplier-modal-header">
+          <span className="ap-supplier-modal-badge" aria-hidden="true"><Building2 size={22} /></span>
+          <div>
+            <h3 id="ap-supplier-modal-title">{isEditing ? 'Edit supplier' : 'Add supplier'}</h3>
+            <p>{isEditing ? 'Update the details in the masterlist.' : 'Add a new supplier to the masterlist. Only the name is required.'}</p>
+          </div>
+          <button type="button" className="ap-supplier-modal-close" onClick={onClose} disabled={saving} aria-label="Close">
+            <X size={18} />
+          </button>
+        </header>
+
+        <div className="ap-supplier-modal-body">
+          {error && <p className="ap-ledger-alert" role="alert">{error}</p>}
+          {SUPPLIER_SECTIONS.map(({ title, icon: Icon, fields }) => (
+            <section className="ap-supplier-modal-section" key={title}>
+              <h4><Icon size={15} aria-hidden="true" /> {title}</h4>
+              <div className="ap-supplier-modal-grid">{fields.map(renderField)}</div>
+            </section>
+          ))}
+        </div>
+
+        <footer className="ap-supplier-modal-footer">
+          <button type="button" className="ap-ledger-secondary-button" onClick={onClose} disabled={saving}>Cancel</button>
+          <button type="submit" className="ap-ledger-primary-button" disabled={saving}>
+            {saving ? 'Saving…' : isEditing ? 'Update supplier' : 'Save supplier'}
+          </button>
+        </footer>
+      </form>
+    </div>
+  )
+}
 
 export default function AccountantAPSubsidiaryLedger({
   sessionToken,
@@ -472,17 +616,13 @@ export default function AccountantAPSubsidiaryLedger({
           className="ap-ledger-primary-button"
           disabled={Boolean(deletingId)}
           onClick={() => {
-            if (isFormOpen && !editingId) {
-              resetForm()
-            } else {
-              setForm(createEmptyEntry())
-              setEditingId('')
-              setIsFormOpen(true)
-              setError('')
-            }
+            setForm(createEmptyEntry())
+            setEditingId('')
+            setIsFormOpen(true)
+            setError('')
           }}
         >
-          {isFormOpen && !editingId ? 'Close form' : 'Add AP Entry'}
+          + Add AP Entry
         </button>}
       </header>
 
@@ -513,23 +653,20 @@ export default function AccountantAPSubsidiaryLedger({
 
       {activeSection === 'ap_listing' && (
         <section id="ap-ledger-list-panel" role="tabpanel" aria-labelledby="ap-ledger-list-tab">
-      {error && (!isFormOpen || !editingId) && <p className="ap-ledger-alert" role="alert">{error}</p>}
+      {error && !isFormOpen && <p className="ap-ledger-alert" role="alert">{error}</p>}
       {message && <p className="ap-ledger-success" role="status">{message}</p>}
 
       {!readOnly && isFormOpen && (
-        <div className={editingId ? 'ap-ledger-modal-backdrop' : 'ap-ledger-form-container'}>
-          <form
-            className="branch-cdj-form ap-ledger-form"
-            onSubmit={handleSubmit}
-            role={editingId ? 'dialog' : undefined}
-            aria-modal={editingId ? 'true' : undefined}
-            aria-labelledby="ap-ledger-form-title"
-          >
-            {editingId && error && <p className="ap-ledger-alert" role="alert">{error}</p>}
-            <div className="ap-ledger-form-heading">
-              <h3 id="ap-ledger-form-title">{editingId ? 'Edit AP entry' : 'New AP entry'}</h3>
-              <span>Amounts accept up to two decimal places. Status updates automatically from Billing / Invoice, Check No., and Invoice No. / Ref No.</span>
-            </div>
+        <FormModal
+          title={editingId ? 'Edit AP entry' : 'New AP entry'}
+          subtitle="Amounts accept up to two decimal places. Status updates automatically from Billing / Invoice, Check No., and Invoice No. / Ref No."
+          icon={ReceiptText}
+          size="lg"
+          busy={isSaving}
+          onClose={resetForm}
+        >
+          <form className="branch-cdj-form ap-ledger-form" onSubmit={handleSubmit}>
+            {error && <p className="ap-ledger-alert" role="alert">{error}</p>}
             <div className="ap-ledger-form-grid">
             {ledgerFields.slice(0, 5).map(({ name, label, type = 'text' }) => (
               <label className="branch-cdj-field ap-ledger-field" key={name}>
@@ -548,6 +685,13 @@ export default function AccountantAPSubsidiaryLedger({
                 onChange={(event) => {
                   if (event.target.value === '__add_supplier__') {
                     setActiveSection('supplier_masterlist')
+                    if (!readOnly) {
+                      setEditingSupplierId('')
+                      setSupplierError('')
+                      setSupplierMessage('')
+                      setSupplierForm(createEmptySupplier())
+                      setIsSupplierFormOpen(true)
+                    }
                   } else {
                     updateFormField('payee_supplier_name', event.target.value)
                   }
@@ -598,7 +742,7 @@ export default function AccountantAPSubsidiaryLedger({
               </button>
             </div>
           </form>
-        </div>
+        </FormModal>
       )}
 
       <section className="ap-ledger-list" aria-labelledby="ap-ledger-list-title">
@@ -746,87 +890,32 @@ export default function AccountantAPSubsidiaryLedger({
               className="ap-ledger-primary-button"
               disabled={isSavingSupplier || Boolean(deletingSupplierId)}
               onClick={() => {
-                if (isSupplierFormOpen && !editingSupplierId) {
-                  setIsSupplierFormOpen(false)
-                  setSupplierForm(createEmptySupplier())
-                } else {
-                  setEditingSupplierId('')
-                  setSupplierError('')
-                  setSupplierMessage('')
-                  setSupplierForm(createEmptySupplier())
-                  setIsSupplierFormOpen(true)
-                }
+                setEditingSupplierId('')
+                setSupplierError('')
+                setSupplierMessage('')
+                setSupplierForm(createEmptySupplier())
+                setIsSupplierFormOpen(true)
               }}
             >
-              {isSupplierFormOpen && !editingSupplierId ? 'Close form' : 'Add Supplier'}
+              + Add Supplier
             </button>}
           </div>
-          {supplierError && !editingSupplierId && <p className="ap-ledger-alert" role="alert">{supplierError}</p>}
           {supplierMessage && <p className="ap-ledger-success" role="status">{supplierMessage}</p>}
           {!readOnly && isSupplierFormOpen && (
-            <div className={editingSupplierId ? 'ap-ledger-modal-backdrop' : undefined}>
-              <form
-                className={`ap-ledger-supplier-form${editingSupplierId ? ' ap-ledger-form' : ''}`}
-                onSubmit={editingSupplierId ? handleUpdateSupplier : handleCreateSupplier}
-              >
-                {editingSupplierId && (
-                  <>
-                    <div className="ap-ledger-form-heading">
-                      <h3>Edit Supplier</h3>
-                    </div>
-                    {supplierError && <p className="ap-ledger-alert" role="alert">{supplierError}</p>}
-                  </>
-                )}
-                <div className="ap-ledger-supplier-form-grid">
-                  {supplierFields.map(({ name, label, type = 'text', multiline, required }) => (
-                    <label className="branch-cdj-field ap-ledger-field" key={name}>
-                      <span>{label}</span>
-                      {multiline ? (
-                        <textarea
-                          rows="2"
-                          required={required}
-                          value={supplierForm[name]}
-                          onChange={(event) => setSupplierForm((current) => ({
-                            ...current,
-                            [name]: event.target.value
-                          }))}
-                        />
-                      ) : (
-                        <input
-                          type={type}
-                          min={type === 'number' ? '0' : undefined}
-                          step={type === 'number' ? '0.01' : undefined}
-                          required={required}
-                          value={supplierForm[name]}
-                          onChange={(event) => setSupplierForm((current) => ({
-                            ...current,
-                            [name]: event.target.value
-                          }))}
-                        />
-                      )}
-                    </label>
-                  ))}
-                </div>
-                <div className="ap-ledger-form-actions">
-                  <button
-                    type="button"
-                    className="ap-ledger-secondary-button"
-                    disabled={isSavingSupplier}
-                    onClick={() => {
-                      setIsSupplierFormOpen(false)
-                      setSupplierForm(createEmptySupplier())
-                      setEditingSupplierId('')
-                      setSupplierError('')
-                    }}
-                  >
-                    Cancel
-                  </button>
-                  <button type="submit" className="ap-ledger-primary-button" disabled={isSavingSupplier}>
-                    {isSavingSupplier ? 'Saving…' : editingSupplierId ? 'Update Supplier' : 'Save Supplier'}
-                  </button>
-                </div>
-              </form>
-            </div>
+            <SupplierFormModal
+              isEditing={Boolean(editingSupplierId)}
+              form={supplierForm}
+              setForm={setSupplierForm}
+              error={supplierError}
+              saving={isSavingSupplier}
+              onSubmit={editingSupplierId ? handleUpdateSupplier : handleCreateSupplier}
+              onClose={() => {
+                setIsSupplierFormOpen(false)
+                setSupplierForm(createEmptySupplier())
+                setEditingSupplierId('')
+                setSupplierError('')
+              }}
+            />
           )}
           {isLoadingSuppliers ? (
             <p className="ap-ledger-table-message" role="status">Loading suppliers…</p>

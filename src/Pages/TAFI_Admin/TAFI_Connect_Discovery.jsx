@@ -314,7 +314,7 @@ export default function TafiConnectDiscovery({ sessionToken }) {
 						<X size={19} aria-hidden="true" />
 					</button>
 				</div>
-				<form className="tafi-announcement-form" onSubmit={saveDirector}>
+				<form className="tafi-announcement-form fm-theme" onSubmit={saveDirector}>
 					<label>
 						<span>Name</span>
 						<input

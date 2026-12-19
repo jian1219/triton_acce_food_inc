@@ -300,7 +300,7 @@ export default function TafiInventory({ sessionToken }) {
 							</button>
 						</div>
 							<form
-								className="accountant-inventory-form tafi-inventory-edit-form"
+								className="accountant-inventory-form tafi-inventory-edit-form fm-theme"
 								onSubmit={handleSubmit}
 							>
 								<label>

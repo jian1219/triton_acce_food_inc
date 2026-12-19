@@ -351,7 +351,7 @@ export default function TafiConnectAnnouncement({ sessionToken }) {
 						<X size={19} aria-hidden="true" />
 					</button>
 				</div>
-				<form className="tafi-announcement-form" onSubmit={submitAnnouncement}>
+				<form className="tafi-announcement-form fm-theme" onSubmit={submitAnnouncement}>
 					<label className="tafi-announcement-body">
 						<span>Announcement text</span>
 						<textarea

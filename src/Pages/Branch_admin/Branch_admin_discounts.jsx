@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useConfirm } from '../../lib/ConfirmationContext'
-import { Pencil, Plus, Trash2, X } from 'lucide-react'
+import { BadgePercent, Pencil, Plus, Trash2 } from 'lucide-react'
+import FormModal from '../../components/FormModal'
 import {
   createBranchSalesDiscount,
   deleteBranchSalesDiscount,
@@ -281,7 +282,7 @@ export default function BranchAdminDiscounts({
         </div>
       </header>
 
-      {error && <p className="accountant-inventory-error" role="alert">{error}</p>}
+      {error && !formOpen && <p className="accountant-inventory-error" role="alert">{error}</p>}
       {message && <p className="accountant-inventory-notice" role="status">{message}</p>}
 
       {(canAddDiscounts || (canEditOnly && editingDiscountId)) && (
@@ -295,18 +296,24 @@ export default function BranchAdminDiscounts({
             disabled={saving}
             onClick={toggleForm}
           >
-            {formOpen
-              ? <X size={17} aria-hidden="true" />
-              : <Plus size={17} aria-hidden="true" />}
-            {formOpen ? 'Close form' : 'Add Sales Discount'}
+            <Plus size={17} aria-hidden="true" />
+            Add Sales Discount
           </button>
         </div>
+        {formOpen && (
+        <FormModal
+          title={editingDiscountId ? 'Edit sales discount' : 'Add sales discount'}
+          subtitle="Senior citizen, PWD and other discounts given today."
+          icon={BadgePercent}
+          busy={saving}
+          onClose={toggleForm}
+        >
         <form
           id="branch-sales-discounts-form"
           className="branch-transaction-form branch-discounts-form"
-          hidden={!formOpen}
           onSubmit={handleSubmit}
         >
+          {error && <p className="accountant-inventory-error" role="alert">{error}</p>}
           <label>
             <span>Date</span>
             <input
@@ -401,10 +408,6 @@ export default function BranchAdminDiscounts({
             <span>Basis <strong>{basis === null ? '—' : formatCurrency(basis)}</strong></span>
           </div>
           <div className="branch-transaction-actions">
-            <button type="submit" disabled={saving || status !== 'ready'}>
-              {saving ? (editingDiscountId ? 'Updating…' : 'Saving…') : editingDiscountId ? 'Update Discount' : 'Save Discount'}
-            </button>
-            {editingDiscountId && (
               <button
                 type="button"
                 className="deposit-cancel-button"
@@ -419,9 +422,13 @@ export default function BranchAdminDiscounts({
               >
                 Cancel
               </button>
-            )}
+            <button type="submit" disabled={saving || status !== 'ready'}>
+              {saving ? (editingDiscountId ? 'Updating…' : 'Saving…') : editingDiscountId ? 'Update Discount' : 'Save Discount'}
+            </button>
           </div>
         </form>
+        </FormModal>
+        )}
         </div>
       )}
 

@@ -367,7 +367,7 @@ export default function TafiEmployeeDocuments({
 			</div>
 
 			{!readOnly && (
-				<form className="edr-upload" onSubmit={handleUpload}>
+				<form className="edr-upload fm-theme fm-card" onSubmit={handleUpload}>
 					<label className="edr-type">
 						<span>Record type</span>
 						<select

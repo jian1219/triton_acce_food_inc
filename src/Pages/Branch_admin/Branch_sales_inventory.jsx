@@ -469,7 +469,7 @@ export default function BranchSalesInventory({ branchAdmin }) {
           />
         </label>
 
-        <form className="accountant-inventory-form branch-sales-inventory-form" onSubmit={handleDailySalesSubmit}>
+        <form className="accountant-inventory-form branch-sales-inventory-form fm-theme fm-card" onSubmit={handleDailySalesSubmit}>
           <label>
             Dish
             <select
@@ -593,7 +593,7 @@ export default function BranchSalesInventory({ branchAdmin }) {
             </div>
           </div>
 
-          <form className="accountant-inventory-form branch-sales-inventory-form" onSubmit={handleIngredientSubmit}>
+          <form className="accountant-inventory-form branch-sales-inventory-form fm-theme fm-card" onSubmit={handleIngredientSubmit}>
             <label>
               Main inventory item
               <select
@@ -723,7 +723,7 @@ export default function BranchSalesInventory({ branchAdmin }) {
             </div>
           </div>
 
-          <form className="accountant-inventory-form branch-sales-inventory-form" onSubmit={handleRecipeSubmit}>
+          <form className="accountant-inventory-form branch-sales-inventory-form fm-theme fm-card" onSubmit={handleRecipeSubmit}>
             <label>
               Recipe name
               <input

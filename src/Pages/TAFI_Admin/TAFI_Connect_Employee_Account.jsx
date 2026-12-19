@@ -357,7 +357,7 @@ export default function TafiConnectEmployeeAccount({ sessionToken }) {
 													</button>
 												</header>
 												<form
-													className="employee-personal-form tafi-connect-ca-edit-form"
+													className="employee-personal-form tafi-connect-ca-edit-form fm-theme"
 													onSubmit={saveCashAdvanceRequest}
 												>
 													<label>

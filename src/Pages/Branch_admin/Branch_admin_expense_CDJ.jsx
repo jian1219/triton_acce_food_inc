@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useConfirm } from '../../lib/ConfirmationContext'
-import { Pencil, Plus, Trash2, X } from 'lucide-react'
+import { Pencil, Plus, ReceiptText, Trash2 } from 'lucide-react'
+import FormModal from '../../components/FormModal'
 import {
   createBranchCDJEntry,
   deleteBranchCDJEntry,
@@ -321,6 +322,13 @@ export default function BranchAdminExpenseCDJ({ branchName = 'Branch', branchAdm
     setMessage(`Cash disbursement entry for ${formatDate(entry.date)} deleted.`)
   }
 
+  const closeForm = () => {
+    setForm(createEmptyEntry())
+    setEditingEntryId('')
+    setIsFormOpen(false)
+    setError('')
+  }
+
   return (
     <section className="branch-cdj-page">
       <header className="branch-cash-advance-header">
@@ -338,26 +346,33 @@ export default function BranchAdminExpenseCDJ({ branchName = 'Branch', branchAdm
           aria-expanded={isFormOpen}
           aria-controls="branch-cdj-entry-form"
           onClick={() => {
-            setIsFormOpen((isOpen) => !isOpen)
+            setIsFormOpen(true)
             setError('')
             setMessage('')
             setForm(createEmptyEntry())
             setEditingEntryId('')
           }}
         >
-          {isFormOpen
-            ? <X size={17} aria-hidden="true" />
-            : <Plus size={17} aria-hidden="true" />}
-          {isFormOpen ? 'Close form' : 'Add CDJ Entry'}
+          <Plus size={17} aria-hidden="true" />
+          Add CDJ Entry
         </button>
       </header>
 
+      {isFormOpen && (
+      <FormModal
+        title={editingEntryId ? 'Edit cash disbursement entry' : 'New cash disbursement entry'}
+        subtitle="Branch expense (Cash Disbursement Journal)."
+        icon={ReceiptText}
+        size="lg"
+        busy={isSaving}
+        onClose={closeForm}
+      >
       <form
         id="branch-cdj-entry-form"
         className="branch-cdj-form"
-        hidden={!isFormOpen}
         onSubmit={handleSubmit}
       >
+        {error && <p className="cash-advance-message error" role="alert">{error}</p>}
         <label className="branch-cdj-field">
           <span>Date</span>
           <input
@@ -442,30 +457,22 @@ export default function BranchAdminExpenseCDJ({ branchName = 'Branch', branchAdm
           <span>Total</span>
           <strong>{formatCurrency(total)}</strong>
         </div>
-        <button type="submit" disabled={isSaving || Boolean(deletingEntryId) || status !== 'ready'}>
-          {isSaving ? (editingEntryId ? 'Updating…' : 'Saving…') : (editingEntryId ? 'Update Entry' : 'Save Entry')}
-        </button>
-        {editingEntryId && (
-          <button
-            type="button"
-            disabled={isSaving || Boolean(deletingEntryId)}
-            onClick={() => {
-              setForm(createEmptyEntry())
-              setEditingEntryId('')
-              setIsFormOpen(false)
-              setError('')
-              setMessage('')
-            }}
-          >
+        <div className="fm-actions">
+          <button type="button" disabled={isSaving || Boolean(deletingEntryId)} onClick={closeForm}>
             Cancel
           </button>
-        )}
+          <button type="submit" disabled={isSaving || Boolean(deletingEntryId) || status !== 'ready'}>
+            {isSaving ? (editingEntryId ? 'Updating…' : 'Saving…') : (editingEntryId ? 'Update Entry' : 'Save Entry')}
+          </button>
+        </div>
       </form>
+      </FormModal>
+      )}
 
       {status === 'loading' && (
         <p className="cash-advance-message" role="status">Loading Cash Disbursement Journal…</p>
       )}
-      {error && <p className="cash-advance-message error" role="alert">{error}</p>}
+      {error && !isFormOpen && <p className="cash-advance-message error" role="alert">{error}</p>}
       {message && <p className="cash-advance-message" role="status">{message}</p>}
 
       <div className="branch-cdj-section-tabs" role="tablist" aria-label="Cash Disbursement Journal sections">

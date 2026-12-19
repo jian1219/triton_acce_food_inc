@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import FormModal from '../../components/FormModal'
 import {
+	UserPlus,
 	ArrowLeft,
 	Briefcase,
 	Cake,
@@ -1016,7 +1018,7 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 
 						{!readOnly && isEditingIdentity && (
 							<InfoCard icon={IdCard} title="Edit name, employee ID and position" className="is-ids">
-								<form className="employee-personal-form" onSubmit={saveEmployeeIdentity}>
+								<form className="employee-personal-form fm-theme" onSubmit={saveEmployeeIdentity}>
 									<label>
 										<span>Employee ID</span>
 										<input
@@ -1104,7 +1106,7 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 
 						{!readOnly && isEditingProfile ? (
 							<InfoCard icon={User} title="Edit personal and employment information" className="is-personal">
-							<form className="employee-personal-form" onSubmit={saveEmployeeProfile}>
+							<form className="employee-personal-form fm-theme" onSubmit={saveEmployeeProfile}>
 								<label className="employee-personal-address">
 									<span>Address</span>
 									<textarea
@@ -1465,7 +1467,7 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 										)}
 									>
 										{!readOnly && isEditingDailyRate ? (
-										<form className="daily-rate-form" onSubmit={saveEmployeeDailyRate}>
+										<form className="daily-rate-form fm-theme" onSubmit={saveEmployeeDailyRate}>
 											<label htmlFor="tafi-employee-daily-rate">Daily rate</label>
 											<div className="daily-rate-input-row">
 												<span>₱</span>
@@ -1642,10 +1644,10 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 											onClick={() => {
 												setEmployeeFormError('')
 												setNewEmployeeBranchId(selectedBranchId === 'all' ? '' : selectedBranchId)
-												setIsAddFormOpen((isOpen) => !isOpen)
+												setIsAddFormOpen(true)
 											}}
 										>
-											{isSavingEmployee ? 'Saving…' : isAddFormOpen ? 'Cancel' : 'Add employee'}
+											{isSavingEmployee ? 'Saving…' : '+ Add employee'}
 										</button>
 									)}
 								</div>
@@ -1666,7 +1668,15 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 							{isLoading && <p className="contribution-message" role="status">Loading employees from the database…</p>}
 							{errorMessage && <p className="contribution-message error" role="alert">{errorMessage}</p>}
 							{!readOnly && isAddFormOpen && (
+								<FormModal
+									title="Add employee"
+									subtitle="Create the employee record. More details can be added on their profile afterwards."
+									icon={UserPlus}
+									busy={isSavingEmployee}
+									onClose={() => setIsAddFormOpen(false)}
+								>
 								<form className="add-employee-form tafi-employee-create-form" onSubmit={addEmployee}>
+									{employeeFormError && <p className="add-employee-error" role="alert">{employeeFormError}</p>}
 									<label>
 										<span>Employee ID</span>
 										<input
@@ -1709,11 +1719,14 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 											))}
 										</select>
 									</label>
-									<button type="submit" className="add-employee-submit" disabled={isSavingEmployee}>
-										{isSavingEmployee ? 'Saving…' : 'Save employee'}
-									</button>
-									{employeeFormError && <p className="add-employee-error" role="alert">{employeeFormError}</p>}
+									<div className="fm-actions">
+										<button type="button" onClick={() => setIsAddFormOpen(false)} disabled={isSavingEmployee}>Cancel</button>
+										<button type="submit" className="add-employee-submit" disabled={isSavingEmployee}>
+											{isSavingEmployee ? 'Saving…' : 'Save employee'}
+										</button>
+									</div>
 								</form>
+								</FormModal>
 							)}
 
 							<div className="bei-toolbar">

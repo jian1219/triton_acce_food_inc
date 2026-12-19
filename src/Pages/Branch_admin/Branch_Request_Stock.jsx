@@ -772,7 +772,7 @@ export default function BranchRequestStock({ branchName = 'Branch', branchAdmin 
 				)}
 
 				<form
-					className="accountant-inventory-form branch-stock-request-form"
+					className="accountant-inventory-form branch-stock-request-form fm-theme fm-card"
 					onSubmit={handleSubmit}
 					onInvalidCapture={() => setShowRequestValidation(true)}
 				>

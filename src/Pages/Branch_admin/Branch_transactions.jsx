@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useConfirm } from '../../lib/ConfirmationContext'
-import { Pencil, Plus, Trash2, X } from 'lucide-react'
+import { Bike, Pencil, Plus, Smartphone, Trash2 } from 'lucide-react'
+import FormModal from '../../components/FormModal'
 import {
   createBranchFoodPandaTransaction,
   createBranchGcashTransaction,
@@ -403,7 +404,7 @@ export default function BranchTransactions({
       {status === 'loading' && (
         <p className="accountant-inventory-empty" role="status">Loading transactions…</p>
       )}
-      {error && <p className="accountant-inventory-error" role="alert">{error}</p>}
+      {error && !formOpen.gcash && !formOpen.foodPanda && <p className="accountant-inventory-error" role="alert">{error}</p>}
       {message && <p className="accountant-inventory-notice" role="status">{message}</p>}
 
       <div
@@ -424,18 +425,24 @@ export default function BranchTransactions({
                 disabled={savingSection !== '' || Boolean(deletingTransactionId)}
                 onClick={() => toggleForm('gcash')}
               >
-                {formOpen.gcash
-                  ? <X size={17} aria-hidden="true" />
-                  : <Plus size={17} aria-hidden="true" />}
-                {formOpen.gcash ? 'Close form' : 'Add GCash Transaction'}
+                <Plus size={17} aria-hidden="true" />
+                Add GCash Transaction
               </button>
             </div>
+            {formOpen.gcash && (
+            <FormModal
+              title={editingTransactionIds.gcash ? 'Edit GCash transaction' : 'Add GCash transaction'}
+              subtitle="Recorded for this branch."
+              icon={Smartphone}
+              busy={savingSection === 'gcash'}
+              onClose={() => cancelEdit('gcash')}
+            >
             <form
               id="branch-transactions-gcash-form"
               className="branch-transaction-form"
-              hidden={!formOpen.gcash}
               onSubmit={(event) => handleSubmit(event, 'gcash')}
             >
+              {error && <p className="accountant-inventory-error" role="alert">{error}</p>}
               {formFields.gcash.map(({ key, label, type, required }) => (
                 <label key={key}>
                   <span>{label}</span>
@@ -451,18 +458,18 @@ export default function BranchTransactions({
                 </label>
               ))}
               <div className="branch-transaction-actions">
+                <button type="button" className="deposit-cancel-button" onClick={() => cancelEdit('gcash')} disabled={savingSection !== ''}>
+                    Cancel
+                  </button>
                 <button type="submit" disabled={savingSection !== '' || Boolean(deletingTransactionId) || status !== 'ready'}>
                   {savingSection === 'gcash'
                     ? (editingTransactionIds.gcash ? 'Updating…' : 'Saving…')
                     : editingTransactionIds.gcash ? 'Update GCash Transaction' : 'Save GCash Transaction'}
                 </button>
-                {editingTransactionIds.gcash && (
-                  <button type="button" className="deposit-cancel-button" onClick={() => cancelEdit('gcash')} disabled={savingSection !== ''}>
-                    Cancel
-                  </button>
-                )}
               </div>
             </form>
+            </FormModal>
+            )}
           </>
         )}
 
@@ -563,18 +570,24 @@ export default function BranchTransactions({
                 disabled={savingSection !== '' || Boolean(deletingTransactionId)}
                 onClick={() => toggleForm('foodPanda')}
               >
-                {formOpen.foodPanda
-                  ? <X size={17} aria-hidden="true" />
-                  : <Plus size={17} aria-hidden="true" />}
-                {formOpen.foodPanda ? 'Close form' : 'Add Food Panda Transaction'}
+                <Plus size={17} aria-hidden="true" />
+                Add Food Panda Transaction
               </button>
             </div>
+            {formOpen.foodPanda && (
+            <FormModal
+              title={editingTransactionIds.foodPanda ? 'Edit Food Panda transaction' : 'Add Food Panda transaction'}
+              subtitle="Recorded for this branch."
+              icon={Bike}
+              busy={savingSection === 'foodPanda'}
+              onClose={() => cancelEdit('foodPanda')}
+            >
             <form
               id="branch-transactions-food-panda-form"
               className="branch-transaction-form"
-              hidden={!formOpen.foodPanda}
               onSubmit={(event) => handleSubmit(event, 'foodPanda')}
             >
+              {error && <p className="accountant-inventory-error" role="alert">{error}</p>}
               {formFields.foodPanda.map(({ key, label, type, required }) => (
                 <label key={key}>
                   <span>{label}</span>
@@ -590,18 +603,18 @@ export default function BranchTransactions({
                 </label>
               ))}
               <div className="branch-transaction-actions">
+                <button type="button" className="deposit-cancel-button" onClick={() => cancelEdit('foodPanda')} disabled={savingSection !== ''}>
+                    Cancel
+                  </button>
                 <button type="submit" disabled={savingSection !== '' || Boolean(deletingTransactionId) || status !== 'ready'}>
                   {savingSection === 'foodPanda'
                     ? (editingTransactionIds.foodPanda ? 'Updating…' : 'Saving…')
                     : editingTransactionIds.foodPanda ? 'Update Food Panda Transaction' : 'Save Food Panda Transaction'}
                 </button>
-                {editingTransactionIds.foodPanda && (
-                  <button type="button" className="deposit-cancel-button" onClick={() => cancelEdit('foodPanda')} disabled={savingSection !== ''}>
-                    Cancel
-                  </button>
-                )}
               </div>
             </form>
+            </FormModal>
+            )}
           </>
         )}
 
