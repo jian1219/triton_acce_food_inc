@@ -76,10 +76,8 @@ const supplierFields = [
   { name: 'notes', label: 'Notes', multiline: true }
 ]
 
-const supplierColumns = [
-  { name: 'supplier_id', label: 'Supplier ID' },
-  ...supplierFields
-]
+// The supplier ID is an internal code, so the masterlist table does not show it.
+const supplierColumns = supplierFields
 
 const createEmptySupplier = () => Object.fromEntries(
   supplierFields.map(({ name }) => [name, ''])
