@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Download, Plus, Trash2 } from 'lucide-react'
-import { listTafiAdminInventoryInformation } from '../../lib/supabase'
+import { listTafiAdminAPSuppliers, listTafiAdminInventoryInformation } from '../../lib/supabase'
+import { sameSupplier } from '../../lib/supplierNames'
 import { downloadTafiPurchaseOrder } from './tafiPurchaseOrderXlsxExport'
 
 const createPurchaseOrderItem = (id) => ({
@@ -47,10 +48,9 @@ export default function TafiPurchaseOrder({ sessionToken }) {
     paymentTerms: '7 days',
     promiseDate: '',
     remarks: '',
-    subtotal: '',
     discount: '',
-    vat: '',
-    tax: ''
+    tax: '',
+    addVat: true
   }))
   const [items, setItems] = useState([createPurchaseOrderItem(0)])
   const nextItemId = useRef(1)
@@ -58,13 +58,21 @@ export default function TafiPurchaseOrder({ sessionToken }) {
   const [errorMessage, setErrorMessage] = useState('')
   const [notice, setNotice] = useState('')
 
+  // Suppliers come from the AP Supplier Masterlist; the items of a supplier are the inventory
+  // items whose Supplier (set in Inventory) is that supplier.
+  const [masterSuppliers, setMasterSuppliers] = useState([])
   const suppliers = useMemo(() => [...new Set(
-    inventoryItems.map((item) => item.supplier?.trim()).filter(Boolean)
-  )].sort((first, second) => first.localeCompare(second)), [inventoryItems])
+    masterSuppliers.map((supplier) => supplier.supplier_name?.trim()).filter(Boolean)
+  )].sort((first, second) => first.localeCompare(second)), [masterSuppliers])
   const supplierItems = useMemo(
-    () => inventoryItems.filter((item) => item.supplier?.trim() === form.supplier),
+    () => inventoryItems
+      .filter((item) => sameSupplier(item.supplier, form.supplier))
+      .sort((first, second) => String(first.item_description).localeCompare(String(second.item_description))),
     [form.supplier, inventoryItems]
   )
+  const itemCountBySupplier = useMemo(() => Object.fromEntries(suppliers.map((name) => [
+    name, inventoryItems.filter((item) => sameSupplier(item.supplier, name)).length
+  ])), [suppliers, inventoryItems])
 
   useEffect(() => {
     let isCurrent = true
@@ -75,15 +83,20 @@ export default function TafiPurchaseOrder({ sessionToken }) {
         return
       }
 
-      const { data, error } = await listTafiAdminInventoryInformation(sessionToken)
+      const [inventoryResult, supplierResult] = await Promise.all([
+        listTafiAdminInventoryInformation(sessionToken),
+        listTafiAdminAPSuppliers(sessionToken)
+      ])
       if (!isCurrent) return
       setIsLoadingInventory(false)
-      if (error) {
-        setInventoryError(error.message)
+      const loadError = inventoryResult.error ?? supplierResult.error
+      if (loadError) {
+        setInventoryError(loadError.message)
         return
       }
       setInventoryError('')
-      setInventoryItems(data ?? [])
+      setInventoryItems(inventoryResult.data ?? [])
+      setMasterSuppliers(supplierResult.data ?? [])
     }
 
     void loadInventory()
@@ -92,9 +105,11 @@ export default function TafiPurchaseOrder({ sessionToken }) {
     }
   }, [sessionToken])
 
-  const subtotal = Number(form.subtotal) || 0
+  // Subtotal adds up the item lines; VAT is 12% of the subtotal after the discount.
+  const VAT_RATE = 0.12
+  const subtotal = roundAmount(items.reduce((sum, item) => sum + getItemTotal(item), 0))
   const discount = Number(form.discount) || 0
-  const vat = Number(form.vat) || 0
+  const vat = form.addVat ? roundAmount(Math.max(subtotal - discount, 0) * VAT_RATE) : 0
   const tax = Number(form.tax) || 0
   const totalCost = roundAmount(subtotal - discount + vat + tax)
 
@@ -163,8 +178,8 @@ export default function TafiPurchaseOrder({ sessionToken }) {
       setErrorMessage('Choose a shared-inventory item and enter a valid quantity, unit, and unit price for every line.')
       return
     }
-    if (![form.subtotal, form.discount, form.vat, form.tax].every(isValidAmount)) {
-      setErrorMessage('Enter Subtotal, Discount, VAT, and Tax as non-negative amounts with up to two decimal places.')
+    if (![form.discount || '0', form.tax || '0'].every(isValidAmount)) {
+      setErrorMessage('Enter Discount and Tax as non-negative amounts with up to two decimal places (leave blank for none).')
       return
     }
     if (discount > subtotal) {
@@ -220,7 +235,7 @@ export default function TafiPurchaseOrder({ sessionToken }) {
 
       {!isLoadingInventory && !inventoryError && suppliers.length === 0 && (
         <p className="tafi-purchase-order-message" role="status">
-          Add supplier details to Shared Inventory Information before creating a purchase order.
+          Add suppliers to the Supplier Masterlist (AP Subsidiary Ledger) before creating a purchase order.
         </p>
       )}
 
@@ -239,7 +254,9 @@ export default function TafiPurchaseOrder({ sessionToken }) {
               >
                 <option value="">Select a supplier</option>
                 {suppliers.map((supplier) => (
-                  <option key={supplier} value={supplier}>{supplier}</option>
+                  <option key={supplier} value={supplier}>
+                    {supplier}{itemCountBySupplier[supplier] ? ` (${itemCountBySupplier[supplier]} item${itemCountBySupplier[supplier] === 1 ? '' : 's'})` : ' (no items yet)'}
+                  </option>
                 ))}
               </select>
             </label>
@@ -390,55 +407,47 @@ export default function TafiPurchaseOrder({ sessionToken }) {
             </table>
           </div>
           {form.supplier && supplierItems.length === 0 && !isLoadingInventory && !inventoryError && (
-            <p className="tafi-purchase-order-inline-message" role="status">No shared inventory items are assigned to this supplier.</p>
+            <p className="tafi-purchase-order-inline-message" role="status">
+              No inventory items are assigned to {form.supplier} yet. In Inventory, edit an item and choose this supplier, then it shows here.
+            </p>
           )}
         </section>
 
         <section className="tafi-purchase-order-panel" aria-labelledby="tafi-purchase-order-totals">
           <h3 id="tafi-purchase-order-totals">Cost summary</h3>
           <div className="tafi-purchase-order-fields tafi-purchase-order-cost-fields">
-            <label>
+            <div className="tafi-purchase-order-auto-amount">
               <span>Subtotal</span>
-              <input
-                type="number"
-                name="subtotal"
-                min="0"
-                max="9999999999.99"
-                step="0.01"
-                value={form.subtotal}
-                onChange={handleFieldChange}
-                required
-                disabled={isDownloading}
-              />
-            </label>
+              <strong>{formatCurrency(subtotal)}</strong>
+              <small>Automatic: total of the item lines</small>
+            </div>
             <label>
-              <span>Discount</span>
+              <span>Less: Discount</span>
               <input
                 type="number"
                 name="discount"
                 min="0"
                 max="9999999999.99"
                 step="0.01"
+                placeholder="0.00"
                 value={form.discount}
                 onChange={handleFieldChange}
-                required
                 disabled={isDownloading}
               />
             </label>
-            <label>
+            <div className="tafi-purchase-order-auto-amount">
               <span>Add: VAT 12%</span>
-              <input
-                type="number"
-                name="vat"
-                min="0"
-                max="9999999999.99"
-                step="0.01"
-                value={form.vat}
-                onChange={handleFieldChange}
-                required
-                disabled={isDownloading}
-              />
-            </label>
+              <strong>{formatCurrency(vat)}</strong>
+              <label className="tafi-purchase-order-vat-toggle">
+                <input
+                  type="checkbox"
+                  checked={form.addVat}
+                  onChange={(event) => setForm((current) => ({ ...current, addVat: event.target.checked }))}
+                  disabled={isDownloading}
+                />
+                {form.addVat ? 'Automatic: 12% of subtotal less discount' : 'No VAT (non-VAT supplier)'}
+              </label>
+            </div>
             <label>
               <span>Tax</span>
               <input
@@ -447,9 +456,9 @@ export default function TafiPurchaseOrder({ sessionToken }) {
                 min="0"
                 max="9999999999.99"
                 step="0.01"
+                placeholder="0.00"
                 value={form.tax}
                 onChange={handleFieldChange}
-                required
                 disabled={isDownloading}
               />
             </label>

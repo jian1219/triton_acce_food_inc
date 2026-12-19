@@ -4,10 +4,12 @@ import { Eye, EyeOff, Pencil, Plus, Trash2, X } from 'lucide-react'
 import {
 	createTafiAdminInventoryInformation,
 	deleteTafiAdminInventoryInformation,
+	listTafiAdminAPSuppliers,
 	listTafiAdminInventoryInformation,
 	setTafiAdminInventoryBranchVisibility,
 	updateTafiAdminInventoryInformation
 } from '../../lib/supabase'
+import { sameSupplier } from '../../lib/supplierNames'
 
 const emptyForm = {
 	stockNo: '',
@@ -23,6 +25,8 @@ export default function TafiInventory({ sessionToken }) {
 	const [inventoryItems, setInventoryItems] = useState([])
 	const [inventorySearch, setInventorySearch] = useState('')
 	const [inventoryCategory, setInventoryCategory] = useState('')
+	const [inventorySupplier, setInventorySupplier] = useState('')
+	const [masterSuppliers, setMasterSuppliers] = useState([])
 	const [isFormOpen, setIsFormOpen] = useState(false)
 	const [editingItemId, setEditingItemId] = useState(null)
 	const [isLoading, setIsLoading] = useState(true)
@@ -36,10 +40,21 @@ export default function TafiInventory({ sessionToken }) {
 			.sort((a, b) => a.localeCompare(b)),
 		[inventoryItems]
 	)
+	// Supplier names from the AP Supplier Masterlist (the Purchase Order uses the same list).
+	const supplierNames = useMemo(
+		() => [...new Set(masterSuppliers.map((supplier) => supplier.supplier_name?.trim()).filter(Boolean))]
+			.sort((a, b) => a.localeCompare(b)),
+		[masterSuppliers]
+	)
+	const masterSupplierName = (name) => supplierNames.find((master) => sameSupplier(master, name)) ?? ''
+	const unlistedSupplierCount = inventoryItems.filter((item) => !supplierNames.some((name) => sameSupplier(name, item.supplier))).length
 	const filteredInventoryItems = useMemo(() => {
 		const query = inventorySearch.trim().toLocaleLowerCase()
 		return inventoryItems.filter((item) => {
 			if (inventoryCategory && item.category !== inventoryCategory) return false
+			if (inventorySupplier === '__unlisted__') {
+				if (supplierNames.some((name) => sameSupplier(name, item.supplier))) return false
+			} else if (inventorySupplier && !sameSupplier(item.supplier, inventorySupplier)) return false
 			if (!query) return true
 			return [
 				item.stock_no,
@@ -49,7 +64,7 @@ export default function TafiInventory({ sessionToken }) {
 				item.supplier
 			].some((value) => value?.toLocaleLowerCase().includes(query))
 		})
-	}, [inventoryCategory, inventoryItems, inventorySearch])
+	}, [inventoryCategory, inventoryItems, inventorySearch, inventorySupplier, supplierNames])
 
 	useEffect(() => {
 		let isCurrent = true
@@ -68,6 +83,9 @@ export default function TafiInventory({ sessionToken }) {
 		}
 
 		loadInventory()
+		listTafiAdminAPSuppliers(sessionToken).then(({ data }) => {
+			if (isCurrent) setMasterSuppliers(data ?? [])
+		})
 		return () => {
 			isCurrent = false
 		}
@@ -124,7 +142,8 @@ export default function TafiInventory({ sessionToken }) {
 			category: item.category,
 			itemDescription: item.item_description,
 			unitOfMeasure: item.unit_of_measure,
-			supplier: item.supplier
+			// Use the masterlist spelling when the saved name is the same supplier.
+			supplier: masterSupplierName(item.supplier) || item.supplier
 		})
 		setEditingItemId(item.inventory_id)
 		setIsFormOpen(true)
@@ -327,7 +346,16 @@ export default function TafiInventory({ sessionToken }) {
 								</label>
 								<label>
 									<span>Supplier</span>
-									<input name="supplier" value={form.supplier} onChange={handleChange} required />
+									<select name="supplier" value={form.supplier} onChange={handleChange} required>
+										<option value="">Select a supplier</option>
+										{form.supplier && !supplierNames.includes(form.supplier) && (
+											<option value={form.supplier}>{form.supplier} (not in Supplier Masterlist)</option>
+										)}
+										{supplierNames.map((name) => <option key={name} value={name}>{name}</option>)}
+									</select>
+									<small className="accountant-inventory-field-note">
+										From the Supplier Masterlist. The Purchase Order lists this item under the supplier chosen here.
+									</small>
 								</label>
 								<button type="submit" className="accountant-inventory-submit" disabled={isSaving}>
 									{isSaving ? 'Saving...' : editingItemId ? 'Update inventory item' : 'Add inventory item'}
@@ -359,6 +387,22 @@ export default function TafiInventory({ sessionToken }) {
 									onChange={(event) => setInventorySearch(event.target.value)}
 									placeholder="Search stock no., description, unit, or supplier"
 								/>
+							</label>
+							<label>
+								<span>Supplier</span>
+								<select
+									value={inventorySupplier}
+									onChange={(event) => setInventorySupplier(event.target.value)}
+								>
+									<option value="">All suppliers</option>
+									{supplierNames.map((name) => {
+										const count = inventoryItems.filter((item) => sameSupplier(item.supplier, name)).length
+										return <option key={name} value={name}>{name} ({count})</option>
+									})}
+									{unlistedSupplierCount > 0 && (
+										<option value="__unlisted__">Not in Supplier Masterlist ({unlistedSupplierCount})</option>
+									)}
+								</select>
 							</label>
 							<label>
 								<span>Category</span>
@@ -393,7 +437,14 @@ export default function TafiInventory({ sessionToken }) {
 												<td>{item.category}</td>
 												<td>{item.item_description}</td>
 												<td>{item.unit_of_measure}</td>
-												<td>{item.supplier}</td>
+												<td>
+													{item.supplier}
+													{supplierNames.length > 0 && !masterSupplierName(item.supplier) && (
+														<span className="tafi-inventory-supplier-unlisted" title="This supplier is not in the Supplier Masterlist, so the Purchase Order cannot list this item.">
+															Not in masterlist
+														</span>
+													)}
+												</td>
 												<td>
 													<div className="accountant-inventory-actions tafi-inventory-actions">
 														<button

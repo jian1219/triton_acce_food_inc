@@ -24540,3 +24540,60 @@ button.bei-chip.is-action:hover { background: rgba(255, 255, 255, 0.18); }
 .fm-body.fm-body > form > [class*='actions'] > button[type='button']:hover:not(:disabled) {
   background: #f8fafc;
 }
+
+/* Purchase Order: Subtotal and VAT are worked out automatically. */
+.tafi-purchase-order-auto-amount {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px dashed #c9d3e0;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.tafi-purchase-order-auto-amount > span {
+  color: #334155;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.tafi-purchase-order-auto-amount > strong {
+  color: #0f172a;
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.tafi-purchase-order-auto-amount > small,
+.tafi-purchase-order-vat-toggle {
+  color: #64748b;
+  font-size: 0.74rem;
+}
+
+.tafi-purchase-order-vat-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.tafi-purchase-order-vat-toggle input {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--ws-bg-1d4ed8, #1d4ed8);
+}
+
+/* Inventory: an item whose supplier is not in the Supplier Masterlist. */
+.tafi-inventory-supplier-unlisted {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  color: #92400e;
+  background: #fef3c7;
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
