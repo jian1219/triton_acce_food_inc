@@ -26,6 +26,7 @@ import {
 import { StatusBadge, formatQuantity, missingQuantity } from '../../lib/stockFlow'
 import { downloadTafiStockRequestHoitf } from './tafiStockRequestHoitfExport'
 import { downloadTafiAdminStockRequestXlsx } from './tafiAdminStockRequestXlsxExport'
+import { downloadTafiAdminStockRequestPdf } from './tafiAdminStockRequestPdfExport'
 import { withoutHeadOffice } from '../../lib/branches'
 
 const requestDateKeyFormatter = new Intl.DateTimeFormat('en-CA', {
@@ -66,7 +67,7 @@ const getPreparationItemsTotalPrice = (items) => {
 }
 
 // One branch + request date waiting for review. Each line: approve (quantity editable) or reject (reason).
-function ReviewBatchCard({ batch, saving, disabled, onSave }) {
+function ReviewBatchCard({ batch, saving, disabled, onSave, downloadingFormat, downloadDisabled, onDownload }) {
 	const [drafts, setDrafts] = useState(() => Object.fromEntries(batch.items.map((request) => [
 		request.request_id,
 		{ action: 'approve', quantity: String(Number(request.quantity_requested)), note: '' }
@@ -101,6 +102,14 @@ function ReviewBatchCard({ batch, saving, disabled, onSave }) {
 					<p>{batch.items.length} item line{batch.items.length === 1 ? '' : 's'} · sent {new Date(batch.createdAt).toLocaleString()}</p>
 				</div>
 				<div className="stock-flow-review-actions">
+					<button type="button" className="stock-flow-review-toggle" onClick={() => onDownload(batch, 'pdf')} disabled={downloadDisabled}>
+						<Download size={14} aria-hidden="true" />
+						{downloadingFormat === 'pdf' ? 'Preparing PDF...' : 'Download PDF'}
+					</button>
+					<button type="button" className="stock-flow-review-toggle" onClick={() => onDownload(batch, 'xlsx')} disabled={downloadDisabled}>
+						<Download size={14} aria-hidden="true" />
+						{downloadingFormat === 'xlsx' ? 'Preparing XLSX...' : 'Download XLSX'}
+					</button>
 					<button type="button" className="stock-flow-review-toggle" onClick={() => setAll('approve')} disabled={disabled}>
 						Approve all
 					</button>
@@ -263,7 +272,7 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 	const [isResettingPreparation, setIsResettingPreparation] = useState(false)
 	const [isCompletingPreparation, setIsCompletingPreparation] = useState(false)
 	const [isDownloadingHoitf, setIsDownloadingHoitf] = useState(false)
-	const [downloadingRequestBatchKey, setDownloadingRequestBatchKey] = useState('')
+	const [downloadingRequest, setDownloadingRequest] = useState(null)
 	const [removingRequestedStockInventoryId, setRemovingRequestedStockInventoryId] = useState('')
 	const [removingPreparationItemId, setRemovingPreparationItemId] = useState('')
 	const [barcodeInput, setBarcodeInput] = useState('')
@@ -1347,14 +1356,15 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 		}
 	}
 
-	const handleDownloadRequestXlsx = async (batch) => {
-		if (downloadingRequestBatchKey) return
-		setDownloadingRequestBatchKey(batch.key)
+	const handleDownloadRequest = async (batch, format) => {
+		if (downloadingRequest) return
+		setDownloadingRequest({ key: batch.key, format })
 		setErrorMessage('')
 		setNotice('')
 
 		try {
-			const fileName = await downloadTafiAdminStockRequestXlsx(
+			const download = format === 'pdf' ? downloadTafiAdminStockRequestPdf : downloadTafiAdminStockRequestXlsx
+			const fileName = await download(
 				batch.items.map((request) => ({
 					stockNo: request.stock_no,
 					description: request.item_description,
@@ -1370,10 +1380,10 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 			setNotice(`Downloaded ${fileName}.`)
 		} catch (error) {
 			setErrorMessage(
-				error instanceof Error ? error.message : 'Unable to prepare the requisition workbook.'
+				error instanceof Error ? error.message : 'Unable to prepare the requisition form.'
 			)
 		} finally {
-			setDownloadingRequestBatchKey('')
+			setDownloadingRequest(null)
 		}
 	}
 
@@ -1586,6 +1596,9 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 								saving={savingReviewKey === batch.key}
 								disabled={Boolean(savingReviewKey)}
 								onSave={handleSaveReview}
+								downloadingFormat={downloadingRequest?.key === batch.key ? downloadingRequest.format : ''}
+								downloadDisabled={Boolean(downloadingRequest)}
+								onDownload={handleDownloadRequest}
 							/>
 						</section>
 					))
@@ -1821,11 +1834,20 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 											<button
 												type="button"
 												className="accountant-inventory-add-toggle"
-												disabled={Boolean(downloadingRequestBatchKey)}
-												onClick={() => handleDownloadRequestXlsx(batch)}
+												disabled={Boolean(downloadingRequest)}
+												onClick={() => handleDownloadRequest(batch, 'pdf')}
 											>
 												<Download size={16} aria-hidden="true" />
-												{downloadingRequestBatchKey === batch.key ? 'Preparing XLSX...' : 'Download XLSX'}
+												{downloadingRequest?.key === batch.key && downloadingRequest.format === 'pdf' ? 'Preparing PDF...' : 'Download PDF'}
+											</button>
+											<button
+												type="button"
+												className="accountant-inventory-add-toggle"
+												disabled={Boolean(downloadingRequest)}
+												onClick={() => handleDownloadRequest(batch, 'xlsx')}
+											>
+												<Download size={16} aria-hidden="true" />
+												{downloadingRequest?.key === batch.key && downloadingRequest.format === 'xlsx' ? 'Preparing XLSX...' : 'Download XLSX'}
 											</button>
 											<button
 												type="button"
