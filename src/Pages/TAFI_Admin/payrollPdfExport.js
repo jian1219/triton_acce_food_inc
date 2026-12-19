@@ -449,7 +449,7 @@ function pageNumbers(doc) {
  * sections: [{ branchName, payrollTitle, frequencyLabel, periodText, coveredText, rows }]
  * summary: { title, subtitle } adds a first page with every branch's totals.
  */
-export async function downloadPayrollPdf({ sections, paper = 'short', fileName, summary }) {
+async function buildPayrollPdf({ sections, paper = 'short', fileName, summary }) {
   const [{ jsPDF }, logo] = await Promise.all([import('jspdf'), loadLogo()])
   const format = PAPER_SIZES.find((size) => size.value === paper)?.format ?? 'letter'
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format })
@@ -457,8 +457,20 @@ export async function downloadPayrollPdf({ sections, paper = 'short', fileName, 
   sections.forEach((section, index) => drawBranch(doc, section, { first: !summary && index === 0, logo }))
   pageNumbers(doc)
   doc.setProperties({ title: fileName.replace(/\.pdf$/, ''), creator: 'TAFI Admin' })
-  doc.save(fileName)
-  return fileName
+  return doc
+}
+
+export async function downloadPayrollPdf(options) {
+  const doc = await buildPayrollPdf(options)
+  doc.save(options.fileName)
+  return options.fileName
+}
+
+// The same PDF as downloadPayrollPdf, as a blob: URL to show on screen before downloading.
+// Call URL.revokeObjectURL(url) when the preview closes.
+export async function previewPayrollPdf(options) {
+  const doc = await buildPayrollPdf(options)
+  return URL.createObjectURL(doc.output('blob'))
 }
 
 const slug = (text) => String(text || 'branch').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'branch'

@@ -10,7 +10,7 @@ import {
 } from '../../lib/supabase'
 import { getLocalDateKey } from '../Branch_admin/branchAttendanceRecords'
 import { downloadPayrollWorkbook } from './payrollXlsxExport'
-import { PAPER_SIZES, downloadPayrollPdf, payrollPdfFileName, payrollSection, rememberPaperSize, savedPaperSize } from './payrollPdfExport'
+import { PAPER_SIZES, downloadPayrollPdf, payrollPdfFileName, payrollSection, previewPayrollPdf, rememberPaperSize, savedPaperSize } from './payrollPdfExport'
 import { buildPayrollRows, summarizePayroll } from '../../lib/payrollRows'
 import {
   PAYROLL_FREQUENCIES,
@@ -52,7 +52,10 @@ export default function TafiBranchPayroll({ sessionToken, readOnly = false }) {
   const [payrollError, setPayrollError] = useState('')
   const [isDownloadingXlsx, setIsDownloadingXlsx] = useState(false)
   const [xlsxMessage, setXlsxMessage] = useState('')
-  const [isXlsxOptionsOpen, setIsXlsxOptionsOpen] = useState(false)
+  // Which download the employment-status dialog is for: 'xlsx', 'pdf' or null (closed).
+  const [statusDialog, setStatusDialog] = useState(null)
+  const [pdfPreview, setPdfPreview] = useState(null) // { url, fileName }
+  const [isPreviewingPdf, setIsPreviewingPdf] = useState(false)
   const [selectedXlsxClassifications, setSelectedXlsxClassifications] = useState([])
   const [paperSize, setPaperSize] = useState(savedPaperSize)
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false)
@@ -219,7 +222,7 @@ export default function TafiBranchPayroll({ sessionToken, readOnly = false }) {
     if (payrollStatus !== 'ready' || !selectedBranchId || isDownloadingXlsx) return
 
     setSelectedXlsxClassifications(xlsxEmploymentClassifications)
-    setIsXlsxOptionsOpen(true)
+    setStatusDialog('xlsx')
   }
 
   const downloadPayrollXlsx = async () => {
@@ -230,7 +233,7 @@ export default function TafiBranchPayroll({ sessionToken, readOnly = false }) {
     )
     if (selectedRows.length === 0) return
 
-    setIsXlsxOptionsOpen(false)
+    setStatusDialog(null)
     setIsDownloadingXlsx(true)
     setXlsxMessage('')
     try {
@@ -252,17 +255,35 @@ export default function TafiBranchPayroll({ sessionToken, readOnly = false }) {
     }
   }
 
+  const openPayrollPdfOptions = () => {
+    if (payrollStatus !== 'ready' || !selectedBranchId || isDownloadingPdf) return
+    setSelectedXlsxClassifications(xlsxEmploymentClassifications)
+    setStatusDialog('pdf')
+  }
+
+  // The PDF for the employment statuses ticked in the dialog.
+  const pdfOptions = () => {
+    const rows = payrollRows.filter((employee) =>
+      selectedXlsxClassifications.includes(getEmploymentStatusLabel(employee.employmentClassification))
+    )
+    const branchName = selectedBranch?.branch_name ?? 'Branch'
+    return {
+      rows,
+      sections: [payrollSection({ branchName, period: selectedPeriod, rows })],
+      paper: paperSize,
+      fileName: payrollPdfFileName({ branchName, monthKey: selectedMonth, period: selectedPeriod })
+    }
+  }
+
   const downloadPayrollPdfFile = async () => {
     if (payrollStatus !== 'ready' || !selectedBranchId || isDownloadingPdf) return
+    const options = pdfOptions()
+    if (options.rows.length === 0) return
+    setStatusDialog(null)
     setIsDownloadingPdf(true)
     setXlsxMessage('')
     try {
-      const branchName = selectedBranch?.branch_name ?? 'Branch'
-      const fileName = await downloadPayrollPdf({
-        sections: [payrollSection({ branchName, period: selectedPeriod, rows: payrollRows })],
-        paper: paperSize,
-        fileName: payrollPdfFileName({ branchName, monthKey: selectedMonth, period: selectedPeriod })
-      })
+      const fileName = await downloadPayrollPdf(options)
       setXlsxMessage(`Downloaded ${fileName}.`)
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error.'
@@ -270,6 +291,42 @@ export default function TafiBranchPayroll({ sessionToken, readOnly = false }) {
     } finally {
       setIsDownloadingPdf(false)
     }
+  }
+
+  const previewPayrollPdfFile = async () => {
+    if (payrollStatus !== 'ready' || !selectedBranchId || isPreviewingPdf) return
+    const options = pdfOptions()
+    if (options.rows.length === 0) return
+    setIsPreviewingPdf(true)
+    setXlsxMessage('')
+    try {
+      const url = await previewPayrollPdf(options)
+      setStatusDialog(null)
+      setPdfPreview({ url, fileName: options.fileName })
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unknown error.'
+      setXlsxMessage(`Could not create the PDF: ${message}`)
+    } finally {
+      setIsPreviewingPdf(false)
+    }
+  }
+
+  const closePdfPreview = () => {
+    if (pdfPreview) URL.revokeObjectURL(pdfPreview.url)
+    setPdfPreview(null)
+  }
+
+  // Downloads the very PDF that was previewed.
+  const downloadPreviewedPdf = () => {
+    if (!pdfPreview) return
+    const link = document.createElement('a')
+    link.href = pdfPreview.url
+    link.download = pdfPreview.fileName
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    setXlsxMessage(`Downloaded ${pdfPreview.fileName}.`)
+    closePdfPreview()
   }
 
   return (
@@ -355,7 +412,7 @@ export default function TafiBranchPayroll({ sessionToken, readOnly = false }) {
           {!readOnly && <button
             type="button"
             className="report-download-button"
-            onClick={downloadPayrollPdfFile}
+            onClick={openPayrollPdfOptions}
             disabled={payrollStatus !== 'ready' || !selectedBranchId || isDownloadingPdf}
             title="Landscape PDF that fits the paper width when printed"
           >
@@ -390,12 +447,12 @@ export default function TafiBranchPayroll({ sessionToken, readOnly = false }) {
         </p>
       )}
 
-      {!readOnly && isXlsxOptionsOpen && (
+      {!readOnly && statusDialog && (
         <div
           className="payroll-xlsx-dialog-backdrop"
           role="presentation"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setIsXlsxOptionsOpen(false)
+            if (event.target === event.currentTarget) setStatusDialog(null)
           }}
         >
           <section
@@ -407,13 +464,13 @@ export default function TafiBranchPayroll({ sessionToken, readOnly = false }) {
             <div className="payroll-xlsx-dialog-heading">
               <div>
                 <h4 id="payroll-xlsx-dialog-title">Choose employment statuses</h4>
-                <p>Select which employees to include in this payroll XLSX.</p>
+                <p>Select which employees to include in this payroll {statusDialog === 'pdf' ? 'PDF' : 'XLSX'}.</p>
               </div>
               <button
                 type="button"
                 className="payroll-xlsx-dialog-close"
                 aria-label="Close employment status selection"
-                onClick={() => setIsXlsxOptionsOpen(false)}
+                onClick={() => setStatusDialog(null)}
               >
                 ×
               </button>
@@ -445,20 +502,57 @@ export default function TafiBranchPayroll({ sessionToken, readOnly = false }) {
               <button
                 type="button"
                 className="payroll-xlsx-cancel-button"
-                onClick={() => setIsXlsxOptionsOpen(false)}
+                onClick={() => setStatusDialog(null)}
               >
                 Cancel
               </button>
-              <button
-                type="button"
-                className="report-download-button"
-                onClick={downloadPayrollXlsx}
-                disabled={selectedXlsxClassifications.length === 0 || isDownloadingXlsx}
-              >
-                {isDownloadingXlsx ? 'Preparing XLSX…' : 'Download XLSX'}
-              </button>
+              {statusDialog === 'pdf' ? (
+                <>
+                  <button
+                    type="button"
+                    className="payroll-xlsx-cancel-button"
+                    onClick={previewPayrollPdfFile}
+                    disabled={selectedXlsxClassifications.length === 0 || isPreviewingPdf}
+                  >
+                    {isPreviewingPdf ? 'Preparing preview…' : 'Preview'}
+                  </button>
+                  <button
+                    type="button"
+                    className="report-download-button"
+                    onClick={downloadPayrollPdfFile}
+                    disabled={selectedXlsxClassifications.length === 0 || isDownloadingPdf}
+                  >
+                    {isDownloadingPdf ? 'Preparing PDF…' : 'Download PDF'}
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="report-download-button"
+                  onClick={downloadPayrollXlsx}
+                  disabled={selectedXlsxClassifications.length === 0 || isDownloadingXlsx}
+                >
+                  {isDownloadingXlsx ? 'Preparing XLSX…' : 'Download XLSX'}
+                </button>
+              )}
             </div>
           </section>
+        </div>
+      )}
+
+      {!readOnly && pdfPreview && (
+        <div className="fixed inset-0 z-[80] flex flex-col bg-slate-900/70 p-3 sm:p-6" role="dialog" aria-modal="true" aria-label="Payroll PDF preview">
+          <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold text-slate-900">Payroll preview</p>
+                <p className="truncate text-xs text-slate-500">{pdfPreview.fileName} · check it, then download</p>
+              </div>
+              <button type="button" className="payroll-xlsx-cancel-button" onClick={closePdfPreview}>Close</button>
+              <button type="button" className="report-download-button" onClick={downloadPreviewedPdf}>Download PDF</button>
+            </div>
+            <iframe title="Payroll PDF preview" src={pdfPreview.url} className="w-full flex-1 bg-slate-100" />
+          </div>
         </div>
       )}
 
