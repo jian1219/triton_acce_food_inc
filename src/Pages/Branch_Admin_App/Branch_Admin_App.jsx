@@ -20,6 +20,7 @@ import AnnouncementsPanel from '../../components/PhoneAnnouncements'
 import { LIVE } from '../../lib/liveUpdates'
 import PhoneMenu from '../../components/PhoneMenu'
 import CameraButton from '../../components/WatermarkCamera'
+import { TabletUnlockCard } from '../../components/TabletUnlock'
 
 const TABS = [
   { id: 'home', label: 'Home', icon: Home, title: 'Home' },
@@ -90,6 +91,8 @@ function BranchHome({ requests, inventory, employee, onNavigate }) {
         </span>
         <ChevronRight className="size-5 text-slate-300" />
       </button>
+
+      <TabletUnlockCard />
 
       {employee.data && (
         <button type="button" onClick={() => onNavigate('me')}

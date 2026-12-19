@@ -17,6 +17,7 @@ import AnnouncementsPanel from '../../components/PhoneAnnouncements'
 import { LIVE } from '../../lib/liveUpdates'
 import PhoneMenu from '../../components/PhoneMenu'
 import CameraButton from '../../components/WatermarkCamera'
+import { TabletUnlockCard } from '../../components/TabletUnlock'
 
 const TABS = [
   { id: 'home', label: 'Home', icon: Home, title: 'Home' },
@@ -121,6 +122,8 @@ function StoreHome({ requests, team, employee, step, onNavigate }) {
         </span>
         <ChevronRight className="size-5 text-slate-500" />
       </button>
+
+      <TabletUnlockCard />
 
       {employee.data && (
         <button type="button" onClick={() => onNavigate('me')}

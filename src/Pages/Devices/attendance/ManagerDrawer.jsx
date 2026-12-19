@@ -19,7 +19,7 @@ function Countdown({ expiresAt, onExpire }) {
 }
 
 // QR unlock: shows a code (new one every 2 minutes) and checks every 2 seconds whether a manager
-// approved it with the TAFI Admin phone app (migration 20261218450000_tablet_qr_unlock).
+// approved it with the TAFI Admin, Branch Admin or Store Manager phone app (migration 20261218450000_tablet_qr_unlock).
 function QrUnlock({ token, onUnlocked }) {
   const [code, setCode] = useState(null) // { code, expires_at }
   const [svg, setSvg] = useState('')
@@ -75,7 +75,7 @@ function QrUnlock({ token, onUnlocked }) {
       </div>
       <div className="min-w-0 text-sm">
         <p className="font-semibold text-slate-900">Unlock with your phone</p>
-        <p className="mt-1 text-slate-600">Open the <b>TAFI Admin app</b> and tap <b>Unlock a tablet</b>, then scan this code. The tablet unlocks by itself.</p>
+        <p className="mt-1 text-slate-600">Open the <b>TAFI Admin</b>, <b>Branch Admin</b> or <b>Store Manager</b> app and tap <b>Unlock a tablet</b>, then scan this code. The tablet unlocks by itself.</p>
         {error
           ? <p className="mt-2 text-xs text-rose-600">{error} <button type="button" className="underline" onClick={() => setRound((n) => n + 1)}>Try again</button></p>
           : <p className="mt-2 text-xs text-slate-500">A new code appears every 2 minutes.</p>}
