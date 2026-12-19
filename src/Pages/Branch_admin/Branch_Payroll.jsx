@@ -12,7 +12,6 @@ import {
 } from '../../lib/supabase'
 import { getBranchEmployees } from './branchEmployees'
 import { getLocalDateKey } from './branchAttendanceRecords'
-import { downloadPayrollWorkbook } from '../TAFI_Admin/payrollXlsxExport'
 import { getPayrollFrequencyLabel, getPayrollPeriodsForFrequency } from '../../lib/payrollPeriods'
 import { useBranchPayrollFrequency } from '../../lib/useBranchPayrollFrequency'
 
@@ -21,12 +20,6 @@ const formatCurrency = (amount) => amount.toLocaleString('en-PH', {
   currency: 'PHP',
   minimumFractionDigits: 2
 })
-
-const getEmploymentStatusLabel = (classification) => (
-  typeof classification === 'string' && classification.trim()
-    ? classification.trim()
-    : 'Unspecified'
-)
 
 export default function BranchPayroll({ branchName = 'Bansasi Branch', branchAdmin }) {
   const [selectedMonth, setSelectedMonth] = useState(() => {
@@ -46,10 +39,6 @@ export default function BranchPayroll({ branchName = 'Bansasi Branch', branchAdm
   const [mandatoryContributionsEnabled, setMandatoryContributionsEnabled] = useState(true)
   const [contributionStatus, setContributionStatus] = useState('loading')
   const [contributionError, setContributionError] = useState('')
-  const [isDownloadingXlsx, setIsDownloadingXlsx] = useState(false)
-  const [xlsxMessage, setXlsxMessage] = useState('')
-  const [isXlsxOptionsOpen, setIsXlsxOptionsOpen] = useState(false)
-  const [selectedXlsxClassifications, setSelectedXlsxClassifications] = useState([])
   const payrollMonthStart = useMemo(() => {
     const [year, month] = selectedMonth.split('-').map(Number)
     return new Date(year, month - 1, 1)
@@ -266,19 +255,6 @@ export default function BranchPayroll({ branchName = 'Bansasi Branch', branchAdm
     }
   }), [employees, attendanceRecords, selectedStartDate, selectedEndDate, contributions, cashAdvances, hdmfPayments, undertimeDeductions, otherDeductions, payrollAdditions, contributionStatus, mandatoryContributionsEnabled])
 
-  const xlsxEmploymentClassifications = useMemo(() => {
-    const availableClassifications = new Set(
-      payrollRows.map((employee) => getEmploymentStatusLabel(employee.employmentClassification))
-    )
-    const standardClassifications = ['Regular', 'Probationary', 'Trainee', 'OnCall', 'Unspecified']
-    return [
-      ...standardClassifications.filter((classification) => availableClassifications.has(classification)),
-      ...[...availableClassifications]
-        .filter((classification) => !standardClassifications.includes(classification))
-        .sort((first, second) => first.localeCompare(second))
-    ]
-  }, [payrollRows])
-
   const estimatedTotal = payrollRows.reduce((total, employee) =>
     total + (employee.salaryCredit ?? 0), 0)
   const calculatedCount = payrollRows.filter((employee) => employee.basicSalary !== null).length
@@ -290,43 +266,6 @@ export default function BranchPayroll({ branchName = 'Bansasi Branch', branchAdm
     (employee) => employee.basicSalary !== null && !employee.hasContributions
   ).length
   const estimatedNetTotal = payrollRows.reduce((total, employee) => total + (employee.weeklyNet ?? 0), 0)
-
-  const openPayrollXlsxOptions = () => {
-    if (contributionStatus !== 'ready' || !sessionToken || isDownloadingXlsx) return
-
-    setSelectedXlsxClassifications(xlsxEmploymentClassifications)
-    setIsXlsxOptionsOpen(true)
-  }
-
-  const downloadPayrollXlsx = async () => {
-    if (contributionStatus !== 'ready' || !sessionToken || isDownloadingXlsx) return
-
-    const selectedRows = payrollRows.filter((employee) =>
-      selectedXlsxClassifications.includes(getEmploymentStatusLabel(employee.employmentClassification))
-    )
-    if (selectedRows.length === 0) return
-
-    setIsXlsxOptionsOpen(false)
-    setIsDownloadingXlsx(true)
-    setXlsxMessage('')
-    try {
-      const fileName = await downloadPayrollWorkbook({
-        payrollRows: selectedRows,
-        branchName,
-        selectedMonth,
-        selectedWeek,
-        payrollMonthLabel,
-        selectedStartDate,
-        selectedEndDate
-      })
-      setXlsxMessage(`Downloaded ${fileName}.`)
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error.'
-      setXlsxMessage(`Could not create the Excel file: ${message}`)
-    } finally {
-      setIsDownloadingXlsx(false)
-    }
-  }
 
   return (
     <section className="branch-payroll-shell">
@@ -363,97 +302,8 @@ export default function BranchPayroll({ branchName = 'Bansasi Branch', branchAdm
               ))}
             </select>
           </label>
-          <button
-            type="button"
-            className="report-download-button branch-payroll-xlsx-button"
-            onClick={openPayrollXlsxOptions}
-            disabled={contributionStatus !== 'ready' || !sessionToken || isDownloadingXlsx}
-          >
-            {isDownloadingXlsx ? 'Preparing XLSX…' : 'Download payroll XLSX'}
-          </button>
         </div>
       </header>
-
-      {xlsxMessage && (
-        <p
-          className={`payroll-contribution-message${xlsxMessage.startsWith('Could not') ? ' error' : ''}`}
-          role={xlsxMessage.startsWith('Could not') ? 'alert' : 'status'}
-        >
-          {xlsxMessage}
-        </p>
-      )}
-
-      {isXlsxOptionsOpen && (
-        <div
-          className="payroll-xlsx-dialog-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setIsXlsxOptionsOpen(false)
-          }}
-        >
-          <section
-            className="payroll-xlsx-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="branch-payroll-xlsx-dialog-title"
-          >
-            <div className="payroll-xlsx-dialog-heading">
-              <div>
-                <h4 id="branch-payroll-xlsx-dialog-title">Choose employment statuses</h4>
-                <p>Select which employees to include in this payroll XLSX.</p>
-              </div>
-              <button
-                type="button"
-                className="payroll-xlsx-dialog-close"
-                aria-label="Close employment status selection"
-                onClick={() => setIsXlsxOptionsOpen(false)}
-              >
-                ×
-              </button>
-            </div>
-            {xlsxEmploymentClassifications.length > 0 ? (
-              <fieldset className="payroll-xlsx-status-list">
-                <legend>Employment status</legend>
-                {xlsxEmploymentClassifications.map((classification) => (
-                  <label className="payroll-xlsx-status-option" key={classification}>
-                    <input
-                      type="checkbox"
-                      checked={selectedXlsxClassifications.includes(classification)}
-                      onChange={(event) => {
-                        setSelectedXlsxClassifications((current) => (
-                          event.target.checked
-                            ? [...current, classification]
-                            : current.filter((selected) => selected !== classification)
-                        ))
-                      }}
-                    />
-                    <span>{classification}</span>
-                  </label>
-                ))}
-              </fieldset>
-            ) : (
-              <p className="payroll-xlsx-empty">There are no employees in this payroll period.</p>
-            )}
-            <div className="payroll-xlsx-dialog-actions">
-              <button
-                type="button"
-                className="payroll-xlsx-cancel-button"
-                onClick={() => setIsXlsxOptionsOpen(false)}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="report-download-button"
-                onClick={downloadPayrollXlsx}
-                disabled={selectedXlsxClassifications.length === 0 || isDownloadingXlsx}
-              >
-                {isDownloadingXlsx ? 'Preparing XLSX…' : 'Download XLSX'}
-              </button>
-            </div>
-          </section>
-        </div>
-      )}
 
       <div className="payroll-summary-grid">
         <div className="payroll-summary-card">
