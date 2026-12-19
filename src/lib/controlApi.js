@@ -33,6 +33,9 @@ export const controlApi = {
   saveBranch: ({ branchId, name, location }) =>
     call('sa_save_branch', { p_branch_id: branchId || null, p_name: name, p_location: location }),
   auditLog: (limit = 300) => call('sa_audit_log', { p_limit: limit }),
+  phoneAttendance: () => call('sa_list_phone_face_attendance'),
+  savePhoneAttendance: ({ branchId, enabled, startTime, endTime }) =>
+    call('sa_save_phone_face_attendance', { p_branch_id: branchId, p_enabled: enabled, p_start_time: startTime, p_end_time: endTime }),
   attendanceScans: (date, branchId) => call('sa_list_attendance_scans', { p_date: date, p_branch_id: branchId || null }),
   faceEnrollment: (branchId) => call('sa_list_face_enrollment', { p_branch_id: branchId }),
   enrolledFaces: (branchId) => call('sa_list_enrolled_faces', { p_branch_id: branchId }),

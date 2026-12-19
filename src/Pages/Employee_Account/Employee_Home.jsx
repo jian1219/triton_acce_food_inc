@@ -4,6 +4,7 @@ import { cashAdvanceStatus, employeeApi, formatDate, leaveStatus, leaveTypeLabel
 import { getAttendanceDayValue } from '../Branch_admin/branchAttendanceRecords'
 import { Panel, Stat, useLoad } from './employeeUi'
 import AnnouncementsPanel from '../../components/PhoneAnnouncements'
+import PhoneFaceAttendance from '../../components/PhoneFaceAttendance'
 import { LIVE } from '../../lib/liveUpdates'
 
 const monthRange = () => {
@@ -35,6 +36,7 @@ export default function EmployeeHome({ profile, onNavigate }) {
   return (
     <div className="space-y-4">
       <AnnouncementsPanel />
+      <PhoneFaceAttendance />
       <div className="grid grid-cols-2 gap-3">
         <Stat
           tone="dark"

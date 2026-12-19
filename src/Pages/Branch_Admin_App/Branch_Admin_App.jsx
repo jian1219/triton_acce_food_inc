@@ -21,6 +21,7 @@ import { LIVE } from '../../lib/liveUpdates'
 import PhoneMenu from '../../components/PhoneMenu'
 import CameraButton from '../../components/WatermarkCamera'
 import { TabletUnlockCard } from '../../components/TabletUnlock'
+import PhoneFaceAttendance from '../../components/PhoneFaceAttendance'
 
 const TABS = [
   { id: 'home', label: 'Home', icon: Home, title: 'Home' },
@@ -39,6 +40,7 @@ function BranchHome({ requests, inventory, employee, onNavigate }) {
   return (
     <div className="space-y-4">
       <AnnouncementsPanel />
+      <PhoneFaceAttendance />
       <div className="grid grid-cols-2 gap-3">
         <Stat tone="amber" label="Requests to prepare" value={requests.loading ? '…' : todo.length} hint={todo.length ? 'tap to review' : 'all caught up'} onClick={() => onNavigate('requests')} />
         <Stat tone="dark" label="Inventory logged today" value={inventory.loading ? '…' : `${logged}/${items.length}`} hint={items.length && logged >= items.length ? 'complete' : 'tap to log usage'} onClick={() => onNavigate('inventory')} />

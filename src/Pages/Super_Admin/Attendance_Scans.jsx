@@ -38,7 +38,7 @@ function ScanCard({ scan, onOpen, onDelete, deleting }) {
       </div>
       <div className="px-2 py-1.5">
         <p className="text-xs font-semibold tabular-nums text-slate-900">{timeOf(scan.recorded_at)}</p>
-        <p className="truncate text-[10px] text-slate-500">{punchLabel(scan)}</p>
+        <p className="truncate text-[10px] text-slate-500">{punchLabel(scan)}{scan.source === 'phone' ? ' · Phone' : ''}</p>
       </div>
     </button>
     <button type="button" onClick={() => onDelete(scan)} disabled={deleting}
@@ -148,7 +148,7 @@ export default function AttendanceScans({ branches }) {
       </Card>
 
       <p className="text-sm text-slate-500">
-        {longDate(date)} · Every face scan from the attendance tablets, with the photo taken at that moment. Photos are kept for 60 days.
+        {longDate(date)} · Every face scan from the attendance tablets and the phone apps (marked Phone), with the photo taken at that moment. Photos are kept for 60 days.
         Use the trash button on a scan to delete it and every later scan of that employee that day. Deleting the first time in restarts their day.
       </p>
 

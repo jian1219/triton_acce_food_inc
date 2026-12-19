@@ -18,6 +18,7 @@ import { LIVE } from '../../lib/liveUpdates'
 import PhoneMenu from '../../components/PhoneMenu'
 import CameraButton from '../../components/WatermarkCamera'
 import { TabletUnlockCard } from '../../components/TabletUnlock'
+import PhoneFaceAttendance from '../../components/PhoneFaceAttendance'
 
 const TABS = [
   { id: 'home', label: 'Home', icon: Home, title: 'Home' },
@@ -78,6 +79,7 @@ function StoreHome({ requests, team, employee, step, onNavigate }) {
   return (
     <div className="space-y-4">
       <AnnouncementsPanel />
+      <PhoneFaceAttendance />
       <div className="grid grid-cols-2 gap-3">
         <Stat tone="amber" label="Requests to approve" value={requests.loading ? '…' : todo.length} hint={todo.length ? 'tap to review' : 'all caught up'} onClick={() => onNavigate('requests')} />
         <Stat tone="dark" label="At work today" value={team.loading ? '…' : `${inToday}/${list.length}`} hint={counts.notMarked ? `${counts.notMarked} not marked yet` : 'tap to see your team'} onClick={() => onNavigate('team')} />
