@@ -18,6 +18,9 @@ import {
   tablet, so the saved template works there. Saving it signals the branch tablet, which reloads its
   faces at once (migration 20261218420000_face_enroll_app).
 
+  The Branch Admin and Store Manager apps use the same screens for their own branch, while the
+  Super Admin has it turned on there (migration 20261221120000_manager_face_enroll).
+
   "Check face" points the camera at someone and says whether the branch tablet would recognize them,
   with the same faces and the same rules as the tablet (migration 20261218430000). Nothing is recorded.
 */
@@ -610,10 +613,14 @@ function CheckFace({ branch, onClose }) {
   )
 }
 
-export default function TafiAppFaces() {
-  const [branch, setBranch] = useState(() => {
+// fixedBranch ({ branch_id, branch_name }): the Branch Admin / Store Manager apps enroll in their own
+// branch only, so there is no branch list; onExit leaves the enroll screen.
+export default function TafiAppFaces({ fixedBranch = null, onExit } = {}) {
+  const [chosenBranch, setBranch] = useState(() => {
+    if (fixedBranch) return null
     try { return JSON.parse(window.sessionStorage.getItem(BRANCH_KEY)) } catch { return null }
   })
+  const branch = fixedBranch ?? chosenBranch
   const [employee, setEmployee] = useState(null)
   const [slot, setSlot] = useState(null)
   const [checking, setChecking] = useState(false)
@@ -623,6 +630,7 @@ export default function TafiAppFaces() {
     setBranch(next)
   }
   const leaveBranch = () => {
+    if (fixedBranch) return onExit?.()
     window.sessionStorage.removeItem(BRANCH_KEY)
     setBranch(null)
   }

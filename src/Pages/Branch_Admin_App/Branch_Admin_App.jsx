@@ -22,6 +22,7 @@ import PhoneMenu from '../../components/PhoneMenu'
 import CameraButton from '../../components/WatermarkCamera'
 import { TabletUnlockCard } from '../../components/TabletUnlock'
 import PhoneFaceAttendance from '../../components/PhoneFaceAttendance'
+import ManagerFaceEnroll from '../../components/ManagerFaceEnroll'
 
 const TABS = [
   { id: 'home', label: 'Home', icon: Home, title: 'Home' },
@@ -95,6 +96,7 @@ function BranchHome({ requests, inventory, employee, onNavigate }) {
       </button>
 
       <TabletUnlockCard />
+      <ManagerFaceEnroll />
 
       {employee.data && (
         <button type="button" onClick={() => onNavigate('me')}

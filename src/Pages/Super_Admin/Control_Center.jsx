@@ -19,6 +19,7 @@ import BulkEmployeeAccounts from './Bulk_Employee_Accounts'
 import LoginQrCodes from './Login_QR_Codes'
 import PhoneAttendance from './Phone_Attendance'
 import ShiftSchedules from './Shift_Schedules'
+import ManagerFaceEnroll from './Manager_Face_Enroll'
 
 const ROLE_META = {
   super_admin: { icon: Crown, tone: 'violet' },
@@ -48,6 +49,7 @@ const NAV = [
   { id: 'faces', label: 'Enrolled faces', icon: UserCheck },
   { id: 'photos', label: 'Camera photos', icon: Images },
   { id: 'enroll', label: 'Remote face enrollment', icon: ScanFace },
+  { id: 'manager-enroll', label: 'Manager face enrollment', icon: ScanFace },
   { id: 'qr', label: 'QR sign-in', icon: QrCode },
   { id: 'sessions', label: 'Active sessions', icon: Activity },
   { id: 'audit', label: 'Audit log', icon: History },
@@ -60,7 +62,7 @@ const AUDIT_LABEL = {
   branch_updated: 'Branch updated', account_deleted: 'Account deleted',
   facial_punch_deleted: 'Attendance scan deleted', face_enrollment_requested: 'Face enrollment sent to tablet',
   face_enrollment_cancelled: 'Face enrollment cancelled', face_enrollment_deleted: 'Face enrollment deleted',
-  login_code_created: 'QR sign-in code made', login_code_used: 'Signed in with QR code', login_code_revoked: 'QR sign-in code cancelled', face_enrolled_by_phone: 'Face enrolled with the phone app', camera_photo_deleted: 'Camera photo deleted', tablet_unlocked_by_qr: 'Attendance tablet unlocked by QR', phone_face_attendance: 'Face attendance from phone', phone_face_attendance_set: 'Phone attendance hours changed', attendance_shift_added: 'Shift added', attendance_shift_changed: 'Shift times changed', attendance_shift_removed: 'Shift removed', attendance_shifts_copied: 'Shifts copied to all branches',
+  login_code_created: 'QR sign-in code made', login_code_used: 'Signed in with QR code', login_code_revoked: 'QR sign-in code cancelled', face_enrolled_by_phone: 'Face enrolled with the phone app', camera_photo_deleted: 'Camera photo deleted', tablet_unlocked_by_qr: 'Attendance tablet unlocked by QR', phone_face_attendance: 'Face attendance from phone', phone_face_attendance_set: 'Phone attendance hours changed', attendance_shift_added: 'Shift added', attendance_shift_changed: 'Shift times changed', attendance_shift_removed: 'Shift removed', attendance_shifts_copied: 'Shifts copied to all branches', manager_face_enroll_set: 'Manager face enrollment turned on/off',
 }
 
 function RoleBadge({ role }) {
@@ -899,6 +901,7 @@ export default function ControlCenter() {
           {section === 'faces' && <EnrolledFaces branches={data.branches} />}
           {section === 'photos' && <CameraPhotos branches={data.branches} />}
           {section === 'enroll' && <RemoteEnrollment branches={data.branches} />}
+          {section === 'manager-enroll' && <ManagerFaceEnroll />}
           {section === 'qr' && <LoginQrCodes accounts={data.accounts} employees={data.employees} branches={data.branches} />}
 
           {section === 'sessions' && (
