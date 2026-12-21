@@ -39,7 +39,7 @@ export function AuthProvider({ children }) {
       if (!user) return active && finishSignedOut()
       if (isSignInTooOld(user)) {
         await signOutWorkspace()
-        return active && finishSignedOut('Your session ended after 12 hours. Please sign in again.')
+        return active && finishSignedOut('Your session ended. Please sign in again.')
       }
       const cached = readWorkspace()
       if (cached && cached.user_id === user.id) {

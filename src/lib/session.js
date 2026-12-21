@@ -76,10 +76,27 @@ export function getWorkspaceProfile() {
 // Their server session lasts 30 days and is renewed by the app; the Super Admin can end it anytime.
 export const DEVICE_ROLES = ['attendance_device', 'scanner_device']
 
+// The phone apps (Employee, TAFI Admin, Branch Admin, Store Manager) stay signed in for 30 days
+// since the last password or QR sign-in; the laptop dashboards keep the 12-hour limit. The server
+// session of these roles lasts 30 days too (migration 20261221130000_phone_app_sessions_30_days).
+export const PHONE_APP_SIGN_IN_AGE_MS = 30 * 24 * 60 * 60 * 1000
+const PHONE_APP_PATHS = ['/employee', '/tafi-app', '/branch-app']
+
+export function isPhoneApp() {
+  if (typeof window === 'undefined') return false
+  const path = window.location.pathname
+  const installed = window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true
+  const phoneScreen = window.matchMedia?.('(max-width: 767px)').matches
+  if (PHONE_APP_PATHS.some((p) => path === p || path.startsWith(`${p}/`))) return true
+  // /store-manager is the phone app on a phone (or installed), the dashboard on a laptop.
+  return (path === '/store-manager' || path.startsWith('/store-manager/')) && Boolean(installed || phoneScreen)
+}
+
 export function isSignInTooOld(user) {
   if (DEVICE_ROLES.includes(user?.app_metadata?.app_role)) return false
   const signedInAt = Date.parse(user?.last_sign_in_at ?? '')
-  return !Number.isFinite(signedInAt) || Date.now() - signedInAt > MAX_SIGN_IN_AGE_MS
+  const limit = isPhoneApp() ? PHONE_APP_SIGN_IN_AGE_MS : MAX_SIGN_IN_AGE_MS
+  return !Number.isFinite(signedInAt) || Date.now() - signedInAt > limit
 }
 
 export async function startWorkspace(userId) {
