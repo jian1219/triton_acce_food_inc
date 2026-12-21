@@ -16018,8 +16018,195 @@ fieldset.employee-emergency-contact-box {
 }
 
 .ap-ledger-status.check_for_pick_up {
+  color: #9a3412;
+  background: #ffedd5;
+}
+
+/* AP Listing: summary, filters and month groups (like the printed AP Listing). */
+.ap-listing-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ap-listing-stat {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.ap-listing-stat span {
+  color: #64748b;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.ap-listing-stat strong {
+  color: #0f172a;
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ap-listing-stat small {
+  color: #64748b;
+  font-size: 0.78rem;
+}
+
+.ap-listing-stat.paid {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+.ap-listing-stat.paid strong {
+  color: #166534;
+}
+
+.ap-listing-stat.due {
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
+.ap-listing-stat.due strong {
+  color: #92400e;
+}
+
+.ap-listing-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ap-listing-status-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ap-listing-status-filter button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  background: #fff;
+  color: #334155;
+  font-size: 0.82rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.ap-listing-status-filter button span {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 0.72rem;
+  text-align: center;
+}
+
+.ap-listing-status-filter button.active {
+  border-color: #1f5f4a;
+  background: #1f5f4a;
   color: #fff;
-  background: #8b5e3c;
+}
+
+.ap-listing-status-filter button.active span {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+
+.ap-listing-search {
+  flex: 1 1 260px;
+  max-width: 380px;
+  padding: 9px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  font-size: 0.86rem;
+}
+
+.ap-ledger-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #1f5f4a;
+  color: #fff;
+  white-space: nowrap;
+}
+
+.ap-ledger-table .ap-listing-month-row th {
+  padding: 10px 12px;
+  background: #eef5f1;
+  color: #1f5f4a;
+  font-size: 0.86rem;
+  font-weight: 800;
+  text-align: left;
+  border-top: 2px solid #cfe3d8;
+}
+
+.ap-ledger-table .ap-listing-month-row th span {
+  margin-left: 10px;
+  color: #64748b;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.ap-ledger-table .ap-listing-total-row th,
+.ap-ledger-table .ap-listing-total-row td {
+  max-width: none;
+  background: #f1f5f9;
+  color: #0f172a;
+  font-weight: 800;
+  border-bottom: 2px solid #cbd5e1;
+}
+
+.ap-ledger-table .ap-listing-total-row th {
+  text-align: right;
+  padding-right: 14px;
+}
+
+.ap-ledger-table .ap-listing-total-row.grand th,
+.ap-ledger-table .ap-listing-total-row.grand td {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: #1f5f4a;
+  color: #fff;
+}
+
+.ap-ledger-table .ap-listing-date {
+  white-space: nowrap;
+}
+
+.ap-ledger-table td.ap-listing-payee {
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.ap-ledger-table .ap-listing-net {
+  font-weight: 750;
+}
+
+.ap-ledger-table tbody tr:not(.ap-listing-month-row):not(.ap-listing-total-row):hover td {
+  background: #f8fafc;
+}
+
+@media (max-width: 720px) {
+  .ap-listing-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ap-listing-search {
+    max-width: none;
+  }
 }
 
 @media (max-width: 720px) {

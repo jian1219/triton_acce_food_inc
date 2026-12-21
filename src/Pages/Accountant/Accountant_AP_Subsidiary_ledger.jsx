@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Banknote, Building2, ReceiptText, Contact, FileText, Landmark, Pencil, Smartphone, StickyNote, Trash2, X } from 'lucide-react'
 import { useConfirm } from '../../lib/ConfirmationContext'
 import FormModal from '../../components/FormModal'
@@ -34,8 +34,8 @@ const ledgerFields = [
 
 const statuses = [
   { value: 'preparing_check', label: 'Preparing check' },
-  { value: 'paid', label: 'paid' },
-  { value: 'check_for_pick_up', label: 'check for pick up' }
+  { value: 'paid', label: 'Paid' },
+  { value: 'check_for_pick_up', label: 'Check for pick up' }
 ]
 
 const createEmptyEntry = () => ({
@@ -116,9 +116,32 @@ const getAutomaticStatus = (entry) => {
   if (hasBillingInvoice && hasCheckNumber) return 'check_for_pick_up'
   return 'preparing_check'
 }
-const formatAmount = (value) => value === null || value === ''
+const formatAmount = (value) => value === null || value === '' || value === undefined
   ? '—'
   : Number(value).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const formatPeso = (value) => `₱${formatAmount(value || 0)}`
+
+// '2026-06-20' → '20-Jun-26', like the printed AP Listing. Other text is shown as typed.
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const formatListingDate = (value) => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value ?? '')
+  if (!match) return value || '—'
+  return `${Number(match[3])}-${SHORT_MONTHS[Number(match[2]) - 1]}-${match[1].slice(2)}`
+}
+const monthTitle = (monthKey) => {
+  const [year, month] = monthKey.split('-').map(Number)
+  return new Date(year, month - 1, 1).toLocaleDateString('en-PH', { month: 'long', year: 'numeric' })
+}
+const sumOf = (rows, field) => rows.reduce((total, row) => total + (Number(row[field]) || 0), 0)
+const ledgerTotals = (rows) => ({
+  amount: sumOf(rows, 'amount'),
+  discount: sumOf(rows, 'discount'),
+  wth: sumOf(rows, 'wth'),
+  net_amount: sumOf(rows, 'net_amount'),
+  payment_made: sumOf(rows, 'payment_made'),
+  balance_due: sumOf(rows, 'balance_due')
+})
+const STATUS_FILTERS = [{ value: 'all', label: 'All' }, ...statuses]
 
 const PAYMENT_MODES = [
   { value: 'Cash', icon: Banknote, hint: 'Paid in cash' },
@@ -263,6 +286,23 @@ function SupplierFormModal({ isEditing, form, setForm, error, saving, onSubmit, 
   )
 }
 
+// A month's (or all months') total under the AP Listing, lined up with the amount columns.
+function TotalRow({ label, totals, readOnly, grand = false }) {
+  return (
+    <tr className={`ap-listing-total-row${grand ? ' grand' : ''}`}>
+      <th scope="row" colSpan={8}>{label}</th>
+      <td className="ap-ledger-amount">{formatAmount(totals.amount)}</td>
+      <td className="ap-ledger-amount">{totals.discount ? formatAmount(totals.discount) : '—'}</td>
+      <td className="ap-ledger-amount">{totals.wth ? formatAmount(totals.wth) : '—'}</td>
+      <td className="ap-ledger-amount">{formatAmount(totals.net_amount)}</td>
+      <td className="ap-ledger-amount">{formatAmount(totals.payment_made)}</td>
+      <td colSpan={4} />
+      <td className="ap-ledger-amount">{totals.balance_due ? formatAmount(totals.balance_due) : '—'}</td>
+      <td colSpan={readOnly ? 2 : 3} />
+    </tr>
+  )
+}
+
 export default function AccountantAPSubsidiaryLedger({
   sessionToken,
   listEntries = listAccountantAPSubsidiaryLedger,
@@ -295,21 +335,58 @@ export default function AccountantAPSubsidiaryLedger({
   const [message, setMessage] = useState('')
   const [supplierMessage, setSupplierMessage] = useState('')
   const [activeSection, setActiveSection] = useState('ap_listing')
-  const [selectedMonth, setSelectedMonth] = useState(() => {
-    const now = new Date()
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
-  })
+  // All months by default: the listing is grouped by month with a total under each.
+  const [selectedMonth, setSelectedMonth] = useState('')
 
   const suppliers = useMemo(() => [...new Set([
     ...supplierRecords.map(({ supplier_name: name }) => name),
     ...entries.map(({ payee_supplier_name: name }) => name).filter(Boolean)
   ])].filter(Boolean).sort((a, b) => a.localeCompare(b)), [entries, supplierRecords])
-  const filteredEntries = useMemo(
+  const [statusFilter, setStatusFilter] = useState('all')
+  const [search, setSearch] = useState('')
+  const monthEntries = useMemo(
     () => selectedMonth
       ? entries.filter((entry) => entry.delivery_date?.startsWith(selectedMonth))
       : entries,
     [entries, selectedMonth]
   )
+  const filteredEntries = useMemo(() => {
+    const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean)
+    return monthEntries
+      .filter((entry) => statusFilter === 'all' || entry.status === statusFilter)
+      .filter((entry) => {
+        if (!words.length) return true
+        const text = [
+          entry.payee_supplier_name, entry.billing_invoice, entry.description, entry.po_no, entry.dv_no,
+          entry.check_no, entry.invoice_no_ref_no, entry.coverage_period, entry.remarks
+        ].filter(Boolean).join(' ').toLowerCase()
+        return words.every((word) => text.includes(word))
+      })
+      .sort((a, b) => (a.delivery_date ?? '').localeCompare(b.delivery_date ?? ''))
+  }, [monthEntries, search, statusFilter])
+  // Grouped by delivery month, each with its total, like the printed AP Listing.
+  const monthGroups = useMemo(() => {
+    const groups = new Map()
+    for (const entry of filteredEntries) {
+      const key = entry.delivery_date?.slice(0, 7) || 'none'
+      if (!groups.has(key)) groups.set(key, [])
+      groups.get(key).push(entry)
+    }
+    return [...groups.entries()].map(([key, rows]) => ({
+      key,
+      title: key === 'none' ? 'No delivery date' : monthTitle(key),
+      shortTitle: key === 'none' ? 'No date' : monthTitle(key).split(' ')[0],
+      rows,
+      totals: ledgerTotals(rows)
+    }))
+  }, [filteredEntries])
+  const listingSummary = useMemo(() => ({
+    ...ledgerTotals(filteredEntries),
+    counts: Object.fromEntries(statuses.map(({ value }) => [
+      value,
+      monthEntries.filter((entry) => entry.status === value).length
+    ]))
+  }), [filteredEntries, monthEntries])
 
   useEffect(() => {
     let isCurrent = true
@@ -748,7 +825,7 @@ export default function AccountantAPSubsidiaryLedger({
           <div>
             <h4 id="ap-ledger-list-title">AP Listing</h4>
             <p>
-              {filteredEntries.length} of {entries.length} {entries.length === 1 ? 'entry' : 'entries'} shown
+              {selectedMonth ? monthTitle(selectedMonth) : 'All months'} · {filteredEntries.length} of {entries.length} {entries.length === 1 ? 'entry' : 'entries'} shown
             </p>
           </div>
           <div className="ap-ledger-month-controls">
@@ -768,8 +845,50 @@ export default function AccountantAPSubsidiaryLedger({
             >
               All months
             </button>
-            <p>Scroll vertically and horizontally to view all ledger columns.</p>
           </div>
+        </div>
+
+        <div className="ap-listing-summary">
+          <div className="ap-listing-stat">
+            <span>Net amount</span>
+            <strong>{formatPeso(listingSummary.net_amount)}</strong>
+            <small>{filteredEntries.length} {filteredEntries.length === 1 ? 'entry' : 'entries'}</small>
+          </div>
+          <div className="ap-listing-stat paid">
+            <span>Payments made</span>
+            <strong>{formatPeso(listingSummary.payment_made)}</strong>
+            <small>{listingSummary.counts.paid} paid</small>
+          </div>
+          <div className="ap-listing-stat due">
+            <span>Balance due</span>
+            <strong>{formatPeso(listingSummary.balance_due)}</strong>
+            <small>{listingSummary.counts.preparing_check} preparing check · {listingSummary.counts.check_for_pick_up} for pick up</small>
+          </div>
+        </div>
+
+        <div className="ap-listing-filters">
+          <div className="ap-listing-status-filter" role="group" aria-label="Filter by status">
+            {STATUS_FILTERS.map(({ value, label }) => (
+              <button
+                type="button"
+                key={value}
+                className={statusFilter === value ? 'active' : ''}
+                aria-pressed={statusFilter === value}
+                onClick={() => setStatusFilter(value)}
+              >
+                {label}
+                {value !== 'all' && <span>{listingSummary.counts[value]}</span>}
+              </button>
+            ))}
+          </div>
+          <input
+            type="search"
+            className="ap-listing-search"
+            placeholder="Search supplier, invoice, check no., PO / DV…"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            aria-label="Search AP entries"
+          />
         </div>
         <div
           className="cash-advance-table-wrap ap-ledger-table-scroll"
@@ -811,30 +930,40 @@ export default function AccountantAPSubsidiaryLedger({
                   <td className="ap-ledger-table-message" colSpan={readOnly ? 20 : 21}>
                     {entries.length === 0
                       ? (readOnly ? 'No AP entries yet.' : 'No AP entries yet. Add an entry to get started.')
-                      : selectedMonth
-                        ? `No AP entries for ${selectedMonth}.`
-                        : 'No AP entries with a delivery date are available.'}
+                      : monthEntries.length > 0
+                        ? 'No AP entries match this search or status.'
+                        : selectedMonth
+                          ? `No AP entries for ${monthTitle(selectedMonth)}.`
+                          : 'No AP entries with a delivery date are available.'}
                   </td>
                 </tr>
-              ) : filteredEntries.map((entry) => (
+              ) : monthGroups.map((group) => (
+                <Fragment key={group.key}>
+                <tr className="ap-listing-month-row">
+                  <th scope="rowgroup" colSpan={readOnly ? 20 : 21}>
+                    {group.title}
+                    <span>{group.rows.length} {group.rows.length === 1 ? 'entry' : 'entries'}</span>
+                  </th>
+                </tr>
+                {group.rows.map((entry) => (
                 <tr key={entry.ledger_id}>
-                  <td>{entry.delivery_date || '—'}</td>
+                  <td className="ap-listing-date">{formatListingDate(entry.delivery_date)}</td>
                   <td>{entry.po_no || '—'}</td>
                   <td>{entry.dv_no || '—'}</td>
                   <td>{entry.coverage_period || '—'}</td>
                   <td>{entry.billing_invoice || '—'}</td>
                   <td>{entry.description || '—'}</td>
-                  <td>{entry.payee_supplier_name || '—'}</td>
+                  <td className="ap-listing-payee">{entry.payee_supplier_name || '—'}</td>
                   <td>{entry.terms || '—'}</td>
                   <td className="ap-ledger-amount">{formatAmount(entry.amount)}</td>
                   <td className="ap-ledger-amount">{formatAmount(entry.discount)}</td>
                   <td className="ap-ledger-amount">{formatAmount(entry.wth)}</td>
-                  <td className="ap-ledger-amount">{formatAmount(entry.net_amount)}</td>
+                  <td className="ap-ledger-amount ap-listing-net">{formatAmount(entry.net_amount)}</td>
                   <td className="ap-ledger-amount">{formatAmount(entry.payment_made)}</td>
                   <td>{entry.check_no || '—'}</td>
                   <td>{entry.check_date || '—'}</td>
                   <td>{entry.invoice_no_ref_no || '—'}</td>
-                  <td>{entry.date_payment || '—'}</td>
+                  <td>{formatListingDate(entry.date_payment)}</td>
                   <td className="ap-ledger-amount">{formatAmount(entry.balance_due)}</td>
                   <td><span className={`ap-ledger-status ${entry.status}`}>{getStatusLabel(entry.status)}</span></td>
                   <td>{entry.remarks || '—'}</td>
@@ -863,8 +992,16 @@ export default function AccountantAPSubsidiaryLedger({
                     </div>
                   </td>}
                 </tr>
+                ))}
+                <TotalRow label={`Total - ${group.shortTitle}`} totals={group.totals} readOnly={readOnly} />
+                </Fragment>
               ))}
             </tbody>
+            {monthGroups.length > 1 && (
+              <tfoot>
+                <TotalRow label="Grand total" totals={listingSummary} readOnly={readOnly} grand />
+              </tfoot>
+            )}
           </table>
         </div>
       </section>
