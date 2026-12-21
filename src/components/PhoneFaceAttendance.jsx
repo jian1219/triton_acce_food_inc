@@ -51,7 +51,7 @@ function snapshotOf(video, { width = 240, height = 320, quality = 0.7 } = {}) {
   }
 }
 
-function FaceScan({ onDone, onClose }) {
+function FaceScan({ name, onDone, onClose }) {
   const camera = useFaceCamera({ facingMode: 'user' })
   const { videoRef, status, read, start } = camera
   const [hint, setHint] = useState('Starting the camera…')
@@ -65,8 +65,14 @@ function FaceScan({ onDone, onClose }) {
 
   useEffect(() => { start() }, [start])
 
+  // The phase lives in a ref for the scan loop: changing it to "saving" must not cancel the loop
+  // that is waiting for the save (that left the phone on "Checking your face…" after the punch
+  // was already recorded).
+  const phaseRef = useRef(phase)
+  useEffect(() => { phaseRef.current = phase }, [phase])
+
   useEffect(() => {
-    if (!ready || phase !== 'scanning') return undefined
+    if (!ready || phaseRef.current !== 'scanning') return undefined
     let cancelled = false
     ;(async () => {
       const deadline = Date.now() + TIMEOUT_MS
@@ -92,6 +98,7 @@ function FaceScan({ onDone, onClose }) {
           setHint('Hold still…')
           if (embeddings.length >= CONFIRM_FRAMES) {
             const photo = snapshotOf(videoRef.current)
+            phaseRef.current = 'saving'
             setPhase('saving')
             setHint('Checking your face…')
             try {
@@ -114,14 +121,16 @@ function FaceScan({ onDone, onClose }) {
         await wait(200)
       }
       if (!cancelled) {
+        phaseRef.current = 'error'
         setOutcome({ error: 'Could not see your face clearly. Face the camera in good light and try again.' })
         setPhase('error')
       }
     })()
     return () => { cancelled = true }
-  }, [ready, phase, read, videoRef, round])
+  }, [ready, read, videoRef, round])
 
   const retry = () => {
+    phaseRef.current = 'scanning'
     setOutcome(null)
     setPhase('scanning')
     setRound((n) => n + 1)
@@ -161,6 +170,7 @@ function FaceScan({ onDone, onClose }) {
               <p className={cx('mt-3 text-xl font-semibold', phase === 'done' ? toneClass : 'text-rose-200')}>
                 {phase === 'done' ? text.title : 'Not recorded'}
               </p>
+              {phase === 'done' && name && <p className="mt-1 text-lg font-semibold text-white">{name}</p>}
               <p className="mt-2 text-sm text-slate-300">
                 {phase === 'done' ? (text.note ?? `Recorded at ${manilaTime(outcome.at)}.`) : outcome.error}
               </p>
@@ -213,7 +223,7 @@ export default function PhoneFaceAttendance() {
         </span>
         {canScan && <ChevronRight className="size-5 text-white/70" />}
       </button>
-      {scanning && <FaceScan onDone={status.reload} onClose={() => setScanning(false)} />}
+      {scanning && <FaceScan name={s.employee_name} onDone={status.reload} onClose={() => setScanning(false)} />}
     </div>
   )
 }
