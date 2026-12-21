@@ -7,6 +7,7 @@ const APPS = {
   employee: { manifest: '/employee.webmanifest', path: '/employee' },
   branch_admin: { manifest: '/branch-admin.webmanifest', path: '/branch-app' },
   store_manager: { manifest: '/store-manager.webmanifest', path: '/store-manager' },
+  attendance_device: { manifest: '/attendance.webmanifest', path: '/attendance' },
 }
 
 export default async function appManifest(request) {

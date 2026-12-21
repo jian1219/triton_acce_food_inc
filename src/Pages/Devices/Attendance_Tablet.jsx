@@ -4,6 +4,7 @@ import {
   Shrink, UserRoundX, Users, Wifi, WifiOff, X,
 } from 'lucide-react'
 import DeviceGate from '../../components/DeviceGate'
+import { QrGate, ScanQrButton } from '../../components/QrSignIn'
 import { BrandMark, Button, cx } from '../../components/ui'
 import { useAuth } from '../../lib/auth'
 import { writeWorkspace } from '../../lib/session'
@@ -980,6 +981,7 @@ function AttendanceKiosk({ workspace }) {
 // functions of its own branch (enforced in the database). Branch Admins may also open it.
 export default function AttendanceTablet() {
   return (
+    <QrGate role="attendance_device">{(scan) => (
     <DeviceGate
       roles={['attendance_device', 'branch_admin']}
       icon={ScanFace}
@@ -987,8 +989,10 @@ export default function AttendanceTablet() {
       description="Sign in with this branch's tablet account. Employees then time in and out by looking at the camera."
       manifest="/attendance.webmanifest"
       appTitle="Triton Attendance"
+      belowSignIn={<ScanQrButton onCode={scan} />}
     >
       {(workspace) => <AttendanceKiosk key={workspace.profile?.session_token} workspace={workspace} />}
     </DeviceGate>
+    )}</QrGate>
   )
 }

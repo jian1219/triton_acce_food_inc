@@ -74,7 +74,7 @@ export async function downloadLoginQrPdf(cards, { appLabel, expiryText }) {
 
     doc.setFontSize(6)
     const steps = [
-      '1. Open your phone camera and point it at this code.',
+      '1. Open the phone or tablet camera and point it at this code.',
       '2. Tap the link that appears. You are signed in. (In the app, "Scan QR code" on the sign-in screen works too.)',
       '3. Install the app when asked (iPhone: Share > Add to Home Screen).',
     ].map((step) => doc.splitTextToSize(plain(step), inner))

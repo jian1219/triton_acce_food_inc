@@ -21,7 +21,7 @@ const VALIDITY = [
 const MIN_MINUTES = 15
 const MAX_MINUTES = 1440
 
-const ROLE_LABEL = { employee: 'Employee', branch_admin: 'Branch Admin', store_manager: 'Store Manager' }
+const ROLE_LABEL = { employee: 'Employee', branch_admin: 'Branch Admin', store_manager: 'Store Manager', attendance_device: 'Attendance tablet' }
 
 const shortTime = (value) => new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
 const isActive = (code) => Boolean(code) && !code.revoked_at && new Date(code.expires_at) > new Date()
@@ -91,7 +91,7 @@ function PrintSheet({ cards, onClose }) {
               // eslint-disable-next-line react/no-danger -- SVG made by the qrcode library from our own URL
               dangerouslySetInnerHTML={{ __html: images[card.code] ?? '' }} />
             <ol className="mt-3 space-y-0.5 text-left text-[11px] leading-snug text-slate-600">
-              <li>1. Open your phone camera and point it at this code.</li>
+              <li>1. Open the phone or tablet camera and point it at this code.</li>
               <li>2. Tap the link that appears. You are signed in. (In the app, “Scan QR code” on the sign-in screen works too.)</li>
               <li>3. Install the app when asked (iPhone: Share → Add to Home Screen).</li>
             </ol>
@@ -218,7 +218,7 @@ export default function LoginQrCodes({ accounts, employees, branches }) {
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-2 font-semibold text-slate-900"><QrCode className="size-5 text-amber-500" /> QR sign-in</p>
             <p className="mt-1 text-sm text-slate-500">
-              Tick accounts, then print their codes. A code signs that person into their phone app (Employee, Branch Admin or Store Manager) and can be scanned any number of times until it expires.
+              Tick accounts, then print their codes. A code signs that person into their phone app (Employee, Branch Admin or Store Manager), or a branch's attendance tablet into /attendance, and can be scanned any number of times until it expires.
               Making a new code cancels the old one.
             </p>
           </div>

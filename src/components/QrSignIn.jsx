@@ -5,7 +5,8 @@ import { supabase } from '../lib/client'
 import useInstallableApp from '../lib/useInstallableApp'
 import { BrandMark } from './ui'
 
-// QR sign-in for the Employee, Branch Admin and Store Manager phone apps (codes made in Super Admin >
+// QR sign-in for the Employee, Branch Admin and Store Manager phone apps and the branch attendance
+// tablet (codes made in Super Admin >
 // QR sign-in; migrations 20261218380000, 20261218390000 and 20261218400000). A code works any number
 // of times until it expires (2 hours by default). The QR opens <app path>?c=<code>, or it is read
 // with the "Scan QR code" button on an app's sign-in screen (ScanQrButton below). A code scanned in
@@ -21,6 +22,7 @@ export const QR_APPS = {
   employee: { path: '/employee', manifest: '/employee.webmanifest', name: 'Triton Employee', label: 'Employee app' },
   branch_admin: { path: '/branch-app', manifest: '/branch-admin.webmanifest', name: 'Triton Branch Admin', label: 'Branch Admin app' },
   store_manager: { path: '/store-manager', manifest: '/store-manager.webmanifest', name: 'Triton Store Manager', label: 'Store Manager app' },
+  attendance_device: { path: '/attendance', manifest: '/attendance.webmanifest', name: 'Triton Attendance', label: 'Attendance tablet' },
 }
 
 const installFlag = (role) => `triton-${role}-show-install`
