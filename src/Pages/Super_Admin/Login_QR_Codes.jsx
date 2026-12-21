@@ -17,6 +17,9 @@ const VALIDITY = [
   { minutes: 240, label: '4 hours' },
   { minutes: 480, label: '8 hours' },
 ]
+// The database accepts 15 minutes to 24 hours (sa_create_login_codes).
+const MIN_MINUTES = 15
+const MAX_MINUTES = 1440
 
 const ROLE_LABEL = { employee: 'Employee', branch_admin: 'Branch Admin', store_manager: 'Store Manager' }
 
@@ -111,7 +114,13 @@ export default function LoginQrCodes({ accounts, employees, branches }) {
   const [statusFilter, setStatusFilter] = useState('all')
   const [roleFilter, setRoleFilter] = useState('')
   const [selected, setSelected] = useState(() => new Set())
-  const [minutes, setMinutes] = useState(120)
+  const [preset, setPreset] = useState('120') // a VALIDITY minutes value, or 'custom'
+  const [customAmount, setCustomAmount] = useState('3')
+  const [customUnit, setCustomUnit] = useState('hours')
+  const minutes = preset === 'custom'
+    ? Math.round(Number(customAmount) * (customUnit === 'hours' ? 60 : 1))
+    : Number(preset)
+  const minutesOk = Number.isFinite(minutes) && minutes >= MIN_MINUTES && minutes <= MAX_MINUTES
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -166,6 +175,7 @@ export default function LoginQrCodes({ accounts, employees, branches }) {
     setError('')
     setNotice('')
     if (chosen.length === 0) return setError('Tick at least one account.')
+    if (!minutesOk) return setError('A code can be valid for 15 minutes to 24 hours.')
     setBusy(true)
     try {
       const made = await controlApi.createLoginCodes(chosen.map((r) => r.auth_user_id), minutes)
@@ -215,15 +225,29 @@ export default function LoginQrCodes({ accounts, employees, branches }) {
           <div className="flex flex-wrap items-center gap-2">
             <label className="flex items-center gap-2 text-sm text-slate-600">
               Valid for
-              <Select value={minutes} onChange={(event) => setMinutes(Number(event.target.value))} className="w-28">
-                {VALIDITY.map((v) => <option key={v.minutes} value={v.minutes}>{v.label}</option>)}
+              <Select value={preset} onChange={(event) => setPreset(event.target.value)} className="w-28">
+                {VALIDITY.map((v) => <option key={v.minutes} value={String(v.minutes)}>{v.label}</option>)}
+                <option value="custom">Custom…</option>
               </Select>
             </label>
-            <Button icon={Printer} onClick={generate} loading={busy} disabled={busy || chosen.length === 0}>
+            {preset === 'custom' && (
+              <div className="flex items-center gap-2">
+                <Input type="number" inputMode="decimal" min={customUnit === 'hours' ? 0.25 : MIN_MINUTES}
+                  max={customUnit === 'hours' ? 24 : MAX_MINUTES} step={customUnit === 'hours' ? 0.5 : 5}
+                  value={customAmount} onChange={(event) => setCustomAmount(event.target.value)}
+                  className={cx('w-20', !minutesOk && 'border-rose-400')} aria-label="Custom validity amount" />
+                <Select value={customUnit} onChange={(event) => setCustomUnit(event.target.value)} className="w-28" aria-label="Custom validity unit">
+                  <option value="minutes">minutes</option>
+                  <option value="hours">hours</option>
+                </Select>
+              </div>
+            )}
+            <Button icon={Printer} onClick={generate} loading={busy} disabled={busy || chosen.length === 0 || !minutesOk}>
               Make & print {chosen.length || ''} code{chosen.length === 1 ? '' : 's'}
             </Button>
           </div>
         </div>
+        {preset === 'custom' && !minutesOk && <p className="mt-3 text-xs text-rose-600">Choose 15 minutes to 24 hours.</p>}
         {replacing > 0 && <p className="mt-3 text-xs text-amber-700">{replacing} of the ticked accounts already have a code that still works. It will stop working.</p>}
         {error && <div className="mt-3"><Alert>{error}</Alert></div>}
         {loadError && <div className="mt-3"><Alert>{loadError}</Alert></div>}
