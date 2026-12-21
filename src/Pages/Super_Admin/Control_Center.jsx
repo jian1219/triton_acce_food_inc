@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Activity, BadgeCheck, Building2, Calculator, Camera, Check, Clock3, Copy, Crown, History, IdCard, KeyRound, LayoutDashboard, LogOut,
+  Activity, BadgeCheck, ChevronDown, Building2, Calculator, Camera, Check, Clock3, Copy, Crown, History, IdCard, KeyRound, LayoutDashboard, LogOut,
   Menu, MonitorSmartphone, Smartphone, Pencil, Plus, Power, QrCode, RefreshCw, ScanBarcode, ScanFace, Search, ShieldCheck, Store, UserCheck, Images,
   Trash2, UserRound, Users, Wand2, X,
 } from 'lucide-react'
@@ -38,22 +38,50 @@ const DEVICE_ROLES = ['attendance_device', 'scanner_device']
 const BRANCH_ROLES = ['branch_admin', 'store_manager', ...DEVICE_ROLES]
 const ROLE_LINK = { attendance_device: '/attendance', scanner_device: '/scanner', employee: '/employee', store_manager: '/login' }
 
-const NAV = [
-  { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-  { id: 'accounts', label: 'People & access', icon: Users },
-  { id: 'branches', label: 'Branches', icon: Store },
-  { id: 'devices', label: 'Devices', icon: MonitorSmartphone },
-  { id: 'scans', label: 'Attendance scans', icon: Camera },
-  { id: 'phone-attendance', label: 'Phone attendance', icon: Smartphone },
-  { id: 'shifts', label: 'Shift schedules', icon: Clock3 },
-  { id: 'faces', label: 'Enrolled faces', icon: UserCheck },
-  { id: 'photos', label: 'Camera photos', icon: Images },
-  { id: 'enroll', label: 'Remote face enrollment', icon: ScanFace },
-  { id: 'manager-enroll', label: 'Manager face enrollment', icon: ScanFace },
-  { id: 'qr', label: 'QR sign-in', icon: QrCode },
-  { id: 'sessions', label: 'Active sessions', icon: Activity },
-  { id: 'audit', label: 'Audit log', icon: History },
+// The sidebar: Overview, then groups of related pages that fold open and shut.
+const NAV_GROUPS = [
+  { id: 'overview', items: [{ id: 'overview', label: 'Overview', icon: LayoutDashboard }] },
+  {
+    id: 'people', label: 'People & sign-in', icon: Users,
+    items: [
+      { id: 'accounts', label: 'People & access', icon: Users },
+      { id: 'qr', label: 'QR sign-in', icon: QrCode },
+      { id: 'sessions', label: 'Active sessions', icon: Activity },
+    ],
+  },
+  {
+    id: 'branches', label: 'Branches & devices', icon: Store,
+    items: [
+      { id: 'branches', label: 'Branches', icon: Store },
+      { id: 'devices', label: 'Devices', icon: MonitorSmartphone },
+    ],
+  },
+  {
+    id: 'attendance', label: 'Attendance', icon: Clock3,
+    items: [
+      { id: 'scans', label: 'Attendance scans', icon: Camera },
+      { id: 'phone-attendance', label: 'Phone attendance', icon: Smartphone },
+      { id: 'shifts', label: 'Shift schedules', icon: Clock3 },
+    ],
+  },
+  {
+    id: 'faces', label: 'Face enrollment', icon: ScanFace,
+    items: [
+      { id: 'faces', label: 'Enrolled faces', icon: UserCheck },
+      { id: 'enroll', label: 'Remote enrollment', icon: ScanFace },
+      { id: 'manager-enroll', label: 'Manager enrollment', icon: ScanFace },
+    ],
+  },
+  {
+    id: 'records', label: 'Records', icon: History,
+    items: [
+      { id: 'photos', label: 'Camera photos', icon: Images },
+      { id: 'audit', label: 'Audit log', icon: History },
+    ],
+  },
 ]
+const NAV = NAV_GROUPS.flatMap((group) => group.items)
+const groupOf = (section) => NAV_GROUPS.find((group) => group.items.some((item) => item.id === section))?.id
 
 const AUDIT_LABEL = {
   sign_in: 'Signed in', sign_out: 'Signed out', account_created: 'Account created', account_updated: 'Account updated',
@@ -636,6 +664,14 @@ export default function ControlCenter() {
   const { workspace, signOut } = useAuth()
   const [section, setSection] = useState(() => window.sessionStorage.getItem('triton-control-section') || 'overview')
   const [navOpen, setNavOpen] = useState(false)
+  // Folded-open sidebar groups: the current page's group starts open.
+  const [openGroups, setOpenGroups] = useState(() => new Set([groupOf(section)].filter(Boolean)))
+  const toggleGroup = (id) => setOpenGroups((current) => {
+    const next = new Set(current)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    return next
+  })
   const [data, setData] = useState({ overview: null, accounts: [], branches: [], sessions: [], audit: [], employees: [] })
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -748,38 +784,61 @@ export default function ControlCenter() {
     <div className="min-h-screen bg-slate-100/70">
       {/* Sidebar */}
       <aside className={cx(
-        'fixed inset-y-0 left-0 z-40 flex w-72 flex-col bg-slate-950 px-4 py-6 transition-transform lg:translate-x-0',
+        'fixed inset-y-0 left-0 z-40 flex w-72 flex-col bg-slate-950 px-4 pb-4 pt-6 transition-transform lg:translate-x-0',
         navOpen ? 'translate-x-0' : '-translate-x-full',
       )}>
         <div className="flex items-center justify-between px-2">
           <BrandMark size="sm" />
           <button type="button" className="rounded-lg p-1 text-slate-400 lg:hidden" onClick={() => setNavOpen(false)} aria-label="Close menu"><X className="size-5" /></button>
         </div>
-        <div className="mt-6 rounded-xl bg-gradient-to-br from-amber-400/15 to-transparent px-3 py-3 ring-1 ring-amber-400/20">
+        <div className="mt-6 shrink-0 rounded-xl bg-gradient-to-br from-amber-400/15 to-transparent px-3 py-3 ring-1 ring-amber-400/20">
           <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-amber-300"><ShieldCheck className="size-3.5" /> Control center</p>
           <p className="mt-1 text-xs text-slate-400">Full control of accounts, branches and devices.</p>
         </div>
-        <nav className="mt-6 flex-1 space-y-1" aria-label="Control center">
-          {NAV.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => { setSection(id); setNavOpen(false) }}
-              className={cx(
-                'flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition',
-                section === id ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white',
-              )}
-              aria-current={section === id ? 'page' : undefined}
-            >
-              <Icon className={cx('size-4', section === id && 'text-amber-400')} aria-hidden="true" />
-              {label}
-              {id === 'sessions' && data.sessions.length > 0 && (
-                <span className="ml-auto rounded-full bg-emerald-500/15 px-2 text-xs text-emerald-300">{data.sessions.length}</span>
-              )}
-            </button>
-          ))}
+        <nav className="-mx-1 mt-5 min-h-0 flex-1 space-y-1 overflow-y-auto px-1 pb-2 [scrollbar-width:thin]" aria-label="Control center">
+          {NAV_GROUPS.map((group) => {
+            const navButton = ({ id, label, icon: Icon }, nested) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => { setSection(id); setNavOpen(false) }}
+                className={cx(
+                  'flex w-full items-center gap-3 rounded-xl px-3 text-sm font-medium transition',
+                  nested ? 'py-2' : 'py-2.5',
+                  section === id ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white',
+                )}
+                aria-current={section === id ? 'page' : undefined}
+              >
+                <Icon className={cx('size-4 shrink-0', section === id && 'text-amber-400')} aria-hidden="true" />
+                <span className="truncate">{label}</span>
+                {id === 'sessions' && data.sessions.length > 0 && (
+                  <span className="ml-auto rounded-full bg-emerald-500/15 px-2 text-xs text-emerald-300">{data.sessions.length}</span>
+                )}
+              </button>
+            )
+            if (!group.label) return group.items.map((item) => navButton(item, false))
+            const open = openGroups.has(group.id)
+            const active = groupOf(section) === group.id
+            const GroupIcon = group.icon
+            return (
+              <div key={group.id}>
+                <button type="button" onClick={() => toggleGroup(group.id)} aria-expanded={open}
+                  className={cx('flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition hover:bg-white/5',
+                    active ? 'text-white' : 'text-slate-400 hover:text-white')}>
+                  <GroupIcon className={cx('size-4 shrink-0', active && 'text-amber-400')} aria-hidden="true" />
+                  <span className="flex-1 truncate text-left">{group.label}</span>
+                  <ChevronDown className={cx('size-4 shrink-0 text-slate-500 transition', open && 'rotate-180')} aria-hidden="true" />
+                </button>
+                {open && (
+                  <div className="mb-1 ml-5 space-y-0.5 border-l border-white/10 pl-2">
+                    {group.items.map((item) => navButton(item, true))}
+                  </div>
+                )}
+              </div>
+            )
+          })}
         </nav>
-        <div className="border-t border-white/10 pt-4">
+        <div className="shrink-0 border-t border-white/10 pt-4">
           <div className="flex items-center gap-3 px-2">
             <span className="grid size-9 place-items-center rounded-full bg-amber-400 text-sm font-bold text-slate-950">
               {(workspace?.full_name ?? '?').slice(0, 1).toUpperCase()}
