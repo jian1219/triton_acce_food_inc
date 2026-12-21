@@ -21,6 +21,7 @@ import { useRoyaltyMonths } from './royaltyData'
 import PhoneMenu from '../../components/PhoneMenu'
 import CameraButton from '../../components/WatermarkCamera'
 import { TabletUnlockScanner, UnlockNotice, UnlockTabletButton, useTabletUnlock } from '../../components/TabletUnlock'
+import PhoneFaceAttendance from '../../components/PhoneFaceAttendance'
 
 const TABS = [
   { id: 'home', label: 'Home', icon: Home, title: 'Home' },
@@ -55,6 +56,7 @@ function TafiHome({ requests, royalty, employee, onNavigate, onScanTablet }) {
 
   return (
     <div className="space-y-4">
+      {employee.data && <PhoneFaceAttendance />}
       <div className="grid grid-cols-2 gap-3">
         <Stat tone="amber" label="Waiting for you" value={requests.loading ? '…' : todo.length} hint={todo.length ? 'tap to review' : 'all caught up'} onClick={() => onNavigate('requests')} />
         <Stat tone="dark" label="Months without receipts" value={royalty.loading ? '…' : missing.length} hint={missing.length ? 'tap to add images' : 'all have images'} onClick={() => onNavigate('royalty')} />
