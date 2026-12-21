@@ -27,17 +27,12 @@ import {
   readFaceEmbedding
 } from '../../lib/localFaceRecognition'
 import { getBranchEmployees } from './branchEmployees'
+import { isSingleShift, shiftChoices, useBranchShifts } from '../../lib/attendanceShifts'
 
 const FACE_CENTER_MAX_YAW = 0.18
 const FACE_SIDE_MIN_YAW = 0.2
 const FACE_SIDE_MAX_YAW = 0.7
 const FACE_CAPTURE_TIMEOUT_MS = 10_000
-
-const shiftOptions = [
-  '9am-2pm | 6pm-9pm',
-  '11am-4pm | 6pm-9pm',
-  '1pm-9pm'
-]
 
 const nextFacialScanLabels = {
   IN_SHIFT_1: 'Next: IN for shift 1',
@@ -50,13 +45,10 @@ const nextFacialScanLabels = {
 }
 
 function getNextFacialScanLabel(progress) {
-  if (progress?.shift === '1pm-9pm' && progress.next_action === 'OUT_SHIFT_1') {
+  if (isSingleShift(progress?.shift) && progress.next_action === 'OUT_SHIFT_1') {
     return 'Next: OUT by 11:30 PM'
   }
-  if (
-    ['9am-2pm | 6pm-9pm', '11am-4pm | 6pm-9pm'].includes(progress?.shift)
-    && progress.next_action === 'OUT_SHIFT_2'
-  ) {
+  if (progress?.shift && progress.next_action === 'OUT_SHIFT_2') {
     return 'Next: OUT for shift 2 by 11:30 PM'
   }
   return nextFacialScanLabels[progress?.next_action] ?? ''
@@ -134,6 +126,7 @@ export default function BranchAutomaticFacialAttendance({
 }) {
   const confirm = useConfirm()
   const sessionToken = branchAdmin?.session_token
+  const { codes: shiftCodes } = useBranchShifts({ sessionToken })
   const isTafiHeadOffice = branchAdmin?.branch_name?.trim().toLowerCase() === 'tafi - ho'
   const [attendanceDate, setAttendanceDate] = useState(getManilaDateKey)
   const todayLabel = new Intl.DateTimeFormat(undefined, {
@@ -323,7 +316,7 @@ export default function BranchAutomaticFacialAttendance({
                           onChange={(event) => saveAssignedShift(employee, event.target.value)}
                         >
                           <option value="">Not set (guess from scan)</option>
-                          {shiftOptions.map((shift) => (
+                          {shiftChoices(shiftCodes, assignedShifts.get(employee.id)).map((shift) => (
                             <option key={shift} value={shift}>{shift}</option>
                           ))}
                         </select>

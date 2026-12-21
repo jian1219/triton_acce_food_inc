@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Activity, BadgeCheck, Building2, Calculator, Camera, Check, Copy, Crown, History, IdCard, KeyRound, LayoutDashboard, LogOut,
+  Activity, BadgeCheck, Building2, Calculator, Camera, Check, Clock3, Copy, Crown, History, IdCard, KeyRound, LayoutDashboard, LogOut,
   Menu, MonitorSmartphone, Smartphone, Pencil, Plus, Power, QrCode, RefreshCw, ScanBarcode, ScanFace, Search, ShieldCheck, Store, UserCheck, Images,
   Trash2, UserRound, Users, Wand2, X,
 } from 'lucide-react'
@@ -18,6 +18,7 @@ import CameraPhotos from './Camera_Photos'
 import BulkEmployeeAccounts from './Bulk_Employee_Accounts'
 import LoginQrCodes from './Login_QR_Codes'
 import PhoneAttendance from './Phone_Attendance'
+import ShiftSchedules from './Shift_Schedules'
 
 const ROLE_META = {
   super_admin: { icon: Crown, tone: 'violet' },
@@ -43,6 +44,7 @@ const NAV = [
   { id: 'devices', label: 'Devices', icon: MonitorSmartphone },
   { id: 'scans', label: 'Attendance scans', icon: Camera },
   { id: 'phone-attendance', label: 'Phone attendance', icon: Smartphone },
+  { id: 'shifts', label: 'Shift schedules', icon: Clock3 },
   { id: 'faces', label: 'Enrolled faces', icon: UserCheck },
   { id: 'photos', label: 'Camera photos', icon: Images },
   { id: 'enroll', label: 'Remote face enrollment', icon: ScanFace },
@@ -58,7 +60,7 @@ const AUDIT_LABEL = {
   branch_updated: 'Branch updated', account_deleted: 'Account deleted',
   facial_punch_deleted: 'Attendance scan deleted', face_enrollment_requested: 'Face enrollment sent to tablet',
   face_enrollment_cancelled: 'Face enrollment cancelled', face_enrollment_deleted: 'Face enrollment deleted',
-  login_code_created: 'QR sign-in code made', login_code_used: 'Signed in with QR code', login_code_revoked: 'QR sign-in code cancelled', face_enrolled_by_phone: 'Face enrolled with the phone app', camera_photo_deleted: 'Camera photo deleted', tablet_unlocked_by_qr: 'Attendance tablet unlocked by QR', phone_face_attendance: 'Face attendance from phone', phone_face_attendance_set: 'Phone attendance hours changed',
+  login_code_created: 'QR sign-in code made', login_code_used: 'Signed in with QR code', login_code_revoked: 'QR sign-in code cancelled', face_enrolled_by_phone: 'Face enrolled with the phone app', camera_photo_deleted: 'Camera photo deleted', tablet_unlocked_by_qr: 'Attendance tablet unlocked by QR', phone_face_attendance: 'Face attendance from phone', phone_face_attendance_set: 'Phone attendance hours changed', attendance_shift_added: 'Shift added', attendance_shift_changed: 'Shift times changed', attendance_shift_removed: 'Shift removed', attendance_shifts_copied: 'Shifts copied to all branches',
 }
 
 function RoleBadge({ role }) {
@@ -893,6 +895,7 @@ export default function ControlCenter() {
 
           {section === 'scans' && <AttendanceScans branches={data.branches} />}
           {section === 'phone-attendance' && <PhoneAttendance />}
+          {section === 'shifts' && <ShiftSchedules />}
           {section === 'faces' && <EnrolledFaces branches={data.branches} />}
           {section === 'photos' && <CameraPhotos branches={data.branches} />}
           {section === 'enroll' && <RemoteEnrollment branches={data.branches} />}

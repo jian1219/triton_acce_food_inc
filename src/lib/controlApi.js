@@ -36,6 +36,14 @@ export const controlApi = {
   phoneAttendance: () => call('sa_list_phone_face_attendance'),
   savePhoneAttendance: ({ branchId, enabled, startTime, endTime }) =>
     call('sa_save_phone_face_attendance', { p_branch_id: branchId, p_enabled: enabled, p_start_time: startTime, p_end_time: endTime }),
+  branchShifts: () => call('sa_list_branch_shifts'),
+  saveBranchShift: ({ branchId, oldCode, firstStart, firstEnd, secondStart, secondEnd }) =>
+    call('sa_save_branch_shift', {
+      p_branch_id: branchId, p_old_code: oldCode || null, p_first_start: firstStart, p_first_end: firstEnd,
+      p_second_start: secondStart || null, p_second_end: secondEnd || null,
+    }),
+  removeBranchShift: (branchId, code) => call('sa_remove_branch_shift', { p_branch_id: branchId, p_code: code }),
+  copyBranchShifts: (fromBranchId) => call('sa_copy_branch_shifts', { p_from_branch_id: fromBranchId }),
   attendanceScans: (date, branchId) => call('sa_list_attendance_scans', { p_date: date, p_branch_id: branchId || null }),
   faceEnrollment: (branchId) => call('sa_list_face_enrollment', { p_branch_id: branchId }),
   enrolledFaces: (branchId) => call('sa_list_enrolled_faces', { p_branch_id: branchId }),

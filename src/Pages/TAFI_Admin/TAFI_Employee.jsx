@@ -45,6 +45,7 @@ import {
 import { recordLegend, statusCodeClassNames, statusCodes } from '../attendanceStatusDisplay'
 import TafiEmployeeDocuments from './TAFI_Employee_Documents'
 import { makePhotoThumb, useEmployeePhotoThumbs } from '../../lib/employeePhotoThumbs'
+import { formatShiftLabel, shiftDetailsFor } from '../../lib/attendanceShifts'
 
 // Temporary picture shown until an employee has an uploaded profile photo.
 const EMPLOYEE_PLACEHOLDER_PHOTO = '/employee-placeholder.svg'
@@ -81,12 +82,6 @@ const attendanceStatusDetails = {
 	day_off: { label: 'DAY OFF', description: 'Day off', className: statusCodeClassNames[statusCodes.day_off] },
 	not_marked: { label: '—', description: 'Not marked', className: '' }
 }
-
-const attendanceShiftDetails = [
-	{ value: '9am-2pm | 6pm-9pm', label: '9am - 2pm | 6pm - 9pm' },
-	{ value: '11am-4pm | 6pm-9pm', label: '11am - 4pm | 6pm - 9pm' },
-	{ value: '1pm-9pm', label: '1pm - 9pm' }
-]
 
 const formatMonth = (monthKey) => {
 	if (!monthKey) return ''
@@ -829,7 +824,7 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 		absent: monthlyStatuses.filter((status) => status === 'absent').length,
 		leave: monthlyStatuses.filter((status) => attendanceStatusDetails[status]?.className === 'v').length
 	}
-	const monthlyShiftCounts = attendanceShiftDetails.map((shift) => ({
+	const monthlyShiftCounts = shiftDetailsFor([...recordsByDate.values()]).map((shift) => ({
 		...shift,
 		total: [...recordsByDate.values()].filter((record) =>
 			record.shift === shift.value && ['present', 'present_late', 'half_day'].includes(record.status)
@@ -1596,9 +1591,7 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 														const lateMinutes = status === 'present_late'
 															? Number(record.late_minutes) || 0
 															: null
-														const shiftLabel = attendanceShiftDetails.find(
-															(shift) => shift.value === record?.shift
-														)?.label
+														const shiftLabel = formatShiftLabel(record?.shift)
 														const displayedShiftLabel = selectedEmployee.branch_name !== 'TAFI - HO'
 															&& ['present', 'present_late', 'half_day'].includes(status)
 															? shiftLabel

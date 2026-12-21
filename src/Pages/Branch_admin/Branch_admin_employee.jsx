@@ -28,6 +28,7 @@ import {
 } from './branchAttendanceRecords'
 import { recordLegend, statusCodeClassNames, statusCodes } from '../attendanceStatusDisplay'
 import TafiEmployeeDocuments from '../TAFI_Admin/TAFI_Employee_Documents'
+import { formatShiftLabel, shiftDetailsFor } from '../../lib/attendanceShifts'
 
 const currentDate = new Date()
 const todayDateKey = getLocalDateKey(currentDate)
@@ -48,12 +49,6 @@ const attendanceStatusDetails = {
 	day_off: { label: 'DAY OFF', description: 'Day off', className: statusCodeClassNames[statusCodes.day_off] },
 	not_marked: { label: '—', description: 'Not marked', className: '' }
 }
-
-const attendanceShiftDetails = [
-	{ value: '9am-2pm | 6pm-9pm', label: '9am - 2pm | 6pm - 9pm' },
-	{ value: '11am-4pm | 6pm-9pm', label: '11am - 4pm | 6pm - 9pm' },
-	{ value: '1pm-9pm', label: '1pm - 9pm' }
-]
 
 const leaveAttendanceStatuses = new Set([
 	'maternity_leave',
@@ -362,7 +357,7 @@ export default function BranchAdminEmployee({ branchName = 'Bansasi Branch', bra
 			absent: monthlyStatuses.filter((status) => status === 'absent').length,
 			leave: monthlyStatuses.filter((status) => leaveAttendanceStatuses.has(status)).length
 		}
-		const monthlyShiftCounts = attendanceShiftDetails.map((shift) => ({
+		const monthlyShiftCounts = shiftDetailsFor([...recordsByDate.values()]).map((shift) => ({
 			...shift,
 			total: [...recordsByDate.values()].filter((record) =>
 				record.shift === shift.value
@@ -622,9 +617,7 @@ export default function BranchAdminEmployee({ branchName = 'Bansasi Branch', bra
 												const lateMinutes = status === 'present_late'
 													? Number(record.late_minutes) || 0
 													: null
-												const shiftLabel = attendanceShiftDetails.find(
-													(shift) => shift.value === record?.shift
-												)?.label
+												const shiftLabel = formatShiftLabel(record?.shift)
 												const displayedShiftLabel = ['present', 'present_late', 'half_day'].includes(status)
 													? shiftLabel
 													: ''

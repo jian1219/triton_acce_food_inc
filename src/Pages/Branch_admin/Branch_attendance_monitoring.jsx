@@ -18,6 +18,7 @@ import {
   hasEarnedMonthlyCredit
 } from './branchAttendanceRecords'
 import { getPayrollPeriods } from '../../lib/payrollPeriods'
+import { shiftChoices, useBranchShifts } from '../../lib/attendanceShifts'
 import { recordLegend, statusCodeClassNames, statusCodes } from '../attendanceStatusDisplay'
 
 const attendanceOptions = [
@@ -35,12 +36,6 @@ const attendanceOptions = [
   'Leave with Pay',
   'VL without Pay',
   'Day Off'
-]
-
-const shiftOptions = [
-  '9am-2pm | 6pm-9pm',
-  '11am-4pm | 6pm-9pm',
-  '1pm-9pm'
 ]
 
 const shiftEligibleStatuses = ['Present', 'Present (Late)', 'Half Day']
@@ -81,6 +76,7 @@ export default function BranchAttendanceMonitoring({ branchName = 'Bansasi Branc
   const monthEnd = getLocalDateKey(recordsMonthEndDate)
   const daysInMonth = recordsMonthEndDate.getDate()
   const sessionToken = branchAdmin?.session_token
+  const { codes: shiftCodes } = useBranchShifts({ sessionToken })
   const selectedAttendanceDate = new Date(`${dailyAttendanceDateKey}T12:00:00`)
   const selectedAttendanceMonthStart = getLocalDateKey(new Date(
     selectedAttendanceDate.getFullYear(),
@@ -676,7 +672,7 @@ export default function BranchAttendanceMonitoring({ branchName = 'Bansasi Branc
                           }
                         >
                           <option value="">Select shift</option>
-                          {shiftOptions.map((shift) => (
+                          {shiftChoices(shiftCodes, employee.shift).map((shift) => (
                             <option key={shift} value={shift}>{shift}</option>
                           ))}
                         </select>

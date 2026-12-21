@@ -29,6 +29,7 @@ import {
 } from '../Branch_admin/branchAttendanceRecords'
 import { getPayrollPeriods } from '../../lib/payrollPeriods'
 import { recordLegend, statusCodeClassNames, statusCodes } from '../attendanceStatusDisplay'
+import { shiftChoices, useBranchShifts } from '../../lib/attendanceShifts'
 
 const attendanceOptions = [
 	'Not marked',
@@ -48,11 +49,6 @@ const attendanceOptions = [
 ]
 
 const headOfficeShift = '9am-2pm | 6pm-9pm'
-const shiftOptions = [
-	headOfficeShift,
-	'11am-4pm | 6pm-9pm',
-	'1pm-9pm'
-]
 
 const shiftEligibleStatuses = ['Present', 'Present (Late)', 'Half Day']
 const filedLeaveStatuses = new Set([
@@ -194,6 +190,7 @@ export default function TafiEmployeeAttendance({ sessionToken, readOnly = false 
 		[controlPeriods]
 	)
 	const selectedBranch = branches.find((branch) => branch.branch_id === selectedBranchId)
+	const { codes: shiftCodes } = useBranchShifts({ branchId: selectedBranchId })
 	const isHeadOfficeBranch = selectedBranch?.branch_name === 'TAFI - HO'
 	const branchEmployees = useMemo(() => directoryEmployees
 		.filter((employee) =>
@@ -1009,7 +1006,7 @@ export default function TafiEmployeeAttendance({ sessionToken, readOnly = false 
 													aria-label={`Shift for ${employee.name}`}
 												>
 													<option value="">Select shift</option>
-													{shiftOptions.map((shift) => (
+													{shiftChoices(shiftCodes, employee.shift).map((shift) => (
 														<option key={shift} value={shift}>{shift}</option>
 													))}
 												</select>
