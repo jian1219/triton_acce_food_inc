@@ -2,8 +2,8 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { Fingerprint, KeyRound, ShieldCheck, Timer } from 'lucide-react'
 import SignInForm from '../components/SignInForm'
 import { BrandMark } from '../components/ui'
-import { FullScreenLoader, useAuth } from '../lib/auth'
-import { homeForRole } from '../lib/session'
+import { FullScreenLoader, WorkspaceLoader, useAuth } from '../lib/auth'
+import { ROLE_LABEL, homeForRole } from '../lib/session'
 
 const WEB_ROLES = ['super_admin', 'tafi_admin', 'branch_admin', 'accountant', 'owner', 'store_manager', 'employee']
 
@@ -20,7 +20,14 @@ export default function Login() {
 
   if (status === 'loading') return <FullScreenLoader />
   if (status === 'ready' && workspace) {
-    return <Navigate to={location.state?.from && location.state.from !== '/login' ? location.state.from : homeForRole(workspace.role)} replace />
+    // The router keeps showing this screen until the workspace's code has downloaded, so it
+    // shows the loader (not an empty page, which looked like a blink after signing in).
+    return (
+      <>
+        <WorkspaceLoader label={`Opening ${ROLE_LABEL[workspace.role] ?? 'your workspace'}…`} />
+        <Navigate to={location.state?.from && location.state.from !== '/login' ? location.state.from : homeForRole(workspace.role)} replace />
+      </>
+    )
   }
 
   return (

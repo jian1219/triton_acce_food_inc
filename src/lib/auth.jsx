@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { supabase } from './client'
+import { BrandMark } from '../components/ui'
 import {
   ROLE_HOME,
   isSignInTooOld,
@@ -141,6 +142,32 @@ export function useAuth() {
 // here) goes straight to the page instead of blinking a loading screen.
 const LOADER_DELAY_MS = 400
 
+// Laptop dashboards by address. On a phone these addresses show the phone apps instead.
+const DASHBOARD_NAMES = {
+  '/control': 'Super Admin', '/tafi-dashboard': 'TAFI Admin', '/branch-admin-dashboard': 'Branch Admin',
+  '/accountant-dashboard': 'Accountant', '/guest-dashboard': 'Owner', '/store-manager': 'Store Manager',
+}
+function dashboardBeingOpened() {
+  if (typeof window === 'undefined' || window.matchMedia?.('(max-width: 767px)').matches) return null
+  // Only when this tab is signed in; otherwise the sign-in screen is coming, not a dashboard.
+  if (!readWorkspace()) return null
+  return DASHBOARD_NAMES[window.location.pathname.replace(/\/+$/, '')] ?? null
+}
+
+// Light, branded loading screen for the laptop dashboards (shown at once, no delay).
+export function WorkspaceLoader({ label = 'Loading…' }) {
+  return (
+    <div className="grid min-h-screen place-items-center bg-[#f5f9f8] px-6" role="status" aria-live="polite">
+      <div className="flex flex-col items-center text-center">
+        <BrandMark size="lg" tone="dark" />
+        <span className="mt-8 size-10 animate-spin rounded-full border-[3px] border-brand-100 border-t-brand-600" aria-hidden="true" />
+        <p className="mt-4 text-sm font-medium text-slate-700">{label}</p>
+        <p className="mt-1 text-xs text-slate-500">Getting your workspace ready</p>
+      </div>
+    </div>
+  )
+}
+
 export function FullScreenLoader({ label = 'Securing your session…' }) {
   const [visible, setVisible] = useState(false)
   useEffect(() => {
@@ -154,6 +181,10 @@ export function FullScreenLoader({ label = 'Securing your session…' }) {
   if (typeof document !== 'undefined' && document.documentElement.classList.contains('ws-boot')) {
     return <div id="boot-shell" aria-hidden="true"><div className="boot-side" /><div className="boot-head" /></div>
   }
+  // Opening a laptop dashboard (e.g. right after signing in): a light loading screen at once,
+  // like the sign-in page and the dashboard around it, instead of a dark empty screen.
+  const opening = dashboardBeingOpened()
+  if (opening) return <WorkspaceLoader label={`Opening ${opening}…`} />
   return (
     <div className={`grid min-h-screen place-items-center ${light ? 'text-slate-500' : 'bg-slate-950 text-slate-300'}`}>
       {visible && (
