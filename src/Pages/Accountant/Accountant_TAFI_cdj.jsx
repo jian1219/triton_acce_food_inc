@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { Pencil, Plus, ReceiptText, Trash2 } from 'lucide-react'
 import { ExpenseSnapshot, FinanceBranchHero } from '../../components/financeWorkspace'
 import { useConfirm } from '../../lib/ConfirmationContext'
@@ -153,7 +153,16 @@ export default function AccountantTafiCDJ({
     })
     return [...groups.entries()]
       .sort(([dateA], [dateB]) => dateB.localeCompare(dateA))
-      .map(([date, dateEntries]) => ({ date, entries: dateEntries }))
+      .map(([date, dateEntries]) => ({
+        date,
+        entries: dateEntries,
+        totals: dateEntries.reduce((totals, entry) => ({
+          cash: totals.cash + getAmountInCents(entry.cash),
+          bankTransfer: totals.bankTransfer + getAmountInCents(entry.bank_transfer),
+          gcash: totals.gcash + getAmountInCents(entry.gcash),
+          cwt: totals.cwt + getAmountInCents(entry.cwt)
+        }), { cash: 0, bankTransfer: 0, gcash: 0, cwt: 0 })
+      }))
   }, [filteredEntries])
   const grandTotals = useMemo(() => filteredEntries.reduce((totals, entry) => ({
     cash: totals.cash + getAmountInCents(entry.cash),
@@ -519,7 +528,9 @@ export default function AccountantTafiCDJ({
             </tr>
           </thead>
           <tbody>
-            {groupedEntries.map((group) => group.entries.map((entry, index) => (
+            {groupedEntries.map((group) => (
+              <Fragment key={group.date}>
+            {group.entries.map((entry, index) => (
               <tr key={entry.id}>
                 {index === 0 && (
                   <td className="branch-cdj-date-cell" rowSpan={group.entries.length}>
@@ -566,7 +577,26 @@ export default function AccountantTafiCDJ({
                   </td>
                 )}
               </tr>
-            )))}
+            ))}
+              <tr className="branch-cdj-date-total">
+                <td colSpan={7}>
+                  Daily total · {formatDate(group.date)} ({group.entries.length} {group.entries.length === 1 ? 'entry' : 'entries'})
+                </td>
+                <td>{formatCurrency(group.totals.cash / 100)}</td>
+                <td>{formatCurrency(group.totals.bankTransfer / 100)}</td>
+                <td>{formatCurrency(group.totals.gcash / 100)}</td>
+                <td>{formatCurrency(group.totals.cwt / 100)}</td>
+                <td>
+                  <strong>
+                    {formatCurrency(
+                      (group.totals.cash + group.totals.bankTransfer + group.totals.gcash + group.totals.cwt) / 100
+                    )}
+                  </strong>
+                </td>
+                {hasEntryActions && <td />}
+              </tr>
+              </Fragment>
+            ))}
             {status === 'ready' && filteredEntries.length === 0 && (
               <tr>
                 <td className="employee-empty-state" colSpan={hasEntryActions ? 13 : 12}>
@@ -578,7 +608,7 @@ export default function AccountantTafiCDJ({
             )}
             {filteredEntries.length > 0 && (
               <tr className="branch-cdj-grand-total">
-                <td colSpan={7}>Total</td>
+                <td colSpan={7}>Month total</td>
                 <td>{formatCurrency(grandTotals.cash / 100)}</td>
                 <td>{formatCurrency(grandTotals.bankTransfer / 100)}</td>
                 <td>{formatCurrency(grandTotals.gcash / 100)}</td>
