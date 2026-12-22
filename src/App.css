@@ -20518,9 +20518,9 @@ fieldset.employee-emergency-contact-box {
 
 .finance-hero-expense {
   background:
-    radial-gradient(circle at 95% 0%, rgba(255, 255, 255, 0.14) 0, transparent 42%),
-    linear-gradient(135deg, #2d2118 0%, #6b3f22 55%, #b4652f 100%);
-  box-shadow: 0 14px 34px rgba(80, 45, 20, 0.22);
+    radial-gradient(circle at 95% 0%, rgba(255, 255, 255, 0.16) 0, transparent 42%),
+    linear-gradient(135deg, #134e4a 0%, #115e59 50%, #0f766e 100%);
+  box-shadow: 0 14px 34px rgba(17, 94, 89, 0.24);
 }
 
 .finance-hero-top {
@@ -20569,7 +20569,7 @@ fieldset.employee-emergency-contact-box {
 .finance-hero-actions .branch-cdj-add-entry {
   border-color: rgba(255, 255, 255, 0.5);
   background: #fff;
-  color: #6b3f22;
+  color: #115e59;
 }
 
 .finance-hero-branches {
@@ -20607,7 +20607,7 @@ fieldset.employee-emergency-contact-box {
 }
 
 .finance-hero-expense .finance-hero-branch.active {
-  color: #6b3f22;
+  color: #115e59;
 }
 
 .finance-hero-branch:disabled {
