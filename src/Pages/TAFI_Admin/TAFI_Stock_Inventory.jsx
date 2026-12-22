@@ -22,6 +22,7 @@ import {
 import TafiBarcodeGenerator from './TAFI_Barcode_Generator'
 import TafiStockBatches from '../../components/TafiStockBatches'
 import TafiStockCard from '../../components/TafiStockCard'
+import TafiInventoryOverview from '../../components/TafiInventoryOverview'
 
 function getLocalMonthInputValue() {
 	const now = new Date()
@@ -93,7 +94,7 @@ export default function TafiStockInventory({ sessionToken }) {
 	const [stockInRecords, setStockInRecords] = useState([])
 	const [stockOutRecords, setStockOutRecords] = useState([])
 	const [summaryStockRecords, setSummaryStockRecords] = useState([])
-	const [activeTab, setActiveTab] = useState('stock')
+	const [activeTab, setActiveTab] = useState('overview')
 	const loadStockCardItems = useCallback(() => listTafiAdminStockCardItems(sessionToken), [sessionToken])
 	const loadStockCard = useCallback((stockNo) => listTafiAdminStockCard(sessionToken, stockNo), [sessionToken])
 	const [activeRecordTab, setActiveRecordTab] = useState('stockIn')
@@ -1057,6 +1058,17 @@ export default function TafiStockInventory({ sessionToken }) {
 			<div className="accountant-inventory-tabs" role="tablist" aria-label="Stock inventory">
 				<button
 					type="button"
+					id="tafi-stock-overview-tab"
+					className={`accountant-inventory-tab${activeTab === 'overview' ? ' active' : ''}`}
+					role="tab"
+					aria-selected={activeTab === 'overview'}
+					aria-controls="tafi-stock-overview-panel"
+					onClick={() => setActiveTab('overview')}
+				>
+					Overview
+				</button>
+				<button
+					type="button"
 					id="tafi-stock-inventory-tab"
 					className={`accountant-inventory-tab${activeTab === 'stock' ? ' active' : ''}`}
 					role="tab"
@@ -1064,29 +1076,7 @@ export default function TafiStockInventory({ sessionToken }) {
 					aria-controls="tafi-stock-inventory-panel"
 					onClick={() => setActiveTab('stock')}
 				>
-					TAFI Stock Inventory
-				</button>
-				<button
-					type="button"
-					id="tafi-barcode-inventory-tab"
-					className={`accountant-inventory-tab${activeTab === 'barcodes' ? ' active' : ''}`}
-					role="tab"
-					aria-selected={activeTab === 'barcodes'}
-					aria-controls="tafi-barcode-inventory-panel"
-					onClick={() => setActiveTab('barcodes')}
-				>
-					Barcode Inventory
-				</button>
-				<button
-					type="button"
-					id="tafi-stock-records-tab"
-					className={`accountant-inventory-tab${activeTab === 'records' ? ' active' : ''}`}
-					role="tab"
-					aria-selected={activeTab === 'records'}
-					aria-controls="tafi-stock-records-panel"
-					onClick={() => setActiveTab('records')}
-				>
-					Stock Records
+					Stock on hand
 				</button>
 				<button
 					type="button"
@@ -1109,6 +1099,28 @@ export default function TafiStockInventory({ sessionToken }) {
 					onClick={() => setActiveTab('stockCard')}
 				>
 					Stock Card
+				</button>
+				<button
+					type="button"
+					id="tafi-barcode-inventory-tab"
+					className={`accountant-inventory-tab${activeTab === 'barcodes' ? ' active' : ''}`}
+					role="tab"
+					aria-selected={activeTab === 'barcodes'}
+					aria-controls="tafi-barcode-inventory-panel"
+					onClick={() => setActiveTab('barcodes')}
+				>
+					Barcodes
+				</button>
+				<button
+					type="button"
+					id="tafi-stock-records-tab"
+					className={`accountant-inventory-tab${activeTab === 'records' ? ' active' : ''}`}
+					role="tab"
+					aria-selected={activeTab === 'records'}
+					aria-controls="tafi-stock-records-panel"
+					onClick={() => setActiveTab('records')}
+				>
+					Stock Records
 				</button>
 				<button
 					type="button"
@@ -2171,6 +2183,17 @@ export default function TafiStockInventory({ sessionToken }) {
 					</p>
 				)}
 			</div>
+			</div>
+			<div
+				id="tafi-stock-overview-panel"
+				className="accountant-inventory-panel"
+				role="tabpanel"
+				aria-labelledby="tafi-stock-overview-tab"
+				hidden={activeTab !== 'overview'}
+			>
+				{activeTab === 'overview' && (
+					<TafiInventoryOverview sessionToken={sessionToken} stockItems={stockItems} onOpenTab={setActiveTab} />
+				)}
 			</div>
 			<div
 				id="tafi-stock-batches-panel"
