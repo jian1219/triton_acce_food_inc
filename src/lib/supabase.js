@@ -7278,3 +7278,60 @@ export function getFinanceRoyaltyFeeReceipt(sessionToken, receiptId) {
 export function deleteFinanceRoyaltyFeeReceipt(sessionToken, receiptId) {
   return callRpc('tafi_admin_delete_royalty_fee_receipt', { p_session_token: sessionToken, p_receipt_id: receiptId }, 'Unable to delete the receipt.')
 }
+
+// ---- TAFI stock batches (FIFO) and the batch stock card (migration 20261222120000) ----------
+
+async function callTafiStockRpc(fn, args, fallbackMessage) {
+  try {
+    const supabaseClient = await getSupabaseClient()
+    return await supabaseClient.rpc(fn, args)
+  } catch (error) {
+    return { data: null, error: error instanceof Error ? error : new Error(fallbackMessage) }
+  }
+}
+
+export function receiveTafiAdminStock(sessionToken, { barcode, quantity, unitCost, reference, note, stockInventoryId }) {
+  return callTafiStockRpc('tafi_admin_receive_stock', {
+    p_session_token: sessionToken,
+    p_barcode: barcode,
+    p_quantity: quantity,
+    p_unit_cost: unitCost,
+    p_reference: reference || null,
+    p_note: note || null,
+    p_stock_inventory_id: stockInventoryId || null,
+  }, 'Unable to receive the stock.')
+}
+
+export function listTafiAdminStockBatches(sessionToken, includeEmpty = true) {
+  return callTafiStockRpc('tafi_admin_list_stock_batches', {
+    p_session_token: sessionToken, p_include_empty: includeEmpty,
+  }, 'Unable to load the stock batches.')
+}
+
+export function setTafiAdminStockBatchCost(sessionToken, batchId, unitCost) {
+  return callTafiStockRpc('tafi_admin_set_stock_batch_cost', {
+    p_session_token: sessionToken, p_batch_id: batchId, p_unit_cost: unitCost,
+  }, 'Unable to save the batch price.')
+}
+
+export function updateTafiAdminStockBatchDetails(sessionToken, batchId, reference, note) {
+  return callTafiStockRpc('tafi_admin_update_stock_batch_details', {
+    p_session_token: sessionToken, p_batch_id: batchId, p_reference: reference, p_note: note,
+  }, 'Unable to save the batch details.')
+}
+
+export function listTafiAdminStockCardItems(sessionToken) {
+  return callTafiStockRpc('tafi_admin_list_stock_card_items', { p_session_token: sessionToken }, 'Unable to load the stock card items.')
+}
+
+export function listTafiAdminStockCard(sessionToken, stockNo) {
+  return callTafiStockRpc('tafi_admin_list_stock_card', { p_session_token: sessionToken, p_stock_no: stockNo }, 'Unable to load the stock card.')
+}
+
+export function listAccountantTafiStockCardItems(sessionToken) {
+  return callTafiStockRpc('accountant_list_tafi_stock_card_items', { p_session_token: sessionToken }, 'Unable to load the stock card items.')
+}
+
+export function listAccountantTafiStockCard(sessionToken, stockNo) {
+  return callTafiStockRpc('accountant_list_tafi_stock_card', { p_session_token: sessionToken, p_stock_no: stockNo }, 'Unable to load the stock card.')
+}

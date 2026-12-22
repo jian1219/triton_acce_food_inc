@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useConfirm } from '../../lib/ConfirmationContext'
 import { Check, Download, History, PackagePlus, Pencil, ScanBarcode, Tags, Trash2, X } from 'lucide-react'
 import FormModal from '../../components/FormModal'
@@ -7,6 +7,8 @@ import {
 	addTafiAdminManualBarcodeInventory,
 	listTafiAdminManualStockInventoryHistory,
 	listTafiAdminStockInventory,
+	listTafiAdminStockCard,
+	listTafiAdminStockCardItems,
 	listTafiAdminStockInScans,
 	listTafiAdminStockInRecords,
 	listTafiAdminStockOutRecords,
@@ -18,6 +20,8 @@ import {
 	updateTafiAdminStockReorderLevel
 } from '../../lib/supabase'
 import TafiBarcodeGenerator from './TAFI_Barcode_Generator'
+import TafiStockBatches from '../../components/TafiStockBatches'
+import TafiStockCard from '../../components/TafiStockCard'
 
 function getLocalMonthInputValue() {
 	const now = new Date()
@@ -90,6 +94,8 @@ export default function TafiStockInventory({ sessionToken }) {
 	const [stockOutRecords, setStockOutRecords] = useState([])
 	const [summaryStockRecords, setSummaryStockRecords] = useState([])
 	const [activeTab, setActiveTab] = useState('stock')
+	const loadStockCardItems = useCallback(() => listTafiAdminStockCardItems(sessionToken), [sessionToken])
+	const loadStockCard = useCallback((stockNo) => listTafiAdminStockCard(sessionToken, stockNo), [sessionToken])
 	const [activeRecordTab, setActiveRecordTab] = useState('stockIn')
 	const [stockInMonth, setStockInMonth] = useState(getLocalMonthInputValue)
 	const [stockInDay, setStockInDay] = useState('')
@@ -1081,6 +1087,28 @@ export default function TafiStockInventory({ sessionToken }) {
 					onClick={() => setActiveTab('records')}
 				>
 					Stock Records
+				</button>
+				<button
+					type="button"
+					id="tafi-stock-batches-tab"
+					className={`accountant-inventory-tab${activeTab === 'batches' ? ' active' : ''}`}
+					role="tab"
+					aria-selected={activeTab === 'batches'}
+					aria-controls="tafi-stock-batches-panel"
+					onClick={() => setActiveTab('batches')}
+				>
+					Batches (FIFO)
+				</button>
+				<button
+					type="button"
+					id="tafi-stock-card-tab"
+					className={`accountant-inventory-tab${activeTab === 'stockCard' ? ' active' : ''}`}
+					role="tab"
+					aria-selected={activeTab === 'stockCard'}
+					aria-controls="tafi-stock-card-panel"
+					onClick={() => setActiveTab('stockCard')}
+				>
+					Stock Card
 				</button>
 				<button
 					type="button"
@@ -2143,6 +2171,24 @@ export default function TafiStockInventory({ sessionToken }) {
 					</p>
 				)}
 			</div>
+			</div>
+			<div
+				id="tafi-stock-batches-panel"
+				className="accountant-inventory-panel"
+				role="tabpanel"
+				aria-labelledby="tafi-stock-batches-tab"
+				hidden={activeTab !== 'batches'}
+			>
+				{activeTab === 'batches' && <TafiStockBatches sessionToken={sessionToken} stockItems={stockItems} />}
+			</div>
+			<div
+				id="tafi-stock-card-panel"
+				className="accountant-inventory-panel"
+				role="tabpanel"
+				aria-labelledby="tafi-stock-card-tab"
+				hidden={activeTab !== 'stockCard'}
+			>
+				{activeTab === 'stockCard' && <TafiStockCard loadItems={loadStockCardItems} loadCard={loadStockCard} />}
 			</div>
 			<div
 				id="tafi-barcode-generator-panel"
