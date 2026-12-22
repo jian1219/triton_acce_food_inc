@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useConfirm } from '../../lib/ConfirmationContext'
-import { Check, Download, History, Pencil, Tags, Trash2, X } from 'lucide-react'
-import FormModal from '../../components/FormModal'
+import { Check, Download, History, Pencil, Trash2, X } from 'lucide-react'
 import {
 	listTafiAdminManualStockInventoryHistory,
 	listTafiAdminStockInventory,
@@ -12,8 +11,6 @@ import {
 	listTafiAdminStockOutRecords,
 	listTafiAdminSummaryStockRecords,
 	deleteTafiAdminStockInScan,
-	updateTafiAdminStockBarcodeTotalPrice,
-	updateTafiAdminStockBarcodePricesByStockNo,
 	updateTafiAdminStockInScanCount,
 	updateTafiAdminStockReorderLevel
 } from '../../lib/supabase'
@@ -82,7 +79,6 @@ function formatPriceCents(value) {
 	return `${value / 100n}.${String(value % 100n).padStart(2, '0')}`
 }
 
-const maximumBarcodeTotalPriceCents = BigInt('9'.repeat(31))
 
 export default function TafiStockInventory({ sessionToken }) {
   const confirm = useConfirm()
@@ -110,17 +106,6 @@ export default function TafiStockInventory({ sessionToken }) {
 	const [barcodePriceFilter, setBarcodePriceFilter] = useState('all')
 	const [isExportingBarcodeInventory, setIsExportingBarcodeInventory] = useState(false)
 	const [barcodeExportError, setBarcodeExportError] = useState('')
-	const [editingBarcodePrice, setEditingBarcodePrice] = useState('')
-	const [editingBarcodePriceMode, setEditingBarcodePriceMode] = useState('total')
-	const [barcodePriceDraft, setBarcodePriceDraft] = useState('')
-	const [isSavingBarcodePrice, setIsSavingBarcodePrice] = useState(false)
-	const [barcodePriceError, setBarcodePriceError] = useState('')
-	const [barcodePriceNotice, setBarcodePriceNotice] = useState('')
-	const [isBulkBarcodePriceFormOpen, setIsBulkBarcodePriceFormOpen] = useState(false)
-	const [bulkBarcodeStockNo, setBulkBarcodeStockNo] = useState('')
-	const [bulkBarcodePriceDraft, setBulkBarcodePriceDraft] = useState('')
-	const [isSavingBulkBarcodePrice, setIsSavingBulkBarcodePrice] = useState(false)
-	const [bulkBarcodePriceError, setBulkBarcodePriceError] = useState('')
 	const [editingBarcodeCount, setEditingBarcodeCount] = useState('')
 	const [barcodeCountDraft, setBarcodeCountDraft] = useState('')
 	const [isSavingBarcodeCount, setIsSavingBarcodeCount] = useState(false)
@@ -310,27 +295,6 @@ export default function TafiStockInventory({ sessionToken }) {
 		})
 	}, [barcodePriceFilter, barcodeScans, barcodeSearch])
 
-	const stockNumbersWithNoPricedBarcodes = useMemo(() => {
-		const priceStatusByStockNo = new Map()
-		barcodeScans.forEach((item) => {
-			const stockNo = String(item.stock_no ?? '').trim()
-			if (!stockNo) return
-
-			priceStatusByStockNo.set(
-				stockNo,
-				(priceStatusByStockNo.get(stockNo) ?? true) && !hasBarcodeUnitPrice(item)
-			)
-		})
-
-		return [...priceStatusByStockNo]
-			.filter(([, allBarcodesUnpriced]) => allBarcodesUnpriced)
-			.map(([stockNo]) => stockNo)
-			.sort((left, right) => left.localeCompare(right))
-	}, [barcodeScans])
-	const unpricedBulkBarcodeCount = barcodeScans.filter(
-		(item) => String(item.stock_no ?? '').trim() === bulkBarcodeStockNo && !hasBarcodeUnitPrice(item)
-	).length
-
 	const stockOutBranches = useMemo(
 		() => [...new Set(stockOutRecords.map((record) => record.branch).filter(Boolean))]
 			.sort((left, right) => left.localeCompare(right)),
@@ -381,15 +345,6 @@ export default function TafiStockInventory({ sessionToken }) {
 			window.removeEventListener('focus', refreshOnFocus)
 		}
 	}, [activeTab, sessionToken])
-
-	const editBarcodePrice = (item, mode) => {
-		setEditingBarcodePrice(item.barcode)
-		setEditingBarcodePriceMode(mode)
-		const price = mode === 'per-item' ? item.price : item.total_price
-		setBarcodePriceDraft(price === null || price === undefined ? '' : String(price))
-		setBarcodePriceError('')
-		setBarcodePriceNotice('')
-	}
 
 	const editBarcodeCount = (item) => {
 		setEditingBarcodeCount(item.barcode)
@@ -524,140 +479,6 @@ export default function TafiStockInventory({ sessionToken }) {
 		)))
 		setEditingReorderLevel('')
 		setReorderLevelNotice(`Re-order level saved for ${item.stock_no}.`)
-	}
-
-	const saveBarcodePrice = async (event, item) => {
-		event.preventDefault()
-		setBarcodePriceError('')
-		setBarcodePriceNotice('')
-
-		const priceText = barcodePriceDraft.trim()
-		const priceLabel = editingBarcodePriceMode === 'per-item' ? 'per item price' : 'total price'
-		if (priceText && !/^\d{1,29}(?:\.\d{1,2})?$/.test(priceText)) {
-			setBarcodePriceError(`Enter a ${priceLabel} with up to 29 digits before the decimal and two decimal places.`)
-			return
-		}
-
-		let totalPrice = priceText || null
-		if (priceText && editingBarcodePriceMode === 'per-item') {
-			const itemCountText = String(item.scan_count)
-			if (!/^\d+$/.test(itemCountText) || BigInt(itemCountText) <= 0n) {
-				setBarcodePriceError('Stock in at least one item before setting its per item price.')
-				return
-			}
-
-			const calculatedTotalPriceCents = parsePriceCents(priceText) * BigInt(itemCountText)
-			if (calculatedTotalPriceCents > maximumBarcodeTotalPriceCents) {
-				setBarcodePriceError('The calculated total price exceeds the supported limit.')
-				return
-			}
-			totalPrice = formatPriceCents(calculatedTotalPriceCents)
-		}
-
-		setIsSavingBarcodePrice(true)
-		const { data, error } = await updateTafiAdminStockBarcodeTotalPrice(
-			sessionToken,
-			item.barcode,
-			totalPrice
-		)
-		setIsSavingBarcodePrice(false)
-		if (error) {
-			setBarcodePriceError(error.message)
-			return
-		}
-
-		const updatedTotalPrice = Array.isArray(data) ? data[0] : null
-		if (!updatedTotalPrice) {
-			setBarcodePriceError('The updated price was not returned after saving. Refresh Barcode Inventory to verify it.')
-			return
-		}
-
-		setBarcodeScans((items) => items.map((scan) => (
-			scan.barcode === item.barcode
-				? {
-					...scan,
-					price: updatedTotalPrice.price,
-					total_price: updatedTotalPrice.total_price
-				}
-				: scan
-		)))
-		setEditingBarcodePrice('')
-		setBarcodePriceNotice(`${editingBarcodePriceMode === 'per-item' ? 'Per item price' : 'Total price'} saved for barcode ${item.barcode}.`)
-	}
-
-	const saveBulkBarcodePrice = async (event) => {
-		event.preventDefault()
-		setBulkBarcodePriceError('')
-		setBarcodePriceNotice('')
-
-		const stockNo = bulkBarcodeStockNo.trim()
-		const priceText = bulkBarcodePriceDraft.trim()
-		if (!stockNo) {
-			setBulkBarcodePriceError('Select a stock number.')
-			return
-		}
-		if (!priceText || !/^\d{1,29}(?:\.\d{1,2})?$/.test(priceText)) {
-			setBulkBarcodePriceError('Enter a per item price with up to 29 digits before the decimal and two decimal places.')
-			return
-		}
-
-		const stockScans = barcodeScans.filter(
-			(item) => String(item.stock_no ?? '').trim() === stockNo
-		)
-		const matchingScans = stockScans.filter((item) => !hasBarcodeUnitPrice(item))
-		if (matchingScans.length !== stockScans.length) {
-			setBulkBarcodePriceError(`Some barcodes for stock number ${stockNo} already have a price. Refresh and select a stock number with no priced barcodes.`)
-			return
-		}
-		if (!matchingScans.length) {
-			setBulkBarcodePriceError(`All barcode items for stock number ${stockNo} already have a per item price.`)
-			return
-		}
-
-		const priceCents = parsePriceCents(priceText)
-		const invalidScan = matchingScans.find((item) => {
-			const countText = String(item.scan_count ?? '')
-			if (!/^\d+$/.test(countText) || BigInt(countText) <= 0n) return true
-			return priceCents * BigInt(countText) > maximumBarcodeTotalPriceCents
-		})
-		if (invalidScan) {
-			setBulkBarcodePriceError(
-				`Barcode ${invalidScan.barcode} must have a positive item count and a total price within the supported limit.`
-			)
-			return
-		}
-
-		setIsSavingBulkBarcodePrice(true)
-		const { data, error } = await updateTafiAdminStockBarcodePricesByStockNo(
-			sessionToken,
-			stockNo,
-			formatPriceCents(priceCents)
-		)
-		setIsSavingBulkBarcodePrice(false)
-		if (error) {
-			setBulkBarcodePriceError(error.message)
-			return
-		}
-
-		const updatedCount = Array.isArray(data) ? Number(data[0]?.updated_count) : NaN
-		if (updatedCount !== matchingScans.length) {
-			setBulkBarcodePriceError('The bulk price update could not be confirmed. Refresh Barcode Inventory to verify it.')
-			return
-		}
-
-		const unitPrice = formatPriceCents(priceCents)
-		setBarcodeScans((items) => items.map((item) => (
-			String(item.stock_no ?? '').trim() === stockNo && !hasBarcodeUnitPrice(item)
-				? {
-					...item,
-					price: unitPrice,
-					total_price: formatPriceCents(priceCents * BigInt(item.scan_count))
-				}
-				: item
-		)))
-		setIsBulkBarcodePriceFormOpen(false)
-		setBulkBarcodePriceDraft('')
-		setBarcodePriceNotice(`Per item price updated for ${updatedCount} barcodes with stock number ${stockNo}.`)
 	}
 
 	const refreshManualStockHistory = async () => {
@@ -802,69 +623,10 @@ export default function TafiStockInventory({ sessionToken }) {
 		}
 	}
 
+	// Prices are read-only here: the Accountant sets them per batch.
 	const renderBarcodePriceCell = (item, mode) => {
-		const isPerItemPrice = mode === 'per-item'
-		const priceLabel = isPerItemPrice ? 'Per item price' : 'Total price'
-		const price = isPerItemPrice ? item.price : item.total_price
-
-		if (!isPerItemPrice) {
-			return <td className="tafi-barcode-price-cell">{formatBarcodePrice(price)}</td>
-		}
-
-		return (
-			<td className="tafi-barcode-price-cell">
-				{editingBarcodePrice === item.barcode && editingBarcodePriceMode === mode ? (
-					<form
-						className="tafi-barcode-price-editor"
-						onSubmit={(event) => saveBarcodePrice(event, item)}
-					>
-						<input
-							type="text"
-							inputMode="decimal"
-							maxLength={32}
-							value={barcodePriceDraft}
-							onChange={(event) => setBarcodePriceDraft(event.target.value)}
-							aria-label={`${priceLabel} for barcode ${item.barcode}`}
-							placeholder="Not set"
-							disabled={isSavingBarcodePrice}
-							autoFocus
-						/>
-						<button
-							type="submit"
-							className="tafi-barcode-price-action"
-							aria-label={`Save ${priceLabel.toLocaleLowerCase()} for barcode ${item.barcode}`}
-							title={`Save ${priceLabel.toLocaleLowerCase()}`}
-							disabled={isSavingBarcodePrice}
-						>
-							<Check size={16} aria-hidden="true" />
-						</button>
-						<button
-							type="button"
-							className="tafi-barcode-price-action"
-							aria-label={`Cancel ${priceLabel.toLocaleLowerCase()} edit for barcode ${item.barcode}`}
-							title="Cancel"
-							onClick={() => setEditingBarcodePrice('')}
-							disabled={isSavingBarcodePrice}
-						>
-							<X size={16} aria-hidden="true" />
-						</button>
-					</form>
-				) : (
-					<div className="tafi-barcode-price-display">
-						<span>{formatBarcodePrice(price)}</span>
-						<button
-							type="button"
-							className="tafi-barcode-price-action"
-							aria-label={`Edit ${priceLabel.toLocaleLowerCase()} for barcode ${item.barcode}`}
-							title={`Edit ${priceLabel.toLocaleLowerCase()}`}
-							onClick={() => editBarcodePrice(item, mode)}
-						>
-							<Pencil size={15} aria-hidden="true" />
-						</button>
-					</div>
-				)}
-			</td>
-		)
+		const price = mode === 'per-item' ? item.price : item.total_price
+		return <td className="tafi-barcode-price-cell">{formatBarcodePrice(price)}</td>
 	}
 
 	const renderBarcodeCountCell = (item) => (
@@ -1397,89 +1159,7 @@ export default function TafiStockInventory({ sessionToken }) {
 									<option value="all">All</option>
 								</select>
 							</label>
-							<button
-								type="button"
-								className="accountant-inventory-add-toggle"
-								onClick={() => {
-									const shouldOpen = true
-									setIsBulkBarcodePriceFormOpen(shouldOpen)
-									setBulkBarcodePriceError('')
-									if (shouldOpen) {
-										setBulkBarcodeStockNo(stockNumbersWithNoPricedBarcodes[0] ?? '')
-										setBulkBarcodePriceDraft('')
-									}
-								}}
-								disabled={isSavingBulkBarcodePrice}
-							>
-								Set price by stock no.
-							</button>
 						</div>
-						{isBulkBarcodePriceFormOpen && (
-							<FormModal
-								title="Set price by stock no."
-								subtitle="Give every unpriced barcode of one stock number the same price."
-								icon={Tags}
-								size="sm"
-								busy={isSavingBulkBarcodePrice}
-								onClose={() => setIsBulkBarcodePriceFormOpen(false)}
-							>
-							<form className="tafi-barcode-bulk-price-form" onSubmit={saveBulkBarcodePrice}>
-								<p>
-									Apply one per item price to all {unpricedBulkBarcodeCount} barcode
-									{unpricedBulkBarcodeCount === 1 ? '' : 's'} with this stock number.
-								</p>
-								<label htmlFor="tafi-barcode-bulk-stock-no">
-									<span>Stock no.</span>
-									<select
-										id="tafi-barcode-bulk-stock-no"
-										value={bulkBarcodeStockNo}
-										onChange={(event) => setBulkBarcodeStockNo(event.target.value)}
-										required
-									>
-										<option value="">Select a stock number</option>
-										{stockNumbersWithNoPricedBarcodes.map((stockNo) => (
-											<option key={stockNo} value={stockNo}>{stockNo}</option>
-										))}
-									</select>
-								</label>
-								{!stockNumbersWithNoPricedBarcodes.length && (
-									<p className="accountant-inventory-empty">No stock numbers have all barcodes without a price.</p>
-								)}
-								<label htmlFor="tafi-barcode-bulk-price">
-									<span>Per item price</span>
-									<input
-										id="tafi-barcode-bulk-price"
-										type="text"
-										inputMode="decimal"
-										maxLength={32}
-										value={bulkBarcodePriceDraft}
-										onChange={(event) => setBulkBarcodePriceDraft(event.target.value)}
-										placeholder="Enter price"
-										required
-									/>
-								</label>
-								{bulkBarcodePriceError && (
-									<p className="accountant-inventory-error" role="alert">{bulkBarcodePriceError}</p>
-								)}
-								<div className="tafi-barcode-bulk-price-actions">
-									<button type="button" onClick={() => setIsBulkBarcodePriceFormOpen(false)} disabled={isSavingBulkBarcodePrice}>Cancel</button>
-									<button
-										type="submit"
-										className="accountant-inventory-add-toggle"
-										disabled={isSavingBulkBarcodePrice || !stockNumbersWithNoPricedBarcodes.length}
-									>
-										{isSavingBulkBarcodePrice ? 'Saving...' : 'Apply to all barcodes'}
-									</button>
-								</div>
-							</form>
-							</FormModal>
-						)}
-						{barcodePriceError && (
-							<p className="accountant-inventory-error" role="alert">{barcodePriceError}</p>
-						)}
-						{barcodePriceNotice && (
-							<p className="accountant-inventory-notice" role="status">{barcodePriceNotice}</p>
-						)}
 						{barcodeCountError && (
 							<p className="accountant-inventory-error" role="alert">{barcodeCountError}</p>
 						)}

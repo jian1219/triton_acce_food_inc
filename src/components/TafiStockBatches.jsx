@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Layers, PackagePlus, Pencil } from 'lucide-react'
+import { Check, Layers, PackagePlus, Pencil } from 'lucide-react'
 import FormModal from './FormModal'
 import {
+  listAccountantStockBatches,
   listTafiAdminStockBatches,
   receiveTafiAdminStock,
-  setTafiAdminStockBatchCost,
+  setAccountantStockBatchCost,
   updateTafiAdminStockBatchDetails,
 } from '../lib/supabase'
 
@@ -15,6 +16,10 @@ import {
   reference and how many are left. Items with the same barcode from different deliveries stay
   apart, so old and new stock can be told apart. Deliveries to branches take the oldest batch
   first ("Goes out next"), at that batch's price (migration 20261222120000_tafi_stock_batches_fifo).
+
+  Prices are the Accountant's job (migration 20261222170000_accountant_batch_pricing):
+  - role "tafi": receive stock (quantity + DR, no price) and edit DR / note; prices are read-only.
+  - role "accountant": set the final price of each batch, right in the table.
 */
 
 const peso = (value) => (value === null || value === undefined || value === ''
@@ -32,18 +37,20 @@ function statusOf(batch) {
   return { label: `Waiting · ${batch.fifo_order - 1} batch${batch.fifo_order - 1 === 1 ? '' : 'es'} before it`, tone: 'bg-amber-100 text-amber-800' }
 }
 
-export default function TafiStockBatches({ sessionToken, stockItems = [] }) {
+export default function TafiStockBatches({ sessionToken, stockItems = [], role = 'tafi' }) {
+  const isAccountant = role === 'accountant'
   const [batches, setBatches] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
   const [showUsedUp, setShowUsedUp] = useState(false)
+  const [onlyNoPrice, setOnlyNoPrice] = useState(isAccountant)
   const [receiveOpen, setReceiveOpen] = useState(false)
   const [editing, setEditing] = useState(null) // batch being edited
 
   const load = useCallback(async () => {
     setLoading(true)
-    const { data, error: loadError } = await listTafiAdminStockBatches(sessionToken, true)
+    const { data, error: loadError } = await (isAccountant ? listAccountantStockBatches : listTafiAdminStockBatches)(sessionToken, true)
     setLoading(false)
     if (loadError) {
       setError(loadError.message)
@@ -51,7 +58,14 @@ export default function TafiStockBatches({ sessionToken, stockItems = [] }) {
     }
     setError('')
     setBatches(data ?? [])
-  }, [sessionToken])
+  }, [sessionToken, isAccountant])
+
+  // Accountant: a price saved in the table updates that row at once.
+  const priceSaved = (batchId, unitCost) => setBatches((current) => current.map((b) => (
+    b.batch_id === batchId
+      ? { ...b, unit_cost: unitCost, remaining_value: Math.round(Number(b.quantity_remaining) * unitCost * 100) / 100, priced_at: new Date().toISOString(), priced_by: 'you' }
+      : b
+  )))
 
   useEffect(() => { load() }, [load])
 
@@ -63,9 +77,11 @@ export default function TafiStockBatches({ sessionToken, stockItems = [] }) {
 
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase()
+    const words = q.split(/\s+/).filter(Boolean)
     return batches.filter((b) => (showUsedUp || Number(b.quantity_remaining) > 0)
-      && (!q || `${b.barcode} ${b.stock_no} ${b.item_description} ${b.batch_no} ${b.reference ?? ''}`.toLowerCase().includes(q)))
-  }, [batches, search, showUsedUp])
+      && (!onlyNoPrice || b.unit_cost === null)
+      && words.every((w) => `${b.barcode} ${b.stock_no} ${b.item_description} ${b.batch_no} ${b.reference ?? ''}`.toLowerCase().includes(w)))
+  }, [batches, search, showUsedUp, onlyNoPrice])
 
   const missingPrice = batches.filter((b) => Number(b.quantity_remaining) > 0 && b.unit_cost === null).length
 
@@ -73,16 +89,19 @@ export default function TafiStockBatches({ sessionToken, stockItems = [] }) {
     <div className="space-y-4">
       <div className="accountant-inventory-list-heading">
         <div>
-          <h2>Batches (first in, first out)</h2>
+          <h2>{isAccountant ? 'Batch prices' : 'Batches (first in, first out)'}</h2>
           <p className="text-sm text-slate-500">
-            Each stock-in is its own batch with its time, price and DR / reference. Deliveries to branches take the
-            batch marked <strong>Goes out next</strong> first.
+            {isAccountant
+              ? 'Set the final price per item of each batch from its DR. Deliveries and the stock card use these prices; deliveries already sent without a price get it when you save.'
+              : <>Each stock-in is its own batch with its time and DR / reference. Deliveries to branches take the batch marked <strong>Goes out next</strong> first. Prices are set by the Accountant.</>}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className="accountant-inventory-add-toggle" onClick={() => setReceiveOpen(true)}>
-            <PackagePlus size={16} aria-hidden="true" /> Receive stock
-          </button>
+          {!isAccountant && (
+            <button type="button" className="accountant-inventory-add-toggle" onClick={() => setReceiveOpen(true)}>
+              <PackagePlus size={16} aria-hidden="true" /> Receive stock
+            </button>
+          )}
           <button type="button" className="accountant-inventory-add-toggle" onClick={load} disabled={loading}>
             {loading ? 'Refreshing…' : 'Refresh'}
           </button>
@@ -92,7 +111,9 @@ export default function TafiStockBatches({ sessionToken, stockItems = [] }) {
       {missingPrice > 0 && (
         <p className="accountant-inventory-error" role="status">
           {missingPrice} batch{missingPrice === 1 ? '' : 'es'} with stock left {missingPrice === 1 ? 'has' : 'have'} no price yet.
-          Set the price so deliveries and the stock card have the right cost.
+          {isAccountant
+            ? ' Set the price so deliveries and the stock card have the right cost.'
+            : ' The Accountant sets the prices.'}
         </p>
       )}
       {error && <p className="accountant-inventory-error" role="alert">{error}</p>}
@@ -103,12 +124,16 @@ export default function TafiStockBatches({ sessionToken, stockItems = [] }) {
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           placeholder="Search barcode, item, batch or DR"
-          className="min-w-[260px] flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+          className="min-w-65 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
           aria-label="Search batches"
         />
         <label className="flex items-center gap-2 text-sm text-slate-600">
           <input type="checkbox" checked={showUsedUp} onChange={(event) => setShowUsedUp(event.target.checked)} />
           Show used-up batches
+        </label>
+        <label className="flex items-center gap-2 text-sm text-slate-600">
+          <input type="checkbox" checked={onlyNoPrice} onChange={(event) => setOnlyNoPrice(event.target.checked)} />
+          Only batches without a price
         </label>
       </div>
 
@@ -131,7 +156,7 @@ export default function TafiStockBatches({ sessionToken, stockItems = [] }) {
                 <th scope="col">Value left</th>
                 <th scope="col">DR / reference</th>
                 <th scope="col">Status</th>
-                <th scope="col"><span className="sr-only">Edit</span></th>
+                {!isAccountant && <th scope="col"><span className="sr-only">Edit</span></th>}
               </tr>
             </thead>
             <tbody>
@@ -154,18 +179,31 @@ export default function TafiStockBatches({ sessionToken, stockItems = [] }) {
                     </td>
                     <td>{qty(b.quantity_in)}</td>
                     <td className="font-semibold">{qty(b.quantity_remaining)}</td>
-                    <td className={b.unit_cost === null ? 'font-semibold text-rose-600' : ''}>{b.unit_cost === null ? 'No price' : peso(b.unit_cost)}</td>
+                    <td>
+                      {isAccountant ? (
+                        <PriceCell sessionToken={sessionToken} batch={b} onSaved={priceSaved} />
+                      ) : b.unit_cost === null ? (
+                        <span className="font-semibold text-rose-600">Waiting for Accountant</span>
+                      ) : (
+                        <span className="whitespace-nowrap">{peso(b.unit_cost)}</span>
+                      )}
+                      {b.priced_by && b.unit_cost !== null && (
+                        <span className="block text-xs text-slate-500">by {b.priced_by}{b.priced_at ? ` · ${when(b.priced_at)}` : ''}</span>
+                      )}
+                    </td>
                     <td>{peso(b.remaining_value)}</td>
                     <td>
                       {b.reference && <span className="block">{b.reference}</span>}
                       {b.note && <span className="block text-xs text-slate-500">{b.note}</span>}
                     </td>
                     <td><span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${status.tone}`}>{status.label}</span></td>
-                    <td>
-                      <button type="button" className="accountant-inventory-add-toggle" onClick={() => setEditing(b)} aria-label={`Edit ${b.batch_no}`}>
-                        <Pencil size={14} aria-hidden="true" /> Edit
-                      </button>
-                    </td>
+                    {!isAccountant && (
+                      <td>
+                        <button type="button" className="accountant-inventory-add-toggle" onClick={() => setEditing(b)} aria-label={`Edit ${b.batch_no}`}>
+                          <Pencil size={14} aria-hidden="true" /> Edit
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 )
               })}
@@ -210,7 +248,6 @@ function ReceiveStock({ sessionToken, stockItems, knownBarcodes, onSaved, onClos
   const [barcode, setBarcode] = useState('')
   const [stockInventoryId, setStockInventoryId] = useState('')
   const [quantity, setQuantity] = useState('')
-  const [unitCost, setUnitCost] = useState('')
   const [reference, setReference] = useState('')
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
@@ -228,17 +265,15 @@ function ReceiveStock({ sessionToken, stockItems, knownBarcodes, onSaved, onClos
     event.preventDefault()
     if (busy) return
     const amount = Number(quantity)
-    const price = Number(unitCost)
     if (!barcode.trim()) return setError('Scan or type the barcode.')
     if (!Number.isInteger(amount) || amount < 1) return setError('Quantity must be a whole number of 1 or more.')
-    if (unitCost === '' || !Number.isFinite(price) || price < 0) return setError('Enter the price per item.')
     if (!known && !stockInventoryId) return setError('This barcode is new. Choose the inventory item it belongs to.')
     setBusy(true)
     setError('')
     const { data, error: saveError } = await receiveTafiAdminStock(sessionToken, {
       barcode: barcode.trim(),
       quantity: amount,
-      unitCost: Math.round(price * 100) / 100,
+      unitCost: null, // the Accountant sets the price
       reference: reference.trim(),
       note: note.trim(),
       stockInventoryId: known ? null : stockInventoryId,
@@ -246,13 +281,12 @@ function ReceiveStock({ sessionToken, stockItems, knownBarcodes, onSaved, onClos
     setBusy(false)
     if (saveError) return setError(saveError.message)
     const saved = Array.isArray(data) ? data[0] : data
-    setNotice(`Saved as ${saved?.batch_no ?? 'a new batch'}: ${amount.toLocaleString('en-PH')} × ${saved?.item_description ?? ''} at ${peso(price)}, received ${when(saved?.received_at)}.`)
+    setNotice(`Saved as ${saved?.batch_no ?? 'a new batch'}: ${amount.toLocaleString('en-PH')} × ${saved?.item_description ?? ''}, received ${when(saved?.received_at)}.`)
     // Keep the DR / reference (usually the same for the whole delivery); clear the line.
     setBarcode('')
     setStockInventoryId('')
     setItemSearch('')
     setQuantity('')
-    setUnitCost('')
     setNote('')
     onSaved()
     window.requestAnimationFrame(() => barcodeRef.current?.focus())
@@ -261,7 +295,7 @@ function ReceiveStock({ sessionToken, stockItems, knownBarcodes, onSaved, onClos
   return (
     <FormModal
       title="Receive stock"
-      subtitle="Each save is a new batch, stamped with the date and time. Deliveries to branches use the oldest batch first."
+      subtitle="Each save is a new batch, stamped with the date and time. Deliveries to branches use the oldest batch first. The Accountant sets the price."
       icon={Layers}
       busy={busy}
       onClose={onClose}
@@ -328,13 +362,6 @@ function ReceiveStock({ sessionToken, stockItems, knownBarcodes, onSaved, onClos
           <input ref={quantityRef} type="number" min="1" step="1" value={quantity} onChange={(event) => setQuantity(event.target.value)} required />
         </label>
         <label>
-          <span>Price per item (₱)</span>
-          <input type="number" min="0" step="0.01" value={unitCost} onChange={(event) => setUnitCost(event.target.value)} required />
-        </label>
-        {quantity && unitCost && Number(quantity) > 0 && (
-          <p className="text-sm text-slate-600">Batch total: <strong>{peso(Number(quantity) * Number(unitCost))}</strong></p>
-        )}
-        <label>
           <span>DR / reference no.</span>
           <input value={reference} onChange={(event) => setReference(event.target.value)} placeholder="e.g. DR-10234" autoComplete="off" />
         </label>
@@ -354,35 +381,18 @@ function ReceiveStock({ sessionToken, stockItems, knownBarcodes, onSaved, onClos
 }
 
 function EditBatch({ sessionToken, batch, onSaved, onClose }) {
-  const [unitCost, setUnitCost] = useState(batch.unit_cost === null ? '' : String(Number(batch.unit_cost)))
   const [reference, setReference] = useState(batch.reference ?? '')
   const [note, setNote] = useState(batch.note ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const used = Number(batch.quantity_in) - Number(batch.quantity_remaining)
 
   const submit = async (event) => {
     event.preventDefault()
-    const price = unitCost === '' ? null : Math.round(Number(unitCost) * 100) / 100
-    if (price !== null && (!Number.isFinite(price) || price < 0)) return setError('Enter a price of zero or more.')
     setBusy(true)
     setError('')
-    const original = batch.unit_cost === null ? null : Number(batch.unit_cost)
-    if (price !== original) {
-      const { error: costError } = await setTafiAdminStockBatchCost(sessionToken, batch.batch_id, price)
-      if (costError) {
-        setBusy(false)
-        return setError(costError.message)
-      }
-    }
-    if (reference !== (batch.reference ?? '') || note !== (batch.note ?? '')) {
-      const { error: detailError } = await updateTafiAdminStockBatchDetails(sessionToken, batch.batch_id, reference, note)
-      if (detailError) {
-        setBusy(false)
-        return setError(detailError.message)
-      }
-    }
+    const { error: detailError } = await updateTafiAdminStockBatchDetails(sessionToken, batch.batch_id, reference, note)
     setBusy(false)
+    if (detailError) return setError(detailError.message)
     onSaved()
   }
 
@@ -390,16 +400,9 @@ function EditBatch({ sessionToken, batch, onSaved, onClose }) {
     <FormModal title={`Edit ${batch.batch_no}`} subtitle={`${batch.item_description} · received ${when(batch.received_at)}`} icon={Pencil} busy={busy} onClose={onClose}>
       <form className="accountant-inventory-form" onSubmit={submit}>
         {error && <p className="accountant-inventory-error" role="alert">{error}</p>}
-        <label>
-          <span>Price per item (₱)</span>
-          <input type="number" min="0" step="0.01" value={unitCost} onChange={(event) => setUnitCost(event.target.value)} />
-        </label>
-        {used > 0 && (
-          <p className="text-xs text-slate-500">
-            {used.toLocaleString('en-PH')} already went out of this batch. A new price also corrects their cost on the TAFI stock card;
-            what a branch was already charged stays as delivered.
-          </p>
-        )}
+        <p className="text-sm text-slate-600">
+          Price per item: <strong>{batch.unit_cost === null ? 'waiting for the Accountant' : peso(batch.unit_cost)}</strong>. Only the Accountant can set it.
+        </p>
         <label>
           <span>DR / reference no.</span>
           <input value={reference} onChange={(event) => setReference(event.target.value)} autoComplete="off" />
@@ -414,5 +417,59 @@ function EditBatch({ sessionToken, batch, onSaved, onClose }) {
         </div>
       </form>
     </FormModal>
+  )
+}
+
+// Accountant: price per item of one batch, typed right in the table (Enter or the check saves).
+function PriceCell({ sessionToken, batch, onSaved }) {
+  const original = batch.unit_cost === null ? '' : String(Number(batch.unit_cost))
+  const [draft, setDraft] = useState(original)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [savedFlash, setSavedFlash] = useState(false)
+  const changed = draft !== original
+
+  const save = async (event) => {
+    event.preventDefault()
+    if (!changed || busy) return
+    const price = Number(draft)
+    if (!/^\d+(\.\d{1,2})?$/.test(draft.trim()) || !Number.isFinite(price)) {
+      return setError('Zero or more, up to 2 decimals.')
+    }
+    setBusy(true)
+    setError('')
+    const { error: saveError } = await setAccountantStockBatchCost(sessionToken, batch.batch_id, price)
+    setBusy(false)
+    if (saveError) return setError(saveError.message)
+    setSavedFlash(true)
+    window.setTimeout(() => setSavedFlash(false), 1500)
+    onSaved(batch.batch_id, price)
+  }
+
+  return (
+    <form onSubmit={save} className="min-w-36">
+      <div className="flex items-center gap-1">
+        <span className="text-slate-500">₱</span>
+        <input
+          type="number"
+          min="0"
+          step="0.01"
+          value={draft}
+          onChange={(event) => { setDraft(event.target.value); setError('') }}
+          placeholder="Set price"
+          aria-label={`Price per item of ${batch.batch_no}`}
+          disabled={busy}
+          className={`w-24 rounded-lg border px-2 py-1 text-sm ${batch.unit_cost === null ? 'border-rose-300 bg-rose-50' : 'border-slate-200 bg-white'}`}
+        />
+        {changed && (
+          <button type="submit" disabled={busy} className="tafi-barcode-price-action" aria-label={`Save price of ${batch.batch_no}`} title="Save price">
+            <Check size={15} aria-hidden="true" />
+          </button>
+        )}
+      </div>
+      {busy && <span className="block text-xs text-slate-500">Saving…</span>}
+      {savedFlash && <span className="block text-xs font-semibold text-emerald-700">Saved</span>}
+      {error && <span className="block text-xs text-rose-600" role="alert">{error}</span>}
+    </form>
   )
 }

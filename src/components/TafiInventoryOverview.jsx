@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, PackageCheck, PackagePlus, Wallet } from 'lucide-react'
-import { listTafiAdminStockBatches } from '../lib/supabase'
+import { listAccountantStockBatches, listTafiAdminStockBatches } from '../lib/supabase'
 
 /*
   TAFI Admin > TAFI Stock Inventory > Overview.
@@ -47,7 +47,9 @@ const FILTERS = [
   { id: 'multi', label: 'Several barcodes' },
 ]
 
-export default function TafiInventoryOverview({ sessionToken, stockItems = [], onOpenTab }) {
+// role "tafi" (TAFI Admin) or "accountant"; onOpenTab opens Receive stock (TAFI) or Batch prices (Accountant).
+export default function TafiInventoryOverview({ sessionToken, stockItems = [], onOpenTab, role = 'tafi' }) {
+  const isAccountant = role === 'accountant'
   const [batches, setBatches] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -62,12 +64,12 @@ export default function TafiInventoryOverview({ sessionToken, stockItems = [], o
 
   const load = useCallback(async () => {
     setLoading(true)
-    const { data, error: loadError } = await listTafiAdminStockBatches(sessionToken, true)
+    const { data, error: loadError } = await (isAccountant ? listAccountantStockBatches : listTafiAdminStockBatches)(sessionToken, true)
     setLoading(false)
     if (loadError) return setError(loadError.message)
     setError('')
     setBatches(data ?? [])
-  }, [sessionToken])
+  }, [sessionToken, isAccountant])
   useEffect(() => { load() }, [load])
 
   // ---- receiving calendar data: per Manila day ----
@@ -221,7 +223,9 @@ export default function TafiInventoryOverview({ sessionToken, stockItems = [], o
         <Tile icon={PackageCheck} label="Items on hand" value={qty(totals.onHand)}
           note={`${totals.itemsInStock} of ${totals.items} items in stock`} />
         <Tile icon={Wallet} label="Stock value" value={peso(totals.value)}
-          note={totals.noPriceQty ? `${qty(totals.noPriceQty)} pcs still need a price` : 'Every batch has a price'}
+          note={totals.noPriceQty
+            ? `${qty(totals.noPriceQty)} pcs ${isAccountant ? 'still need your price' : 'waiting for the Accountant price'}`
+            : 'Every batch has a price'}
           warn={totals.noPriceQty > 0} />
         <Tile icon={CalendarDays} label={`Received in ${monthLabel(month.y, month.m)}`} value={qty(calendar.received)}
           note={`${plural(calendar.receivedBatches, 'batch')} on ${plural(calendar.receivingDays, 'day')}`} />
@@ -358,8 +362,8 @@ export default function TafiInventoryOverview({ sessionToken, stockItems = [], o
           </div>
           <div className="flex flex-wrap gap-2">
             {onOpenTab && (
-              <button type="button" className="accountant-inventory-add-toggle" onClick={() => onOpenTab('batches')}>
-                <PackagePlus size={16} aria-hidden="true" /> Receive stock
+              <button type="button" className="accountant-inventory-add-toggle" onClick={() => onOpenTab(isAccountant ? 'prices' : 'batches')}>
+                <PackagePlus size={16} aria-hidden="true" /> {isAccountant ? 'Set batch prices' : 'Receive stock'}
               </button>
             )}
             <button type="button" className="accountant-inventory-add-toggle" onClick={load} disabled={loading}>

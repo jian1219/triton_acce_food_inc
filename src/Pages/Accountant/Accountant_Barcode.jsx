@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
+	listAccountantTafiStockInventory,
 	listAccountantTafiStockCard,
 	listAccountantTafiStockCardItems,
 	listAccountantTafiBarcodeInventory,
@@ -8,6 +9,8 @@ import {
 	listAccountantTafiSummaryStockRecords
 } from '../../lib/supabase'
 import TafiStockCard from '../../components/TafiStockCard'
+import TafiStockBatches from '../../components/TafiStockBatches'
+import TafiInventoryOverview from '../../components/TafiInventoryOverview'
 
 function getLocalMonthInputValue() {
 	const now = new Date()
@@ -43,7 +46,8 @@ function formatPrice(value) {
 }
 
 export default function AccountantBarcode({ sessionToken }) {
-	const [activeTab, setActiveTab] = useState('barcodes')
+	const [activeTab, setActiveTab] = useState('overview')
+	const [tafiStockItems, setTafiStockItems] = useState([])
 	const [activeRecordTab, setActiveRecordTab] = useState('stockIn')
 	const [barcodeItems, setBarcodeItems] = useState([])
 	const [barcodeSearch, setBarcodeSearch] = useState('')
@@ -220,6 +224,15 @@ export default function AccountantBarcode({ sessionToken }) {
 		}
 	}, [sessionToken, summaryMonth])
 
+	// Items for the Overview (one line per stock no.), loaded when the Overview opens.
+	useEffect(() => {
+		if (activeTab !== 'overview' || !sessionToken) return undefined
+		let isCurrent = true
+		listAccountantTafiStockInventory(sessionToken).then(({ data }) => {
+			if (isCurrent && data) setTafiStockItems(data)
+		})
+		return () => { isCurrent = false }
+	}, [activeTab, sessionToken])
 	const loadStockCardItems = useCallback(() => listAccountantTafiStockCardItems(sessionToken), [sessionToken])
 	const loadStockCard = useCallback((stockNo) => listAccountantTafiStockCard(sessionToken, stockNo), [sessionToken])
 
@@ -290,6 +303,28 @@ export default function AccountantBarcode({ sessionToken }) {
 			<div className="accountant-inventory-tabs" role="tablist" aria-label="TAFI barcode and stock records">
 				<button
 					type="button"
+					id="accountant-tafi-overview-tab"
+					className={`accountant-inventory-tab${activeTab === 'overview' ? ' active' : ''}`}
+					role="tab"
+					aria-selected={activeTab === 'overview'}
+					aria-controls="accountant-tafi-overview-panel"
+					onClick={() => setActiveTab('overview')}
+				>
+					Overview
+				</button>
+				<button
+					type="button"
+					id="accountant-tafi-prices-tab"
+					className={`accountant-inventory-tab${activeTab === 'prices' ? ' active' : ''}`}
+					role="tab"
+					aria-selected={activeTab === 'prices'}
+					aria-controls="accountant-tafi-prices-panel"
+					onClick={() => setActiveTab('prices')}
+				>
+					Batch prices
+				</button>
+				<button
+					type="button"
 					id="accountant-tafi-barcode-tab"
 					className={`accountant-inventory-tab${activeTab === 'barcodes' ? ' active' : ''}`}
 					role="tab"
@@ -323,6 +358,26 @@ export default function AccountantBarcode({ sessionToken }) {
 				</button>
 			</div>
 
+			<div
+				id="accountant-tafi-overview-panel"
+				className="accountant-inventory-panel"
+				role="tabpanel"
+				aria-labelledby="accountant-tafi-overview-tab"
+				hidden={activeTab !== 'overview'}
+			>
+				{activeTab === 'overview' && (
+					<TafiInventoryOverview sessionToken={sessionToken} stockItems={tafiStockItems} onOpenTab={setActiveTab} role="accountant" />
+				)}
+			</div>
+			<div
+				id="accountant-tafi-prices-panel"
+				className="accountant-inventory-panel"
+				role="tabpanel"
+				aria-labelledby="accountant-tafi-prices-tab"
+				hidden={activeTab !== 'prices'}
+			>
+				{activeTab === 'prices' && <TafiStockBatches sessionToken={sessionToken} role="accountant" />}
+			</div>
 			<div
 				id="accountant-tafi-barcode-panel"
 				className="accountant-inventory-panel"

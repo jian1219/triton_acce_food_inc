@@ -7274,8 +7274,14 @@ export function listTafiAdminStockBatches(sessionToken, includeEmpty = true) {
   }, 'Unable to load the stock batches.')
 }
 
-export function setTafiAdminStockBatchCost(sessionToken, batchId, unitCost) {
-  return callTafiStockRpc('tafi_admin_set_stock_batch_cost', {
+export function listAccountantStockBatches(sessionToken, includeEmpty = true) {
+  return callTafiStockRpc('accountant_list_stock_batches', {
+    p_session_token: sessionToken, p_include_empty: includeEmpty,
+  }, 'Unable to load the stock batches.')
+}
+
+export function setAccountantStockBatchCost(sessionToken, batchId, unitCost) {
+  return callTafiStockRpc('accountant_set_stock_batch_cost', {
     p_session_token: sessionToken, p_batch_id: batchId, p_unit_cost: unitCost,
   }, 'Unable to save the batch price.')
 }
