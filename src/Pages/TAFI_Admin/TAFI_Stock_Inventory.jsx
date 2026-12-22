@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useConfirm } from '../../lib/ConfirmationContext'
-import { Check, Download, History, PackagePlus, Pencil, Tags, Trash2, X } from 'lucide-react'
+import { Check, Download, History, Pencil, Tags, Trash2, X } from 'lucide-react'
 import FormModal from '../../components/FormModal'
 import {
-	addTafiAdminManualStockInventory,
 	listTafiAdminManualStockInventoryHistory,
 	listTafiAdminStockInventory,
 	listTafiAdminStockCard,
@@ -103,16 +102,10 @@ export default function TafiStockInventory({ sessionToken }) {
 	const [stockOutBranch, setStockOutBranch] = useState('')
 	const [summaryMonth, setSummaryMonth] = useState(getLocalMonthInputValue)
 	const [selectedCogsStockNo, setSelectedCogsStockNo] = useState('')
-	const [isManualStockFormOpen, setIsManualStockFormOpen] = useState(false)
 	const [isManualStockHistoryOpen, setIsManualStockHistoryOpen] = useState(false)
 	const [isZeroAvailableModalOpen, setIsZeroAvailableModalOpen] = useState(false)
 	const [isExportingStock, setIsExportingStock] = useState(false)
 	const [stockExportError, setStockExportError] = useState('')
-	const [manualStockInventoryId, setManualStockInventoryId] = useState('')
-	const [manualStockQuantity, setManualStockQuantity] = useState('')
-	const [isSavingManualStock, setIsSavingManualStock] = useState(false)
-	const [manualStockError, setManualStockError] = useState('')
-	const [manualStockNotice, setManualStockNotice] = useState('')
 	const [barcodeSearch, setBarcodeSearch] = useState('')
 	const [barcodePriceFilter, setBarcodePriceFilter] = useState('all')
 	const [isExportingBarcodeInventory, setIsExportingBarcodeInventory] = useState(false)
@@ -351,9 +344,6 @@ export default function TafiStockInventory({ sessionToken }) {
 		[stockOutBranch, stockOutRecords]
 	)
 
-	const selectedManualStockItem = stockItems.find(
-		(item) => item.stock_inventory_id === manualStockInventoryId
-	)
 
 	const refreshBarcodeScans = async () => {
 		setIsBarcodeLoading(true)
@@ -680,58 +670,6 @@ export default function TafiStockInventory({ sessionToken }) {
 			return
 		}
 		setManualStockHistory(data ?? [])
-	}
-
-	const toggleManualStockForm = () => {
-		setIsManualStockFormOpen((isOpen) => !isOpen)
-		setManualStockInventoryId('')
-		setManualStockQuantity('')
-		setManualStockError('')
-		setManualStockNotice('')
-	}
-
-	const handleManualStockSubmit = async (event) => {
-		event.preventDefault()
-		setManualStockError('')
-		setManualStockNotice('')
-
-		const quantity = Number(manualStockQuantity)
-		if (!selectedManualStockItem || !Number.isSafeInteger(quantity) || quantity <= 0) {
-			setManualStockError('Choose a stock number and enter a whole quantity greater than zero.')
-			return
-		}
-
-		setIsSavingManualStock(true)
-		const { data, error } = await addTafiAdminManualStockInventory(
-			sessionToken,
-			manualStockInventoryId,
-			quantity,
-			getLocalDateInputValue()
-		)
-		setIsSavingManualStock(false)
-		if (error) {
-			setManualStockError(error.message)
-			return
-		}
-
-		const nextAvailable = Number(data)
-		if (data === null || data === undefined || !Number.isFinite(nextAvailable)) {
-			setManualStockError('Stock was added, but the updated balance was not returned. Refresh the page to reload it.')
-			return
-		}
-
-		setStockItems((items) => items.map((item) => (
-			item.stock_inventory_id === manualStockInventoryId
-				? { ...item, available: nextAvailable }
-				: item
-		)))
-		await refreshManualStockHistory()
-		setManualStockNotice(
-			`Added ${quantity} to ${selectedManualStockItem.stock_no}. Available is now ${nextAvailable}.`
-		)
-		setIsManualStockFormOpen(false)
-		setManualStockInventoryId('')
-		setManualStockQuantity('')
 	}
 
 	const refreshStockInRecords = async () => {
@@ -1106,15 +1044,6 @@ export default function TafiStockInventory({ sessionToken }) {
 					</button>
 					<button
 						type="button"
-						className={`accountant-inventory-add-toggle${isManualStockFormOpen ? ' open' : ''}`}
-						aria-expanded={isManualStockFormOpen}
-						onClick={toggleManualStockForm}
-						disabled={isSavingManualStock || isLoading || Boolean(loadError) || !stockItems.length}
-					>
-						+ Add manually
-					</button>
-					<button
-						type="button"
 						className={`accountant-inventory-add-toggle tafi-manual-stock-history-toggle${isManualStockHistoryOpen ? ' open' : ''}`}
 						onClick={() => setIsManualStockHistoryOpen((isOpen) => !isOpen)}
 						aria-label={isManualStockHistoryOpen ? 'Hide manual stock addition history' : 'Show manual stock addition history'}
@@ -1129,74 +1058,6 @@ export default function TafiStockInventory({ sessionToken }) {
 				</div>
 				{stockExportError && <p className="accountant-inventory-error" role="alert">{stockExportError}</p>}
 
-				{isManualStockFormOpen && (
-					<FormModal
-						title="Add stock manually"
-						subtitle="Choose a stock item and enter the quantity to add. Barcode inventory is not required."
-						icon={PackagePlus}
-						busy={isSavingManualStock}
-						onClose={toggleManualStockForm}
-					>
-						<form className="accountant-inventory-form" onSubmit={handleManualStockSubmit}>
-							{manualStockError && <p className="accountant-inventory-error" role="alert">{manualStockError}</p>}
-							<label>
-								<span>Stock no.</span>
-								<select
-									value={manualStockInventoryId}
-									onChange={(event) => setManualStockInventoryId(event.target.value)}
-									required
-								>
-									<option value="">Select a stock number</option>
-									{stockItems.map((item) => (
-										<option key={item.stock_inventory_id} value={item.stock_inventory_id}>
-											{item.stock_no}
-										</option>
-									))}
-								</select>
-							</label>
-							<label className="accountant-inventory-description">
-								<span>Item description</span>
-								<input
-									value={selectedManualStockItem?.item_description ?? ''}
-									placeholder="Select a stock number first"
-									readOnly
-								/>
-							</label>
-							<label>
-								<span>Unit of measure</span>
-								<input
-									value={selectedManualStockItem?.unit_of_measure ?? ''}
-									placeholder="Select a stock number first"
-									readOnly
-								/>
-							</label>
-							<label>
-								<span>Quantity to add</span>
-								<input
-									type="number"
-									min="1"
-									max="99999999999"
-									step="1"
-									value={manualStockQuantity}
-									onChange={(event) => setManualStockQuantity(event.target.value)}
-									required
-								/>
-							</label>
-							<div className="fm-actions">
-								<button type="button" onClick={toggleManualStockForm} disabled={isSavingManualStock}>Cancel</button>
-								<button
-									type="submit"
-									className="accountant-inventory-submit"
-									disabled={isSavingManualStock || !selectedManualStockItem}
-								>
-									{isSavingManualStock ? 'Saving...' : 'Add stock'}
-								</button>
-							</div>
-						</form>
-					</FormModal>
-				)}
-				{manualStockError && !isManualStockFormOpen && <p className="accountant-inventory-error" role="alert">{manualStockError}</p>}
-				{manualStockNotice && <p className="accountant-inventory-notice" role="status">{manualStockNotice}</p>}
 
 				{loadError && <p className="accountant-inventory-error" role="alert">{loadError}</p>}
 				{reorderLevelError && <p className="accountant-inventory-error" role="alert">{reorderLevelError}</p>}
