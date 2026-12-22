@@ -4,6 +4,7 @@ import {
 	listTafiAdminBranchInventoryMonthlyUsage,
 	listTafiAdminBranchInventoryUsageHistory
 } from '../../lib/supabase'
+import TafiBranchUsageForm from './TAFI_Branch_Usage_Form'
 
 const formatQuantity = (value) => Number(value).toLocaleString(undefined, {
 	maximumFractionDigits: 3
@@ -201,6 +202,17 @@ export default function TafiInventoryLog({ sessionToken }) {
 						>
 							Monthly Usage
 						</button>
+						<button
+							type="button"
+							id="tafi-usage-form-tab"
+							className={`accountant-inventory-tab${activeTab === 'form' ? ' active' : ''}`}
+							role="tab"
+							aria-selected={activeTab === 'form'}
+							aria-controls="tafi-usage-form-panel"
+							onClick={() => setActiveTab('form')}
+						>
+							Printable Usage Form (PDF)
+						</button>
 					</div>
 
 					<div
@@ -325,6 +337,18 @@ export default function TafiInventoryLog({ sessionToken }) {
 								No branch inventory items were found for {selectedBranch?.branch_name}.
 							</p>
 						) : null}
+					</div>
+
+					<div
+						id="tafi-usage-form-panel"
+						className="accountant-inventory-panel"
+						role="tabpanel"
+						aria-labelledby="tafi-usage-form-tab"
+						hidden={activeTab !== 'form'}
+					>
+						{activeTab === 'form' && (
+							<TafiBranchUsageForm sessionToken={sessionToken} branch={selectedBranch} />
+						)}
 					</div>
 				</>
 			) : !branchError ? (
