@@ -195,6 +195,16 @@ export default function TafiStockBatches({ sessionToken, stockItems = [] }) {
   )
 }
 
+// Every word typed must appear in the stock no. or the item name, in any order.
+function filterItems(items, search) {
+  const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  if (!words.length) return items
+  return items.filter((item) => {
+    const text = `${item.stock_no} ${item.item_description}`.toLowerCase()
+    return words.every((word) => text.includes(word))
+  })
+}
+
 // Receive one batch. Stays open after saving so the next delivery line can be scanned at once.
 function ReceiveStock({ sessionToken, stockItems, knownBarcodes, onSaved, onClose }) {
   const [barcode, setBarcode] = useState('')
@@ -209,6 +219,8 @@ function ReceiveStock({ sessionToken, stockItems, knownBarcodes, onSaved, onClos
   const quantityRef = useRef(null)
   const barcodeRef = useRef(null)
 
+  const [itemSearch, setItemSearch] = useState('')
+  const filteredItems = useMemo(() => filterItems(stockItems, itemSearch), [stockItems, itemSearch])
   const known = knownBarcodes.get(barcode.trim())
   const selectedItem = stockItems.find((item) => item.stock_inventory_id === stockInventoryId)
 
@@ -238,6 +250,7 @@ function ReceiveStock({ sessionToken, stockItems, knownBarcodes, onSaved, onClos
     // Keep the DR / reference (usually the same for the whole delivery); clear the line.
     setBarcode('')
     setStockInventoryId('')
+    setItemSearch('')
     setQuantity('')
     setUnitCost('')
     setNote('')
@@ -281,9 +294,28 @@ function ReceiveStock({ sessionToken, stockItems, knownBarcodes, onSaved, onClos
         ) : (
           <label>
             <span>Inventory item (new barcode)</span>
+            <input
+              type="search"
+              value={itemSearch}
+              onChange={(event) => {
+                const next = event.target.value
+                setItemSearch(next)
+                const matches = filterItems(stockItems, next)
+                // One match left: pick it. The picked item no longer in the list: clear it.
+                if (matches.length === 1) setStockInventoryId(matches[0].stock_inventory_id)
+                else if (!matches.some((item) => item.stock_inventory_id === stockInventoryId)) setStockInventoryId('')
+              }}
+              placeholder="Search stock no. or item name"
+              autoComplete="off"
+              aria-label="Search inventory items"
+            />
             <select value={stockInventoryId} onChange={(event) => setStockInventoryId(event.target.value)} required>
-              <option value="">Select the item this barcode belongs to</option>
-              {stockItems.map((item) => (
+              <option value="">
+                {filteredItems.length
+                  ? `Select the item this barcode belongs to (${filteredItems.length} found)`
+                  : 'No item matches the search'}
+              </option>
+              {filteredItems.map((item) => (
                 <option key={item.stock_inventory_id} value={item.stock_inventory_id}>
                   {item.stock_no} — {item.item_description}
                 </option>
