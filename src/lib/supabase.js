@@ -41,6 +41,21 @@ export async function verifyTafiAdminCredentials(email, password) {
   }
 }
 
+// Newest Branch Admin per branch, for the signatories on printed forms.
+export async function listTafiAdminBranchAdminNames(sessionToken) {
+  try {
+    const supabaseClient = await getSupabaseClient()
+    return await supabaseClient.rpc('tafi_admin_list_branch_admin_names', {
+      p_session_token: sessionToken
+    })
+  } catch (error) {
+    return {
+      data: null,
+      error: error instanceof Error ? error : new Error('Unable to load the branch admin names.')
+    }
+  }
+}
+
 export async function listTafiAdminBranches(sessionToken) {
   try {
     const supabaseClient = await getSupabaseClient()

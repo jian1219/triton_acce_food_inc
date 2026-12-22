@@ -122,10 +122,11 @@ export function deliveryRecordStatus(record) {
   return { label: `${record.missingLines.length} item${record.missingLines.length === 1 ? '' : 's'} short — resolved`, tone: 'neutral' }
 }
 
-// Downloads the HOITF workbook for a delivery record. Once the branch has counted it, the
-// quantities and total are what the branch actually received.
-export async function downloadDeliveryRecordHoitf(record) {
-  const { downloadTafiStockRequestHoitf } = await import('../Pages/TAFI_Admin/tafiStockRequestHoitfExport')
+// Downloads the HOITF PDF for a delivery record. Once the branch has counted it, the
+// quantities and total are what the branch actually received. receivedBy is the Branch
+// Admin's name for the "Received by" signatory, if known.
+export async function downloadDeliveryRecordHoitf(record, receivedBy = '') {
+  const { downloadTafiHoitfPdf } = await import('../Pages/TAFI_Admin/tafiHoitfPdf')
   const items = record.items
     .map((item) => ({
       stock_no: item.stock_no,
@@ -136,5 +137,5 @@ export async function downloadDeliveryRecordHoitf(record) {
     }))
     .filter((item) => item.quantity > 0)
   if (!items.length) throw new Error('Nothing was received on this HOITF, so there is nothing to put on the form.')
-  return downloadTafiStockRequestHoitf(items, record.branchName, record.hoitfNumber)
+  return downloadTafiHoitfPdf(items, record.branchName, record.hoitfNumber, record.receivedAt ?? record.deliveredAt, receivedBy)
 }

@@ -1,10 +1,11 @@
+import { FORM_APPROVER, branchFormLabel, branchShortName } from '../../lib/branchFormInfo'
+
 // Printable Branch Inventory Requisition PDF, laid out like the requisition workbook
-// (xlsl_format/Branch_Inventory_Requisition-*.xlsx): company header, branch and date,
+// (xlsl_format/Branch_Inventory_Requisition-*.xlsx), one row per item (no blank rows): company header, branch and date,
 // the nine item columns and the Requested by / Approved by signatories. Letter, portrait.
 // jsPDF loads only on download.
 
 const MARGIN = 12
-const MIN_ROWS = 35 // the workbook has 35 item rows
 const ROW_HEIGHT = 5.6
 const HEADER_HEIGHT = 10
 const GRID = [0, 0, 0]
@@ -22,11 +23,6 @@ const COLUMNS = [
 	{ label: 'Remarks', width: 10.13, align: 'left' }
 ]
 
-const BRANCHES = {
-	bancasi: { label: 'Tuna Republic - Bancasi Branch', fileLabel: 'Bancasi', requestedBy: 'CHERELYN A. OMAQUE' },
-	gingoog: { label: 'Tuna Republic - Gingoog Branch', fileLabel: 'Gingoog', requestedBy: 'JISELLE P. PALARCA' }
-}
-
 const dateFormatter = new Intl.DateTimeFormat('en-PH', {
 	day: 'numeric',
 	month: 'long',
@@ -34,16 +30,10 @@ const dateFormatter = new Intl.DateTimeFormat('en-PH', {
 	timeZone: 'Asia/Manila'
 })
 
-const getBranch = (branchName) => {
-	const name = branchName.trim().toLocaleLowerCase()
-	if (name.includes('gingoog')) return BRANCHES.gingoog
-	if (name.includes('bancasi') || name.includes('bansasi')) return BRANCHES.bancasi
-	throw new Error(`No stock requisition form is configured for "${branchName}".`)
-}
-
 const cellText = (value) => (value === null || value === undefined ? '' : String(value))
 
-export async function downloadTafiAdminStockRequestPdf(requestItems, branchName, createdAt) {
+// requestedBy: the Branch Admin's name for the signatory (see lib/branchFormInfo).
+export async function downloadTafiAdminStockRequestPdf(requestItems, branchName, createdAt, requestedBy = '') {
 	const normalizedBranchName = branchName?.trim()
 	if (!normalizedBranchName) {
 		throw new Error('The requesting branch name is unavailable for the requisition form.')
@@ -56,7 +46,11 @@ export async function downloadTafiAdminStockRequestPdf(requestItems, branchName,
 		throw new Error('The stock request date is invalid.')
 	}
 	const requestDate = dateFormatter.format(requestDateValue)
-	const branch = getBranch(normalizedBranchName)
+	const branch = {
+		label: branchFormLabel(normalizedBranchName),
+		fileLabel: branchShortName(normalizedBranchName).replace(/[^a-z0-9]+/gi, '-'),
+		requestedBy: requestedBy?.trim() ?? ''
+	}
 
 	const { jsPDF } = await import('jspdf')
 	const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' })
@@ -159,11 +153,6 @@ export async function downloadTafiAdminStockRequestPdf(requestItems, branchName,
 		doc.addPage()
 		y = drawTableHeader(drawPageHeader())
 	}
-	// Blank rows like the workbook's, as many as fit above the signatories.
-	const blank = Array(COLUMNS.length).fill('')
-	for (let count = rows.length; count < MIN_ROWS && y + ROW_HEIGHT + signatureHeight <= bottom; count += 1) {
-		y = drawRow(y, blank)
-	}
 
 	// Signatories, as on the workbook footer.
 	y += 9
@@ -178,13 +167,13 @@ export async function downloadTafiAdminStockRequestPdf(requestItems, branchName,
 	const rightCenter = MARGIN + half + 4 + lineWidth / 2
 	doc.setFont('helvetica', 'bold')
 	doc.text(branch.requestedBy, leftCenter, y, { align: 'center' })
-	doc.text('Relyn C. Bihag', rightCenter, y, { align: 'center' })
+	doc.text(FORM_APPROVER.name, rightCenter, y, { align: 'center' })
 	doc.line(MARGIN + 4, y + 1.2, MARGIN + 4 + lineWidth, y + 1.2)
 	doc.line(MARGIN + half + 4, y + 1.2, MARGIN + half + 4 + lineWidth, y + 1.2)
 	y += 5
 	doc.setFont('helvetica', 'normal')
 	doc.text('Branch Admin', leftCenter, y, { align: 'center' })
-	doc.text('Administrative Officer II', rightCenter, y, { align: 'center' })
+	doc.text(FORM_APPROVER.title, rightCenter, y, { align: 'center' })
 
 	const fileDate = requestDateValue.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' })
 	const fileName = `Branch_Inventory_Requisition-${branch.fileLabel}-${fileDate}.pdf`

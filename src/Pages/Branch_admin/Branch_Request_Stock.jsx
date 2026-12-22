@@ -17,10 +17,8 @@ import {
 	formatQuantity,
 	groupDeliveryRecords
 } from '../../lib/stockFlow'
-import {
-	downloadBranchStockRequestWorkbook,
-	getBranchStockRequestDate
-} from './branchStockRequestXlsxExport'
+import { formatSignatoryName } from '../../lib/branchFormInfo'
+import { downloadTafiAdminStockRequestPdf } from '../TAFI_Admin/tafiAdminStockRequestPdfExport'
 
 let nextRequestLineId = 0
 
@@ -526,7 +524,7 @@ export default function BranchRequestStock({ branchName = 'Branch', branchAdmin 
 			return
 		}
 
-		const requestDate = getBranchStockRequestDate()
+		const requestDate = new Date().toISOString()
 		setIsSubmitting(true)
 		const { error } = await createBranchStockRequestBatch(
 			sessionToken,
@@ -550,7 +548,7 @@ export default function BranchRequestStock({ branchName = 'Branch', branchAdmin 
 		setPendingRequestExport(null)
 		setRequestExportError('')
 		try {
-			fileName = await downloadBranchStockRequestWorkbook(branchName, requestedItems, requestDate)
+			fileName = await downloadTafiAdminStockRequestPdf(requestedItems, branchName, requestDate, formatSignatoryName(branchAdmin?.admin_name))
 		} catch (error) {
 			setPendingRequestExport(exportDetails)
 			setRequestExportError(
@@ -564,7 +562,7 @@ export default function BranchRequestStock({ branchName = 'Branch', branchAdmin 
 			setErrorMessage(result.error.message)
 			setNotice(fileName
 				? `Request submitted, but the request list could not be refreshed. Downloaded ${fileName}.`
-				: 'Request submitted, but the request list could not be refreshed. Use the prompt to retry the Excel download.')
+				: 'Request submitted, but the request list could not be refreshed. Use the prompt to retry the PDF download.')
 			return
 		}
 
@@ -573,19 +571,20 @@ export default function BranchRequestStock({ branchName = 'Branch', branchAdmin 
 		setDeliveries(result.deliveries)
 		setNotice(fileName
 			? `${submittedItemCount} item${submittedItemCount === 1 ? '' : 's'} submitted in one stock request to TAFI Admin. Downloaded ${fileName}.`
-			: `${submittedItemCount} item${submittedItemCount === 1 ? '' : 's'} submitted in one stock request to TAFI Admin. Use the prompt to retry the Excel download.`)
+			: `${submittedItemCount} item${submittedItemCount === 1 ? '' : 's'} submitted in one stock request to TAFI Admin. Use the prompt to retry the PDF download.`)
 	}
 
 	const handleDownloadRequestExport = async () => {
 		if (!pendingRequestExport || requestExportFormat) return
-		setRequestExportFormat('xlsx')
+		setRequestExportFormat('pdf')
 		setRequestExportError('')
 
 		try {
-			const fileName = await downloadBranchStockRequestWorkbook(
-				pendingRequestExport.branchName,
+			const fileName = await downloadTafiAdminStockRequestPdf(
 				pendingRequestExport.requestedItems,
-				pendingRequestExport.requestDate
+				pendingRequestExport.branchName,
+				pendingRequestExport.requestDate,
+				formatSignatoryName(branchAdmin?.admin_name)
 			)
 			setNotice(
 				`${pendingRequestExport.submittedItemCount} item${pendingRequestExport.submittedItemCount === 1 ? '' : 's'} submitted in one stock request to TAFI Admin. Downloaded ${fileName}.`
@@ -674,7 +673,7 @@ export default function BranchRequestStock({ branchName = 'Branch', branchAdmin 
 		let downloadText = ''
 		if (confirmedRecord) {
 			try {
-				const fileName = await downloadDeliveryRecordHoitf(confirmedRecord)
+				const fileName = await downloadDeliveryRecordHoitf(confirmedRecord, formatSignatoryName(branchAdmin?.admin_name))
 				downloadText = ` Downloaded ${fileName}.`
 			} catch (downloadError) {
 				downloadText = ` The HOITF could not be downloaded (${downloadError.message}); download it from HOITF Records.`
@@ -690,10 +689,10 @@ export default function BranchRequestStock({ branchName = 'Branch', branchAdmin 
 		setDownloadingRecordId(record.preparationId)
 		setReceiptError('')
 		try {
-			const fileName = await downloadDeliveryRecordHoitf(record)
+			const fileName = await downloadDeliveryRecordHoitf(record, formatSignatoryName(branchAdmin?.admin_name))
 			setReceiptNotice(`Downloaded ${fileName}.`)
 		} catch (downloadError) {
-			setReceiptError(downloadError instanceof Error ? downloadError.message : 'Unable to prepare the HOITF workbook.')
+			setReceiptError(downloadError instanceof Error ? downloadError.message : 'Unable to prepare the HOITF PDF.')
 		} finally {
 			setDownloadingRecordId('')
 		}
@@ -1279,7 +1278,7 @@ export default function BranchRequestStock({ branchName = 'Branch', branchAdmin 
 						<div className="payroll-xlsx-dialog-heading">
 							<div>
 								<h4 id="branch-stock-request-export-title">Download the requisition</h4>
-								<p>Your stock request was submitted. Download the requisition as an Excel workbook.</p>
+								<p>Your stock request was submitted. Download the requisition as a PDF.</p>
 							</div>
 							<button
 								type="button"
@@ -1309,7 +1308,7 @@ export default function BranchRequestStock({ branchName = 'Branch', branchAdmin 
 								onClick={handleDownloadRequestExport}
 								disabled={Boolean(requestExportFormat)}
 							>
-								{requestExportFormat === 'xlsx' ? 'Preparing Excel...' : 'Download Excel (.xlsx)'}
+								{requestExportFormat ? 'Preparing PDF...' : 'Download PDF'}
 							</button>
 						</div>
 					</section>

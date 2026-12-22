@@ -1,4 +1,4 @@
-import { Download, FileText, Printer } from 'lucide-react'
+import { FileText, Printer } from 'lucide-react'
 import FormModal from '../../components/FormModal'
 
 const pesoFormatter = new Intl.NumberFormat('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -9,7 +9,7 @@ const toNumber = (value) => (value === null || value === undefined || value === 
 
 // On-screen copy of the Head Office Inventory Transfer Form (HOITF), laid out like the
 // HOITF.xlsx workbook: header, branch / date / No., the item table and the total.
-export default function TafiHoitfView({ record, onClose, onDownload, onDownloadPdf, isDownloading = false }) {
+export default function TafiHoitfView({ record, onClose, onDownloadPdf, isDownloading = false }) {
 	if (!record) return null
 
 	const rows = record.items.map((item) => {
@@ -89,28 +89,17 @@ export default function TafiHoitfView({ record, onClose, onDownload, onDownloadP
 					</p>
 				</div>
 
-				{(onDownload || onDownloadPdf) && (
+				{onDownloadPdf && (
 					<div className="flex flex-wrap justify-end gap-2">
-						{onDownloadPdf && (
-							<button
-								type="button"
-								className="accountant-inventory-add-toggle"
-								disabled={!rows.length || isDownloading}
-								onClick={onDownloadPdf}
-							>
-								<Printer size={15} aria-hidden="true" />
-								Print PDF
-							</button>
-						)}
-						{onDownload && <button
+						<button
 							type="button"
 							className="accountant-inventory-add-toggle"
 							disabled={!rows.length || isDownloading}
-							onClick={onDownload}
+							onClick={onDownloadPdf}
 						>
-							<Download size={15} aria-hidden="true" />
-							{isDownloading ? 'Preparing file...' : 'Download Excel file'}
-						</button>}
+							<Printer size={15} aria-hidden="true" />
+							{isDownloading ? 'Preparing PDF...' : 'Print PDF'}
+						</button>
 					</div>
 				)}
 			</div>

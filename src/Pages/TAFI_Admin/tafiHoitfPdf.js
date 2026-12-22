@@ -1,25 +1,32 @@
-// Printable Head Office Inventory Transfer Form (HOITF) as a PDF, laid out like HOITF.xlsx:
-// company header, BRANCH / DATE / NO., the item table with its total, and signatures.
-// A4, portrait. jsPDF loads only on download.
+import { FORM_APPROVER, branchFormLabel, branchShortName } from '../../lib/branchFormInfo'
+
+// Printable Head Office Inventory Transfer Form (HOITF) as a PDF, in the same layout as the
+// Branch Inventory Requisition PDF: company header, the branch's form label, BRANCH / NO. / DATE,
+// one row per item (no blank rows) with a total, and the Released by / Received by signatories.
+// Works for any branch. Letter, portrait. jsPDF loads only on download.
 
 const MARGIN = 12
-const ROW_HEIGHT = 6.4
-const HEADER_HEIGHT = 8
-const MIN_ROWS = 20
+const ROW_HEIGHT = 5.6
+const HEADER_HEIGHT = 10
 
 const COLUMNS = [
-	{ label: 'No.', width: 10, align: 'center' },
-	{ label: 'Item Code', width: 24, align: 'left' },
-	{ label: 'Description', width: 64, align: 'left' },
-	{ label: 'Unit', width: 18, align: 'left' },
-	{ label: 'Qty Release', width: 22, align: 'right' },
-	{ label: 'Unit Cost', width: 24, align: 'right' },
-	{ label: 'Amount', width: 24, align: 'right' }
+	{ label: 'No.', width: 4.25, align: 'center' },
+	{ label: 'Item Code', width: 9.63, align: 'left' },
+	{ label: 'Description', width: 26, align: 'left' },
+	{ label: 'Unit', width: 6.5, align: 'center' },
+	{ label: 'Qty Release', width: 9, align: 'center' },
+	{ label: 'Unit Cost', width: 10.5, align: 'right' },
+	{ label: 'Amount', width: 12, align: 'right' }
 ]
 
 const pesoFormatter = new Intl.NumberFormat('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const quantityFormatter = new Intl.NumberFormat('en-PH', { maximumFractionDigits: 3 })
-const dateFormatter = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', month: '2-digit', day: '2-digit', year: 'numeric' })
+const dateFormatter = new Intl.DateTimeFormat('en-PH', {
+	day: 'numeric',
+	month: 'long',
+	year: 'numeric',
+	timeZone: 'Asia/Manila'
+})
 
 const toNumber = (value) => (value === null || value === undefined || value === '' ? null : Number(value))
 const fileSafe = (value) => String(value).replace(/[<>:"/\\|?*]+/g, '-').replace(/[. ]+$/g, '').trim()
@@ -29,17 +36,20 @@ const fileSafe = (value) => String(value).replace(/[<>:"/\\|?*]+/g, '-').replace
  * @param {string} branchName
  * @param {string} hoitfNumber
  * @param {string|Date} [date] defaults to today
+ * @param {string} [receivedBy] the Branch Admin's name for the signatory (see lib/branchFormInfo)
  * @returns {Promise<string>} the file name
  */
-export async function downloadTafiHoitfPdf(items, branchName, hoitfNumber, date) {
+export async function downloadTafiHoitfPdf(items, branchName, hoitfNumber, date, receivedBy = '') {
 	const normalizedBranch = branchName?.trim()
 	const normalizedNumber = hoitfNumber?.trim()
 	if (!normalizedBranch) throw new Error('The branch name is unavailable for the HOITF.')
 	if (!normalizedNumber) throw new Error('The HOITF No. is unavailable.')
 	if (!items?.length) throw new Error('There are no items on this HOITF yet.')
 
-	const formDate = date ? new Date(date) : new Date()
-	const dateText = Number.isNaN(formDate.getTime()) ? dateFormatter.format(new Date()) : dateFormatter.format(formDate)
+	const parsedDate = date ? new Date(date) : new Date()
+	const formDate = Number.isNaN(parsedDate.getTime()) ? new Date() : parsedDate
+	const dateText = dateFormatter.format(formDate)
+	const branchLabel = branchFormLabel(normalizedBranch)
 
 	const rows = items.map((item, index) => {
 		const quantity = toNumber(item.quantity) ?? 0
@@ -61,14 +71,15 @@ export async function downloadTafiHoitfPdf(items, branchName, hoitfNumber, date)
 	const totalCents = rows.reduce((sum, row) => sum + (row.amount === null ? 0 : Math.round(row.amount * 100)), 0)
 
 	const { jsPDF } = await import('jspdf')
-	const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
+	const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' })
 	const pageWidth = doc.internal.pageSize.getWidth()
 	const pageHeight = doc.internal.pageSize.getHeight()
 	const tableWidth = pageWidth - MARGIN * 2
 	const totalUnits = COLUMNS.reduce((sum, column) => sum + column.width, 0)
 	const widths = COLUMNS.map((column) => (column.width / totalUnits) * tableWidth)
 	const center = pageWidth / 2
-	const signatureSpace = 34
+	const bottom = pageHeight - MARGIN
+	const signatureHeight = 28
 
 	doc.setTextColor(0, 0, 0)
 	doc.setDrawColor(0, 0, 0)
@@ -83,123 +94,111 @@ export async function downloadTafiHoitfPdf(items, branchName, hoitfNumber, date)
 		doc.setFont('helvetica', 'normal')
 		doc.setFontSize(9)
 		doc.text('P-7 Brgy. Bancasi, Butuan City, Philippines', center, y, { align: 'center' })
-		y += 8
+		y += 4.5
+		doc.text(branchLabel, center, y, { align: 'center' })
+		y += 7
 		doc.setFont('helvetica', 'bold')
 		doc.setFontSize(12)
 		doc.text('HEAD OFFICE INVENTORY TRANSFER FORM', center, y, { align: 'center' })
-		y += 9
+		y += 7
 
-		doc.setFontSize(9.5)
-		const field = (label, value, x, align = 'left') => {
-			doc.setFont('helvetica', 'bold')
-			const labelWidth = doc.getTextWidth(`${label} `)
-			if (align === 'right') {
-				doc.setFont('helvetica', 'normal')
-				const valueWidth = doc.getTextWidth(value)
-				doc.text(value, x, y, { align: 'right' })
-				doc.setFont('helvetica', 'bold')
-				doc.text(label, x - valueWidth - 1.5, y, { align: 'right' })
-				return
-			}
-			doc.text(label, x, y)
-			doc.setFont('helvetica', 'normal')
-			doc.text(value, x + labelWidth, y)
-		}
-		field('BRANCH:', normalizedBranch, MARGIN)
-		field('DATE:', dateText, center - 15)
-		field('NO.:', normalizedNumber, MARGIN + tableWidth, 'right')
+		doc.setFontSize(9)
+		const right = MARGIN + tableWidth * 0.62
+		doc.setFont('helvetica', 'bold')
+		doc.text('BRANCH:', MARGIN, y)
+		doc.text('NO.:', right, y)
+		doc.setFont('helvetica', 'normal')
+		doc.text(normalizedBranch, MARGIN + 17, y)
+		doc.text(normalizedNumber, right + 12, y)
+		y += 5
+		doc.setFont('helvetica', 'bold')
+		doc.text('DATE:', right, y)
+		doc.setFont('helvetica', 'normal')
+		doc.text(dateText, right + 12, y)
 		return y + 4
 	}
 
 	const drawTableHeader = (y) => {
-		doc.setFillColor(237, 242, 247)
-		doc.rect(MARGIN, y, tableWidth, HEADER_HEIGHT, 'F')
 		doc.setFont('helvetica', 'bold')
-		doc.setFontSize(8.5)
+		doc.setFontSize(8)
 		let x = MARGIN
 		COLUMNS.forEach((column, index) => {
 			doc.rect(x, y, widths[index], HEADER_HEIGHT)
-			const textX = column.align === 'center' ? x + widths[index] / 2 : column.align === 'right' ? x + widths[index] - 1.5 : x + 1.5
-			doc.text(column.label, textX, y + HEADER_HEIGHT / 2 + 1.2, { align: column.align })
+			const lines = doc.splitTextToSize(column.label, widths[index] - 2)
+			const startY = y + HEADER_HEIGHT / 2 - ((lines.length - 1) * 3.2) / 2 + 1.1
+			doc.text(lines, x + widths[index] / 2, startY, { align: 'center', lineHeightFactor: 1.15 })
 			x += widths[index]
 		})
 		return y + HEADER_HEIGHT
 	}
 
-	const drawRow = (y, values, { bold = false } = {}) => {
-		doc.setFont('helvetica', bold ? 'bold' : 'normal')
-		doc.setFontSize(8.5)
+	const drawRow = (y, values) => {
+		doc.setFont('helvetica', 'normal')
+		doc.setFontSize(8)
 		let x = MARGIN
 		values.forEach((value, index) => {
 			const width = widths[index]
 			doc.rect(x, y, width, ROW_HEIGHT)
-			const column = COLUMNS[index]
-			const text = doc.splitTextToSize(String(value ?? ''), width - 3)[0] ?? ''
-			const textX = column.align === 'center' ? x + width / 2 : column.align === 'right' ? x + width - 1.5 : x + 1.5
-			doc.text(text, textX, y + ROW_HEIGHT / 2 + 1.2, { align: column.align })
+			const text = doc.splitTextToSize(String(value ?? ''), width - 2)[0] ?? ''
+			const align = COLUMNS[index].align
+			const textX = align === 'center' ? x + width / 2 : align === 'right' ? x + width - 1 : x + 1
+			doc.text(text, textX, y + ROW_HEIGHT / 2 + 1.1, { align })
 			x += width
 		})
 		return y + ROW_HEIGHT
 	}
 
-	const drawTotalRow = (y) => {
-		const labelWidth = widths.slice(0, 6).reduce((sum, width) => sum + width, 0)
-		doc.rect(MARGIN, y, labelWidth, ROW_HEIGHT)
-		doc.rect(MARGIN + labelWidth, y, widths[6], ROW_HEIGHT)
-		doc.setFont('helvetica', 'bold')
-		doc.setFontSize(9)
-		doc.text('Total:', MARGIN + labelWidth - 1.5, y + ROW_HEIGHT / 2 + 1.2, { align: 'right' })
-		doc.text(`PHP ${pesoFormatter.format(totalCents / 100)}`, MARGIN + tableWidth - 1.5, y + ROW_HEIGHT / 2 + 1.2, { align: 'right' })
-		return y + ROW_HEIGHT
-	}
-
-	const drawSignatures = (y) => {
-		const labels = ['Prepared by:', 'Released by:', 'Received by:']
-		const columnWidth = tableWidth / labels.length
-		doc.setFontSize(9)
-		labels.forEach((label, index) => {
-			const x = MARGIN + index * columnWidth
-			doc.setFont('helvetica', 'bold')
-			doc.text(label, x, y + 6)
-			doc.setFont('helvetica', 'normal')
-			doc.line(x, y + 20, x + columnWidth - 8, y + 20)
-			doc.setFontSize(7.5)
-			doc.text('Signature over printed name / date', x, y + 24)
-			doc.setFontSize(9)
-		})
-	}
-
 	let y = drawTableHeader(drawPageHeader())
-	const lastRowBottom = pageHeight - MARGIN - 6
-	const paddedRows = [
-		...rows.map((row) => row.values),
-		...Array.from({ length: Math.max(0, MIN_ROWS - rows.length) }, () => ['', '', '', '', '', '', ''])
-	]
-	paddedRows.forEach((values) => {
-		if (y + ROW_HEIGHT > lastRowBottom) {
+	rows.forEach((row) => {
+		if (y + ROW_HEIGHT > bottom) {
 			doc.addPage()
 			y = drawTableHeader(drawPageHeader())
 		}
-		y = drawRow(y, values)
+		y = drawRow(y, row.values)
 	})
-	if (y + ROW_HEIGHT + signatureSpace > pageHeight - MARGIN) {
+
+	// Total row: the label across the first columns, the sum under Amount.
+	if (y + ROW_HEIGHT > bottom) {
 		doc.addPage()
 		y = drawTableHeader(drawPageHeader())
 	}
-	y = drawTotalRow(y)
-	drawSignatures(y + 4)
+	const labelWidth = widths.slice(0, -1).reduce((sum, width) => sum + width, 0)
+	doc.rect(MARGIN, y, labelWidth, ROW_HEIGHT)
+	doc.rect(MARGIN + labelWidth, y, widths[widths.length - 1], ROW_HEIGHT)
+	doc.setFont('helvetica', 'bold')
+	doc.setFontSize(8)
+	doc.text('TOTAL', MARGIN + labelWidth - 1, y + ROW_HEIGHT / 2 + 1.1, { align: 'right' })
+	doc.text(pesoFormatter.format(totalCents / 100), MARGIN + tableWidth - 1, y + ROW_HEIGHT / 2 + 1.1, { align: 'right' })
+	y += ROW_HEIGHT
 
-	const pageCount = doc.getNumberOfPages()
-	for (let page = 1; page <= pageCount; page += 1) {
-		doc.setPage(page)
-		doc.setFont('helvetica', 'normal')
-		doc.setFontSize(7)
-		doc.setTextColor(100, 100, 100)
-		doc.text(`HOITF No. ${normalizedNumber} · Page ${page} of ${pageCount}`, pageWidth - MARGIN, pageHeight - 6, { align: 'right' })
-		doc.setTextColor(0, 0, 0)
+	if (y + signatureHeight > bottom) {
+		doc.addPage()
+		y = drawPageHeader()
 	}
 
-	const fileName = `HOITF ${fileSafe(normalizedNumber)} - ${fileSafe(normalizedBranch)}.pdf`
+	// Signatories, placed like the requisition form's.
+	y += 9
+	const half = tableWidth / 2
+	const lineWidth = half - 16
+	doc.setFontSize(9)
+	doc.setFont('helvetica', 'normal')
+	doc.text('Released by:', MARGIN, y)
+	doc.text('Received by:', MARGIN + half, y)
+	y += 10
+	const leftCenter = MARGIN + 4 + lineWidth / 2
+	const rightCenter = MARGIN + half + 4 + lineWidth / 2
+	doc.setFont('helvetica', 'bold')
+	doc.text(FORM_APPROVER.name, leftCenter, y, { align: 'center' })
+	doc.text(receivedBy?.trim() ?? '', rightCenter, y, { align: 'center' })
+	doc.line(MARGIN + 4, y + 1.2, MARGIN + 4 + lineWidth, y + 1.2)
+	doc.line(MARGIN + half + 4, y + 1.2, MARGIN + half + 4 + lineWidth, y + 1.2)
+	y += 5
+	doc.setFont('helvetica', 'normal')
+	doc.text(FORM_APPROVER.title, leftCenter, y, { align: 'center' })
+	doc.text('Branch Admin', rightCenter, y, { align: 'center' })
+
+	const fileDate = formDate.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' })
+	const fileName = `HOITF-${fileSafe(branchShortName(normalizedBranch))}-${fileSafe(normalizedNumber)}-${fileDate}.pdf`
 	doc.save(fileName)
 	return fileName
 }
