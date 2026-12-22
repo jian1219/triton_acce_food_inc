@@ -150,6 +150,10 @@ export function FullScreenLoader({ label = 'Securing your session…' }) {
   // On a laptop dashboard (index.html put the ws-theme class on early) the loader keeps the
   // dashboard's own background, so the screen does not change colour; elsewhere it is dark.
   const light = typeof document !== 'undefined' && document.documentElement.classList.contains('ws-theme')
+  // A signed-in laptop dashboard keeps showing its frame (styles in index.html) while loading.
+  if (typeof document !== 'undefined' && document.documentElement.classList.contains('ws-boot')) {
+    return <div id="boot-shell" aria-hidden="true"><div className="boot-side" /><div className="boot-head" /></div>
+  }
   return (
     <div className={`grid min-h-screen place-items-center ${light ? 'text-slate-500' : 'bg-slate-950 text-slate-300'}`}>
       {visible && (

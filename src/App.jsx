@@ -40,7 +40,8 @@ const loadForPath = {
   '/scanner': load.scanner, '/store-manager': load.storeManager, '/employee': load.employee,
   '/branch-app': load.branchApp, '/tafi-app': load.tafiApp,
 }
-loadForPath[window.location.pathname.replace(/\/+$/, '')]?.().catch(() => {})
+// eslint-disable-next-line react-refresh/only-export-components
+export const routeReady = (loadForPath[window.location.pathname.replace(/\/+$/, '')]?.() ?? Promise.resolve()).catch(() => {})
 
 // Addresses used by tafi_system. They keep working and lead to the new secure sign-in.
 const retiredLoginPaths = [

@@ -8,20 +8,50 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Triton Ace Food Inc</title>
+    <style>
+      /* Plain copy of the dashboard frame (WorkspaceShell: sidebar w-72 / 76px collapsed, header),
+         drawn before the app's code has loaded so a refresh never shows an empty screen. React
+         replaces it when the page renders. */
+      #boot-shell { display: none; }
+      html.ws-boot #boot-shell { display: block; }
+      #boot-shell .boot-side {
+        position: fixed; inset: 0 auto 0 0; width: 288px;
+        background: radial-gradient(420px 260px at 0% 0%, rgb(188 154 78 / 0.16), transparent 70%),
+          linear-gradient(180deg, #0a4a4b 0%, #0b5556 50%, #08403f 100%);
+      }
+      html.ws-boot-collapsed #boot-shell .boot-side { width: 76px; }
+      #boot-shell .boot-head {
+        position: fixed; top: 0; right: 0; left: 288px; height: 69px;
+        background: rgb(255 255 255 / 0.85); border-bottom: 1px solid rgb(226 232 240 / 0.7);
+      }
+      html.ws-boot-collapsed #boot-shell .boot-head { left: 76px; }
+      @media (max-width: 1023px) {
+        #boot-shell .boot-side { display: none; }
+        #boot-shell .boot-head, html.ws-boot-collapsed #boot-shell .boot-head { left: 0; }
+      }
+    </style>
     <script>
-      // Laptop dashboards: their own background (the ws-theme class, see WorkspaceShell) from the
-      // very first paint, so a refresh does not flash another colour before the dashboard shows.
+      // Laptop dashboards: their own background (the ws-theme class, see WorkspaceShell) and the
+      // frame above from the very first paint, so a refresh does not flash an empty screen.
       (function () {
         var path = location.pathname
         var phone = window.matchMedia && matchMedia('(max-width: 767px)').matches
         if (!phone && /^\/(control|tafi-dashboard|branch-admin-dashboard|accountant-dashboard|guest-dashboard|store-manager)(\/|$)/.test(path)) {
-          document.documentElement.classList.add('ws-theme')
+          var root = document.documentElement
+          root.classList.add('ws-theme')
+          // Only when this tab is signed in (otherwise the sign-in screen comes, not a dashboard).
+          try {
+            if (sessionStorage.getItem('triton-workspace')) {
+              root.classList.add('ws-boot')
+              if (localStorage.getItem('triton-nav-collapsed') === '1') root.classList.add('ws-boot-collapsed')
+            }
+          } catch (e) {}
         }
       })()
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div id="boot-shell" aria-hidden="true"><div class="boot-side"></div><div class="boot-head"></div></div></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

@@ -8,6 +8,8 @@ import { BrandMark, cx } from './ui'
 export function useWorkspaceTheme() {
   useLayoutEffect(() => {
     document.documentElement.classList.add('ws-theme')
+    // The real page is here: the startup frame from index.html is no longer needed.
+    document.documentElement.classList.remove('ws-boot', 'ws-boot-collapsed')
     return () => document.documentElement.classList.remove('ws-theme')
   }, [])
 }
