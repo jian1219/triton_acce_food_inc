@@ -24923,3 +24923,33 @@ button.bei-chip.is-action:hover { background: rgba(255, 255, 255, 0.18); }
 .tafi-requestable-switch.is-on .tafi-requestable-switch-track > span {
   transform: translateX(16px);
 }
+
+/* Branch Stock Requests: open a HOITF on screen */
+.tafi-hoitf-link {
+  display: inline-block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #0f766e;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.tafi-hoitf-link.stock-flow-sub {
+  display: block;
+  margin-top: 4px;
+}
+
+.tafi-hoitf-link:hover {
+  color: #115e59;
+}
+
+.tafi-hoitf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

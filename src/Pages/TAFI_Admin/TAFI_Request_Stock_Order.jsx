@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Check, Download, Hash, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react'
+import { Check, Download, Eye, Hash, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react'
 import FormModal from '../../components/FormModal'
 import { useConfirm } from '../../lib/ConfirmationContext'
 import {
@@ -26,6 +26,7 @@ import {
 } from '../../lib/supabase'
 import { StatusBadge, formatQuantity, missingQuantity } from '../../lib/stockFlow'
 import { downloadTafiStockRequestHoitf } from './tafiStockRequestHoitfExport'
+import TafiHoitfView from './TafiHoitfView'
 import { downloadTafiAdminStockRequestXlsx } from './tafiAdminStockRequestXlsxExport'
 import { downloadTafiAdminStockRequestPdf } from './tafiAdminStockRequestPdfExport'
 import { withoutHeadOffice } from '../../lib/branches'
@@ -251,6 +252,7 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 	const [nextHoitfNumberDraft, setNextHoitfNumberDraft] = useState('')
 	const [isSavingHoitfNumber, setIsSavingHoitfNumber] = useState(false)
 	const [downloadingHoitfRecordId, setDownloadingHoitfRecordId] = useState('')
+	const [viewingHoitfNumber, setViewingHoitfNumber] = useState('')
 	const [isLoadingPreparationHistory, setIsLoadingPreparationHistory] = useState(true)
 	const [isLoadingPreparationItems, setIsLoadingPreparationItems] = useState(false)
 	const [isAddPreparationItemFormOpen, setIsAddPreparationItemFormOpen] = useState(false)
@@ -523,6 +525,22 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 			(first, second) => new Date(first.assignedAt).getTime() - new Date(second.assignedAt).getTime()
 		)
 	}, [hoitfNumberRows, preparationId, preparationItems])
+	const viewingHoitfRecord = viewingHoitfNumber
+		? hoitfRecords.find((record) => record.hoitfNumber === viewingHoitfNumber) ?? null
+		: null
+	const hoitfNumberSet = useMemo(() => new Set(hoitfRecords.map((record) => record.hoitfNumber)), [hoitfRecords])
+	const renderHoitfLink = (hoitfNumber, className) => (
+		hoitfNumber && hoitfNumberSet.has(hoitfNumber) ? (
+			<button
+				type="button"
+				className={`tafi-hoitf-link${className ? ` ${className}` : ''}`}
+				title={`View HOITF ${hoitfNumber}`}
+				onClick={() => setViewingHoitfNumber(hoitfNumber)}
+			>
+				HOITF {hoitfNumber}
+			</button>
+		) : hoitfNumber ? <small className={className}>HOITF {hoitfNumber}</small> : null
+	)
 	const pendingDeliveryDates = useMemo(() => {
 		const groups = new Map()
 		pendingDeliveryBatches.forEach((batch) => {
@@ -1537,7 +1555,7 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 														<td>{request.quantity_received ?? '—'}</td>
 														<td>
 															<StatusBadge row={request} />
-															{request.hoitf_number && <small className="stock-flow-sub">HOITF {request.hoitf_number}</small>}
+															{renderHoitfLink(request.hoitf_number, 'stock-flow-sub')}
 														</td>
 														<td className="stock-flow-notes">
 															{request.review_note && <span><b>Review:</b> {request.review_note}</span>}
@@ -1652,7 +1670,7 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 									return (
 										<tr key={request.request_id} className="stock-flow-row-short">
 											<td>{request.branch_name}</td>
-											<td>{request.hoitf_number ?? '—'}</td>
+											<td>{renderHoitfLink(request.hoitf_number) ?? '—'}</td>
 											<td>
 												{request.item_description}
 												<small className="stock-flow-sub">{request.stock_no} · {request.unit_of_measure}</small>
@@ -1740,7 +1758,7 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 									{resolvedDiscrepancies.map((request) => (
 										<tr key={request.request_id}>
 											<td>{request.branch_name}</td>
-											<td>{request.hoitf_number ?? '—'}</td>
+											<td>{renderHoitfLink(request.hoitf_number) ?? '—'}</td>
 											<td>{request.item_description}</td>
 											<td>{formatQuantity(missingQuantity(request))}</td>
 											<td><StatusBadge row={request} /></td>
@@ -1984,6 +2002,14 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 						</form>
 						</FormModal>
 					)}
+					{viewingHoitfRecord && (
+						<TafiHoitfView
+							record={viewingHoitfRecord}
+							onClose={() => setViewingHoitfNumber('')}
+							onDownload={() => handleDownloadHoitfRecord(viewingHoitfRecord)}
+							isDownloading={downloadingHoitfRecordId === viewingHoitfRecord.preparationId}
+						/>
+					)}
 					{hoitfNumberError && !isHoitfNumberFormOpen && (
 						<p className="accountant-inventory-error" role="alert">{hoitfNumberError}</p>
 					)}
@@ -2013,7 +2039,15 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 												<td>{assignedDateLabel}</td>
 												<td>{record.branchName}</td>
 												<td>{record.status === 'delivered' ? 'Delivered' : 'In progress'}</td>
-												<td>
+												<td className="tafi-hoitf-actions">
+													<button
+														type="button"
+														className="accountant-inventory-add-toggle"
+														onClick={() => setViewingHoitfNumber(record.hoitfNumber)}
+													>
+														<Eye size={15} aria-hidden="true" />
+														View
+													</button>
 													<button
 														type="button"
 														className="accountant-inventory-add-toggle"
