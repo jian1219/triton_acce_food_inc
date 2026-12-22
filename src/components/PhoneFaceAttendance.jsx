@@ -20,10 +20,16 @@ async function rpc(fn, args) {
   return data
 }
 
-const MAX_YAW = 0.3 // face turned at most this much from the camera
-const MIN_FACE_WIDTH = 0.2 // face must fill this much of the frame
-const CONFIRM_FRAMES = 3
-const TIMEOUT_MS = 20_000
+// Same limits as the attendance tablet. Holding a front camera very close bends the face
+// (wide-angle lens), so it is not asked to be closer than the tablet asks.
+const MAX_YAW = 0.35 // face turned at most this much from the camera
+const MIN_FACE_WIDTH = 0.16 // face must fill this much of the frame
+// Frames averaged into one reading. More frames smooth out blur and blinks on a phone camera.
+const CONFIRM_FRAMES = 5
+// A reading that does not match is not the end: the phone keeps scanning and checks again until
+// this time is up (migration 20261222090000_phone_face_attendance_retry).
+const TIMEOUT_MS = 25_000
+const percent = (value) => `${Math.round(Number(value ?? 0) * 100)}%`
 const wait = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms))
 const clock = (value) => {
   if (!value) return ''
@@ -77,6 +83,7 @@ function FaceScan({ name, onDone, onClose }) {
     ;(async () => {
       const deadline = Date.now() + TIMEOUT_MS
       let embeddings = []
+      let best = null // closest no-match reading: { similarity, other_similarity, needed }
       setHint('Look straight at the camera')
       while (!cancelled && Date.now() < deadline) {
         const frame = await read().catch(() => null)
@@ -89,7 +96,7 @@ function FaceScan({ name, onDone, onClose }) {
           setHint('Only your face, please')
         } else if ((frame.box?.width ?? 0) < MIN_FACE_WIDTH) {
           embeddings = []
-          setHint('Move the phone closer')
+          setHint('Move the phone a little closer')
         } else if (!frame.embedding || frame.yaw === null || Math.abs(frame.yaw) > MAX_YAW) {
           embeddings = []
           setHint('Look straight at the camera')
@@ -98,31 +105,50 @@ function FaceScan({ name, onDone, onClose }) {
           setHint('Hold still…')
           if (embeddings.length >= CONFIRM_FRAMES) {
             const photo = snapshotOf(videoRef.current)
+            const reading = combineFaceEmbeddings(embeddings)
+            embeddings = []
             phaseRef.current = 'saving'
             setPhase('saving')
             setHint('Checking your face…')
+            let result
             try {
-              const result = await rpc('phone_face_attendance_punch', {
-                p_embedding: combineFaceEmbeddings(embeddings), p_photo_base64: photo,
+              result = await rpc('phone_face_attendance_punch', {
+                p_embedding: reading, p_photo_base64: photo, p_retry: true,
               })
-              if (cancelled) return
-              navigator.vibrate?.(60)
-              setOutcome({ result: result?.result, at: result?.recorded_at })
-              setPhase('done')
-              onDoneRef.current()
             } catch (err) {
               if (cancelled) return
               setOutcome({ error: err.message })
               setPhase('error')
+              return
             }
+            if (cancelled) return
+            if (result?.result === 'no_match') {
+              if (!best || Number(result.similarity) > Number(best.similarity)) best = result
+              phaseRef.current = 'scanning'
+              setPhase('scanning')
+              setHint('Not yet — keep looking at the camera')
+              await wait(300)
+              continue
+            }
+            navigator.vibrate?.(60)
+            setOutcome({ result: result?.result, at: result?.recorded_at })
+            setPhase('done')
+            onDoneRef.current()
             return
           }
         }
-        await wait(200)
+        await wait(150)
       }
       if (!cancelled) {
         phaseRef.current = 'error'
-        setOutcome({ error: 'Could not see your face clearly. Face the camera in good light and try again.' })
+        const score = best
+          ? ` Closest reading: ${percent(best.similarity)} (needs ${percent(best.needed ?? 0.45)}${Number(best.other_similarity) > 0 ? `, and clearly closer to you than anyone else (${percent(best.other_similarity)})` : ''}).`
+          : ''
+        setOutcome({
+          error: best
+            ? `Your face did not match.${score} Face a light (not a window behind you), take off a cap or mask, and try again. If it keeps failing, ask your manager to enroll a second look with this phone.`
+            : 'Could not see your face clearly. Face the camera in good light and try again.',
+        })
         setPhase('error')
       }
     })()
