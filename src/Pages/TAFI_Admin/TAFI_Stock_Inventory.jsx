@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useConfirm } from '../../lib/ConfirmationContext'
-import { Check, Download, History, PackagePlus, Pencil, ScanBarcode, Tags, Trash2, X } from 'lucide-react'
+import { Check, Download, History, PackagePlus, Pencil, Tags, Trash2, X } from 'lucide-react'
 import FormModal from '../../components/FormModal'
 import {
 	addTafiAdminManualStockInventory,
-	addTafiAdminManualBarcodeInventory,
 	listTafiAdminManualStockInventoryHistory,
 	listTafiAdminStockInventory,
 	listTafiAdminStockCard,
@@ -115,13 +114,6 @@ export default function TafiStockInventory({ sessionToken }) {
 	const [manualStockError, setManualStockError] = useState('')
 	const [manualStockNotice, setManualStockNotice] = useState('')
 	const [barcodeSearch, setBarcodeSearch] = useState('')
-	const [isManualBarcodeFormOpen, setIsManualBarcodeFormOpen] = useState(false)
-	const [manualBarcodeValue, setManualBarcodeValue] = useState('')
-	const [manualBarcodeStockInventoryId, setManualBarcodeStockInventoryId] = useState('')
-	const [manualBarcodeQuantity, setManualBarcodeQuantity] = useState('1')
-	const [isSavingManualBarcode, setIsSavingManualBarcode] = useState(false)
-	const [manualBarcodeError, setManualBarcodeError] = useState('')
-	const [manualBarcodeNotice, setManualBarcodeNotice] = useState('')
 	const [barcodePriceFilter, setBarcodePriceFilter] = useState('all')
 	const [isExportingBarcodeInventory, setIsExportingBarcodeInventory] = useState(false)
 	const [barcodeExportError, setBarcodeExportError] = useState('')
@@ -362,9 +354,6 @@ export default function TafiStockInventory({ sessionToken }) {
 	const selectedManualStockItem = stockItems.find(
 		(item) => item.stock_inventory_id === manualStockInventoryId
 	)
-	const selectedManualBarcodeStockItem = stockItems.find(
-		(item) => item.stock_inventory_id === manualBarcodeStockInventoryId
-	)
 
 	const refreshBarcodeScans = async () => {
 		setIsBarcodeLoading(true)
@@ -466,63 +455,6 @@ export default function TafiStockInventory({ sessionToken }) {
 		)))
 		setEditingBarcodeCount('')
 		setBarcodeCountNotice(`Item count updated for barcode ${item.barcode}.`)
-	}
-
-	const saveManualBarcode = async (event) => {
-		event.preventDefault()
-		setManualBarcodeError('')
-		setManualBarcodeNotice('')
-
-		const barcode = manualBarcodeValue.trim()
-		if (!barcode) {
-			setManualBarcodeError('Enter a barcode value.')
-			return
-		}
-		const quantityText = manualBarcodeQuantity.trim()
-		const quantity = Number(quantityText)
-		if (!/^\d+$/.test(quantityText) || !Number.isSafeInteger(quantity)
-			|| quantity < 1 || quantity > 99999999999) {
-			setManualBarcodeError('Enter a quantity from 1 to 99,999,999,999 as a whole number.')
-			return
-		}
-		if (!manualBarcodeStockInventoryId || !selectedManualBarcodeStockItem) {
-			setManualBarcodeError('Select an inventory item.')
-			return
-		}
-		if (barcodeScans.some((item) => item.barcode === barcode)) {
-			setManualBarcodeError(`Barcode ${barcode} already exists in Barcode Inventory.`)
-			return
-		}
-
-		setIsSavingManualBarcode(true)
-		const { data, error } = await addTafiAdminManualBarcodeInventory(
-			sessionToken,
-			barcode,
-			manualBarcodeStockInventoryId,
-			quantity
-		)
-		setIsSavingManualBarcode(false)
-		if (error) {
-			setManualBarcodeError(error.message)
-			return
-		}
-
-		const savedBarcode = Array.isArray(data) ? data[0] : null
-		if (!savedBarcode || savedBarcode.barcode !== barcode
-			|| Number(savedBarcode.scan_count) !== quantity) {
-			setManualBarcodeError('The barcode item was not confirmed after saving. Refresh Barcode Inventory to verify it.')
-			return
-		}
-
-		setBarcodeScans((items) => [...items, savedBarcode])
-		setStockItems((items) => items.map((item) => (
-			item.stock_no === savedBarcode.stock_no
-				? { ...item, available: Number(item.available ?? 0) + quantity }
-				: item
-		)))
-		setManualBarcodeValue('')
-		setManualBarcodeQuantity('1')
-		setManualBarcodeNotice(`Barcode ${barcode} added with quantity ${quantity}.`)
 	}
 
 	const deleteBarcode = async (item) => {
@@ -1550,20 +1482,6 @@ export default function TafiStockInventory({ sessionToken }) {
 					<div className="tafi-stock-inventory-actions">
 						<button
 							type="button"
-							className={`accountant-inventory-add-toggle${isManualBarcodeFormOpen ? ' open' : ''}`}
-							onClick={() => {
-								setIsManualBarcodeFormOpen(true)
-								setManualBarcodeError('')
-								setManualBarcodeNotice('')
-							}}
-							aria-expanded={isManualBarcodeFormOpen}
-							aria-controls="tafi-manual-barcode-form"
-							disabled={isSavingManualBarcode || isLoading || Boolean(loadError) || !stockItems.length}
-						>
-							+ Add manually
-						</button>
-						<button
-							type="button"
 							className="accountant-inventory-add-toggle"
 							onClick={exportBarcodeInventory}
 							disabled={
@@ -1591,79 +1509,6 @@ export default function TafiStockInventory({ sessionToken }) {
 				)}
 				{barcodeExportError && (
 					<p className="accountant-inventory-error" role="alert">{barcodeExportError}</p>
-				)}
-				{isManualBarcodeFormOpen && (
-					<FormModal
-						title="Add barcode manually"
-						subtitle="Enter the barcode, select its inventory item, and set the quantity. This adds the quantity to available TAFI stock."
-						icon={ScanBarcode}
-						busy={isSavingManualBarcode}
-						onClose={() => setIsManualBarcodeFormOpen(false)}
-					>
-						<form
-							id="tafi-manual-barcode-form"
-							className="accountant-inventory-form"
-							onSubmit={saveManualBarcode}
-						>
-							{manualBarcodeError && <p className="accountant-inventory-error" role="alert">{manualBarcodeError}</p>}
-							{manualBarcodeNotice && <p className="accountant-inventory-notice" role="status">{manualBarcodeNotice}</p>}
-							<label>
-								<span>Barcode</span>
-								<input
-									value={manualBarcodeValue}
-									onChange={(event) => setManualBarcodeValue(event.target.value)}
-									placeholder="Enter or type the barcode"
-									autoComplete="off"
-									required
-								/>
-							</label>
-							<label>
-								<span>Inventory item</span>
-								<select
-									value={manualBarcodeStockInventoryId}
-									onChange={(event) => setManualBarcodeStockInventoryId(event.target.value)}
-									required
-								>
-									<option value="">Select an inventory item</option>
-									{stockItems.map((item) => (
-										<option key={item.stock_inventory_id} value={item.stock_inventory_id}>
-											{item.stock_no} — {item.item_description}
-										</option>
-									))}
-								</select>
-							</label>
-							<label>
-								<span>Quantity</span>
-								<input
-									type="number"
-									min="1"
-									max="99999999999"
-									step="1"
-									value={manualBarcodeQuantity}
-									onChange={(event) => setManualBarcodeQuantity(event.target.value)}
-									required
-								/>
-							</label>
-							<label>
-								<span>Unit of measure</span>
-								<input
-									value={selectedManualBarcodeStockItem?.unit_of_measure ?? ''}
-									placeholder="Select an inventory item first"
-									readOnly
-								/>
-							</label>
-							<div className="fm-actions">
-								<button type="button" onClick={() => setIsManualBarcodeFormOpen(false)} disabled={isSavingManualBarcode}>Close</button>
-								<button
-									type="submit"
-									className="accountant-inventory-submit"
-									disabled={isSavingManualBarcode}
-								>
-									{isSavingManualBarcode ? 'Saving...' : 'Add barcode to inventory'}
-								</button>
-							</div>
-						</form>
-					</FormModal>
 				)}
 				{isBarcodeLoading ? (
 					<p className="accountant-inventory-empty" role="status">Loading barcode inventory...</p>

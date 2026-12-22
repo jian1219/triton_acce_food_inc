@@ -924,23 +924,6 @@ export async function listTafiAdminStockInScans(sessionToken) {
   }
 }
 
-export async function addTafiAdminManualBarcodeInventory(sessionToken, barcode, stockInventoryId, quantity) {
-  try {
-    const supabaseClient = await getSupabaseClient()
-    return await supabaseClient.rpc('tafi_admin_add_manual_barcode_inventory', {
-      p_session_token: sessionToken,
-      p_barcode: barcode,
-      p_stock_inventory_id: stockInventoryId,
-      p_quantity: quantity
-    })
-  } catch (error) {
-    return {
-      data: null,
-      error: error instanceof Error ? error : new Error('Unable to add the manual barcode inventory item.')
-    }
-  }
-}
-
 export async function deleteTafiAdminStockInScan(sessionToken, barcode) {
   try {
     const supabaseClient = await getSupabaseClient()
