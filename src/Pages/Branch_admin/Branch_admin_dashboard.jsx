@@ -5,6 +5,7 @@ import {
   CalendarCheck,
   CalendarDays,
   Camera,
+  ClipboardCheck,
   ClipboardList,
   CircleDollarSign,
   Fish,
@@ -49,6 +50,7 @@ import BranchTunaConsumption from './Branch_Tuna_Consumption'
 import BranchAdminExpenseCDJ from './Branch_admin_expense_CDJ'
 import BranchAdminRefundReplacement from './Branch_admin_refund_replacement'
 import BranchOverview from './Branch_Overview'
+import BranchStockCount from './Branch_Stock_Count'
 import BranchCashReceiptsJournal from './Branch_cash_receipts_journal'
 import BranchCRJReceiptsUpload from './Branch_crj_receipts_upload'
 import BranchDeposit from './Branch_Deposit'
@@ -136,7 +138,8 @@ const inventoryNavigationSections = [
     label: 'Inventory',
     items: [
       { name: 'Branch Inventory', label: 'Branch Inventory', component: BranchInventory, icon: Package },
-      { name: 'Branch Sales Inventory', label: 'Branch Sales Inventory', component: BranchSalesInventory, icon: Package }
+      { name: 'Branch Sales Inventory', label: 'Branch Sales Inventory', component: BranchSalesInventory, icon: Package },
+      { name: 'Stock Count', label: 'Stock Count', component: BranchStockCount, icon: ClipboardCheck }
     ]
   },
   {

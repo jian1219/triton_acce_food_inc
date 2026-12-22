@@ -7323,3 +7323,58 @@ export function listAccountantTafiStockCardItems(sessionToken) {
 export function listAccountantTafiStockCard(sessionToken, stockNo) {
   return callTafiStockRpc('accountant_list_tafi_stock_card', { p_session_token: sessionToken, p_stock_no: stockNo }, 'Unable to load the stock card.')
 }
+
+// Stock count forms (migration 20261222210000): TAFI sends, the branch counts, TAFI applies.
+async function callStockCountRpc(name, params, fallbackMessage) {
+  try {
+    const supabaseClient = await getSupabaseClient()
+    return await supabaseClient.rpc(name, params)
+  } catch (error) {
+    return { data: null, error: error instanceof Error ? error : new Error(fallbackMessage) }
+  }
+}
+
+export const sendTafiAdminStockCount = (sessionToken, { branchIds, stockInventoryIds, title, note, dueDate }) => callStockCountRpc(
+  'tafi_admin_send_stock_count',
+  {
+    p_session_token: sessionToken,
+    p_branch_ids: branchIds,
+    p_stock_inventory_ids: stockInventoryIds,
+    p_title: title,
+    p_note: note ?? '',
+    p_due_date: dueDate || null
+  },
+  'Unable to send the stock count form.'
+)
+
+export const listTafiAdminStockCounts = (sessionToken) => callStockCountRpc(
+  'tafi_admin_list_stock_counts', { p_session_token: sessionToken }, 'Unable to load the stock count forms.'
+)
+
+export const listTafiAdminStockCountItems = (sessionToken, countId) => callStockCountRpc(
+  'tafi_admin_list_stock_count_items', { p_session_token: sessionToken, p_count_id: countId }, 'Unable to load the stock count.'
+)
+
+export const applyTafiAdminStockCount = (sessionToken, countId) => callStockCountRpc(
+  'tafi_admin_apply_stock_count', { p_session_token: sessionToken, p_count_id: countId }, 'Unable to apply the stock count.'
+)
+
+export const updateTafiAdminStockCountStatus = (sessionToken, countId, action, note = '') => callStockCountRpc(
+  'tafi_admin_update_stock_count_status',
+  { p_session_token: sessionToken, p_count_id: countId, p_action: action, p_note: note },
+  'Unable to update the stock count.'
+)
+
+export const listBranchStockCounts = (sessionToken) => callStockCountRpc(
+  'branch_admin_list_stock_counts', { p_session_token: sessionToken }, 'Unable to load the stock count forms.'
+)
+
+export const listBranchStockCountItems = (sessionToken, countId) => callStockCountRpc(
+  'branch_admin_list_stock_count_items', { p_session_token: sessionToken, p_count_id: countId }, 'Unable to load the stock count form.'
+)
+
+export const saveBranchStockCount = (sessionToken, countId, items, submit = false) => callStockCountRpc(
+  'branch_admin_save_stock_count',
+  { p_session_token: sessionToken, p_count_id: countId, p_items: items, p_submit: submit },
+  'Unable to save the stock count.'
+)

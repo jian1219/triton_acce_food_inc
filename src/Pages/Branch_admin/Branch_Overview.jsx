@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import BranchOverviewAnalytics from './Branch_Overview_Analytics'
 import BranchMissingDailyInputs from './Branch_Missing_Daily_Inputs'
+import { BranchStockCountNotice } from './Branch_Stock_Count'
 
 // Pages a branch opens every day. `name` matches the tab names in Branch_admin_dashboard.
 const shortcuts = [
@@ -107,6 +108,8 @@ export default function BranchOverview({ branchAdmin, onNavigate }) {
           </div>
         )}
       </section>
+
+      <BranchStockCountNotice sessionToken={branchAdmin?.session_token} onNavigate={onNavigate} />
 
       <BranchMissingDailyInputs
         sessionToken={branchAdmin?.session_token}

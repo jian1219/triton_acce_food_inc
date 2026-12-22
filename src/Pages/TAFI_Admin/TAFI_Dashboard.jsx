@@ -56,6 +56,7 @@ const TafiRankings = lazy(() => import('./TAFI_Rankings'))
 const TafiInventory = lazy(() => import('./TAFI_Inventory'))
 const TafiStockInventory = lazy(() => import('./TAFI_Stock_Inventory'))
 const TafiBranchInventoryStock = lazy(() => import('./TAFI_branch_inventory_stock'))
+const TafiBranchStockCount = lazy(() => import('./TAFI_Branch_Stock_Count'))
 const TafiRequestStockOrder = lazy(() => import('./TAFI_Request_Stock_Order'))
 const TafiPurchaseOrder = lazy(() => import('./TAFI_Purchase_Order'))
 const TafiInventoryLog = lazy(() => import('./TAFI_Inventory_log'))
@@ -173,6 +174,7 @@ const navigationGroups = [
 		] },
 		{ id: 'branch-operations', label: 'Branch Operations', items: [
 			page('branch-inventory-stock', 'Branch Inventory Stock', Package),
+			page('branch-stock-count', 'Branch Stock Count', ClipboardList),
 			page('branch-stock-records', 'Branch Stock Records', Boxes),
 			page('stock-requests', 'Branch Stock Requests', ClipboardList)
 		] },
@@ -207,6 +209,7 @@ const simplePages = {
 	inventory: TafiInventory,
 	'stock-inventory': TafiStockInventory,
 	'branch-inventory-stock': TafiBranchInventoryStock,
+	'branch-stock-count': TafiBranchStockCount,
 	'stock-requests': TafiRequestStockOrder,
 	'purchase-order': TafiPurchaseOrder,
 	'inventory-log': TafiInventoryLog,
