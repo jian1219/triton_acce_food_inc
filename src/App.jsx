@@ -7,17 +7,40 @@ import Login from './Pages/Login'
 import AppUpdater from './components/AppUpdater'
 
 // Workspaces load on demand, so the login screen and the device screens stay small and fast.
-const ControlCenter = lazy(() => import('./Pages/Super_Admin/Control_Center'))
-const TafiDashboard = lazy(() => import('./Pages/TAFI_Admin/TAFI_Dashboard'))
-const BranchAdminDashboard = lazy(() => import('./Pages/Branch_admin/Branch_admin_dashboard'))
-const AccountantDashboard = lazy(() => import('./Pages/Accountant/Accountant_Dashboard'))
-const GuestDashboard = lazy(() => import('./Pages/Owner/Guest_Dashboard'))
-const AttendanceTablet = lazy(() => import('./Pages/Devices/Attendance_Tablet'))
-const PhoneScanner = lazy(() => import('./Pages/Devices/Phone_Scanner'))
-const StoreManagerDashboard = lazy(() => import('./Pages/Store_Manager/Store_Manager_Dashboard'))
-const EmployeeApp = lazy(() => import('./Pages/Employee_Account/Employee_App'))
-const BranchAdminApp = lazy(() => import('./Pages/Branch_Admin_App/Branch_Admin_App'))
-const TafiAdminApp = lazy(() => import('./Pages/TAFI_Admin_App/TAFI_Admin_App'))
+const load = {
+  control: () => import('./Pages/Super_Admin/Control_Center'),
+  tafi: () => import('./Pages/TAFI_Admin/TAFI_Dashboard'),
+  branchAdmin: () => import('./Pages/Branch_admin/Branch_admin_dashboard'),
+  accountant: () => import('./Pages/Accountant/Accountant_Dashboard'),
+  guest: () => import('./Pages/Owner/Guest_Dashboard'),
+  attendance: () => import('./Pages/Devices/Attendance_Tablet'),
+  scanner: () => import('./Pages/Devices/Phone_Scanner'),
+  storeManager: () => import('./Pages/Store_Manager/Store_Manager_Dashboard'),
+  employee: () => import('./Pages/Employee_Account/Employee_App'),
+  branchApp: () => import('./Pages/Branch_Admin_App/Branch_Admin_App'),
+  tafiApp: () => import('./Pages/TAFI_Admin_App/TAFI_Admin_App'),
+}
+const ControlCenter = lazy(load.control)
+const TafiDashboard = lazy(load.tafi)
+const BranchAdminDashboard = lazy(load.branchAdmin)
+const AccountantDashboard = lazy(load.accountant)
+const GuestDashboard = lazy(load.guest)
+const AttendanceTablet = lazy(load.attendance)
+const PhoneScanner = lazy(load.scanner)
+const StoreManagerDashboard = lazy(load.storeManager)
+const EmployeeApp = lazy(load.employee)
+const BranchAdminApp = lazy(load.branchApp)
+const TafiAdminApp = lazy(load.tafiApp)
+
+// The page being opened starts downloading now, before React draws anything, so a refresh
+// reaches it sooner (the lazy() above then gets the same, already loading, module).
+const loadForPath = {
+  '/control': load.control, '/tafi-dashboard': load.tafi, '/branch-admin-dashboard': load.branchAdmin,
+  '/accountant-dashboard': load.accountant, '/guest-dashboard': load.guest, '/attendance': load.attendance,
+  '/scanner': load.scanner, '/store-manager': load.storeManager, '/employee': load.employee,
+  '/branch-app': load.branchApp, '/tafi-app': load.tafiApp,
+}
+loadForPath[window.location.pathname.replace(/\/+$/, '')]?.().catch(() => {})
 
 // Addresses used by tafi_system. They keep working and lead to the new secure sign-in.
 const retiredLoginPaths = [

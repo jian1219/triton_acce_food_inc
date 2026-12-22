@@ -8,6 +8,17 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Triton Ace Food Inc</title>
+    <script>
+      // Laptop dashboards: their own background (the ws-theme class, see WorkspaceShell) from the
+      // very first paint, so a refresh does not flash another colour before the dashboard shows.
+      (function () {
+        var path = location.pathname
+        var phone = window.matchMedia && matchMedia('(max-width: 767px)').matches
+        if (!phone && /^\/(control|tafi-dashboard|branch-admin-dashboard|accountant-dashboard|guest-dashboard|store-manager)(\/|$)/.test(path)) {
+          document.documentElement.classList.add('ws-theme')
+        }
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

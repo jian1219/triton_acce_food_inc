@@ -23,7 +23,15 @@ export function friendlyAuthError(error) {
 }
 
 export function AuthProvider({ children }) {
-  const [state, setState] = useState({ status: 'loading', workspace: null, error: '' })
+  // After a refresh this tab's saved workspace is used at once, so the page draws right away
+  // instead of showing a loading screen first. It is checked against the Supabase sign-in just
+  // below and dropped if that fails; the server also checks the session token on every request.
+  const [state, setState] = useState(() => {
+    const cached = readWorkspace()
+    return cached
+      ? { status: 'ready', workspace: cached, error: '' }
+      : { status: 'loading', workspace: null, error: '' }
+  })
 
   const finishSignedOut = useCallback((error = '') => {
     writeWorkspace(null)
@@ -43,8 +51,13 @@ export function AuthProvider({ children }) {
       }
       const cached = readWorkspace()
       if (cached && cached.user_id === user.id) {
-        return active && setState({ status: 'ready', workspace: cached, error: '' })
+        // Already showing it (see the first state); keep the same state object.
+        return active && setState((current) => (current.status === 'ready' && current.workspace === cached
+          ? current
+          : { status: 'ready', workspace: cached, error: '' }))
       }
+      // A different account than the saved workspace: hide it while the right one starts.
+      if (active) setState({ status: 'loading', workspace: null, error: '' })
       const { workspace, error } = await startWorkspace(user.id)
       if (!active) return
       if (error) {
@@ -124,13 +137,6 @@ export function useAuth() {
   return value
 }
 
-// Laptop dashboards have a light background; everything else (sign-in, devices, phone apps) a
-// dark one. The loader matches, so a refresh does not flash dark between light screens.
-const LIGHT_PATHS = ['/control', '/tafi-dashboard', '/branch-admin-dashboard', '/accountant-dashboard', '/guest-dashboard']
-const isLightScreen = () => typeof window !== 'undefined' && (
-  LIGHT_PATHS.some((path) => window.location.pathname.startsWith(path))
-  || (window.location.pathname.startsWith('/store-manager') && !window.matchMedia?.('(max-width: 767px)').matches)
-)
 // Shown only when loading takes longer than this: a quick refresh (session and files already
 // here) goes straight to the page instead of blinking a loading screen.
 const LOADER_DELAY_MS = 400
@@ -141,9 +147,11 @@ export function FullScreenLoader({ label = 'Securing your session…' }) {
     const timer = window.setTimeout(() => setVisible(true), LOADER_DELAY_MS)
     return () => window.clearTimeout(timer)
   }, [])
-  const light = isLightScreen()
+  // On a laptop dashboard (index.html put the ws-theme class on early) the loader keeps the
+  // dashboard's own background, so the screen does not change colour; elsewhere it is dark.
+  const light = typeof document !== 'undefined' && document.documentElement.classList.contains('ws-theme')
   return (
-    <div className={`grid min-h-screen place-items-center ${light ? 'bg-[#f5f9f8] text-slate-500' : 'bg-slate-950 text-slate-300'}`}>
+    <div className={`grid min-h-screen place-items-center ${light ? 'text-slate-500' : 'bg-slate-950 text-slate-300'}`}>
       {visible && (
         <div className="flex flex-col items-center gap-4">
           <span className={`size-10 animate-spin rounded-full border-2 ${light ? 'border-slate-200 border-t-brand-600' : 'border-slate-700 border-t-amber-400'}`} />
