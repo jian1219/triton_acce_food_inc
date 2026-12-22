@@ -7,6 +7,7 @@ import {
 	listTafiAdminAPSuppliers,
 	listTafiAdminInventoryInformation,
 	setTafiAdminInventoryBranchVisibility,
+	setTafiAdminInventoryRequestable,
 	updateTafiAdminInventoryInformation
 } from '../../lib/supabase'
 import { sameSupplier } from '../../lib/supplierNames'
@@ -26,6 +27,7 @@ export default function TafiInventory({ sessionToken }) {
 	const [inventorySearch, setInventorySearch] = useState('')
 	const [inventoryCategory, setInventoryCategory] = useState('')
 	const [inventorySupplier, setInventorySupplier] = useState('')
+	const [requestFilter, setRequestFilter] = useState('')
 	const [masterSuppliers, setMasterSuppliers] = useState([])
 	const [isFormOpen, setIsFormOpen] = useState(false)
 	const [editingItemId, setEditingItemId] = useState(null)
@@ -52,6 +54,8 @@ export default function TafiInventory({ sessionToken }) {
 		const query = inventorySearch.trim().toLocaleLowerCase()
 		return inventoryItems.filter((item) => {
 			if (inventoryCategory && item.category !== inventoryCategory) return false
+			if (requestFilter === 'on' && item.is_requestable === false) return false
+			if (requestFilter === 'off' && item.is_requestable !== false) return false
 			if (inventorySupplier === '__unlisted__') {
 				if (supplierNames.some((name) => sameSupplier(name, item.supplier))) return false
 			} else if (inventorySupplier && !sameSupplier(item.supplier, inventorySupplier)) return false
@@ -64,7 +68,8 @@ export default function TafiInventory({ sessionToken }) {
 				item.supplier
 			].some((value) => value?.toLocaleLowerCase().includes(query))
 		})
-	}, [inventoryCategory, inventoryItems, inventorySearch, inventorySupplier, supplierNames])
+	}, [inventoryCategory, inventoryItems, inventorySearch, inventorySupplier, requestFilter, supplierNames])
+	const requestableCount = inventoryItems.filter((item) => item.is_requestable !== false).length
 
 	useEffect(() => {
 		let isCurrent = true
@@ -188,6 +193,49 @@ export default function TafiInventory({ sessionToken }) {
 				? `${item.stock_no} is visible to all branches again.`
 				: `${item.stock_no} is hidden from all branches. Existing stock and history were preserved.`
 		)
+	}
+
+	const saveRequestable = async (items, isRequestable) => {
+		if (!items.length) return
+		setIsSaving(true)
+		setErrorMessage('')
+		setNotice('')
+		const ids = items.map((item) => item.inventory_id)
+		const { error } = await setTafiAdminInventoryRequestable(sessionToken, ids, isRequestable)
+		setIsSaving(false)
+		if (error) {
+			setErrorMessage(error.message)
+			return
+		}
+
+		const idSet = new Set(ids)
+		setInventoryItems((current) => current.map((currentItem) => (
+			idSet.has(currentItem.inventory_id) ? { ...currentItem, is_requestable: isRequestable } : currentItem
+		)))
+		const label = items.length === 1 ? items[0].stock_no : `${items.length} items`
+		setNotice(
+			isRequestable
+				? `${label} can now be requested by the branches in Request Stock.`
+				: `${label} will no longer show in the branches' Request Stock.`
+		)
+	}
+
+	const setRequestableForShown = async (isRequestable) => {
+		const items = filteredInventoryItems.filter((item) => (item.is_requestable !== false) !== isRequestable)
+		if (!items.length) {
+			setNotice(isRequestable
+				? 'All items shown can already be requested.'
+				: 'All items shown are already turned off for requests.')
+			return
+		}
+		if (!await confirm({
+			title: isRequestable ? 'Allow branches to request these items?' : 'Stop branches from requesting these items?',
+			message: isRequestable
+				? `${items.length} item${items.length === 1 ? '' : 's'} will show in the branches' Request Stock.`
+				: `${items.length} item${items.length === 1 ? '' : 's'} will be removed from the branches' Request Stock. Requests already sent are not affected, and the items stay in branch inventory.`,
+			confirmLabel: isRequestable ? 'Allow requests' : 'Turn off requests'
+		})) return
+		await saveRequestable(items, isRequestable)
 	}
 
 	const deleteItem = async (item) => {
@@ -416,6 +464,33 @@ export default function TafiInventory({ sessionToken }) {
 									))}
 								</select>
 							</label>
+							<label>
+								<span>Request Stock</span>
+								<select
+									value={requestFilter}
+									onChange={(event) => setRequestFilter(event.target.value)}
+								>
+									<option value="">All items</option>
+									<option value="on">Branches can request ({requestableCount})</option>
+									<option value="off">Turned off ({inventoryItems.length - requestableCount})</option>
+								</select>
+							</label>
+						</div>
+						<div className="tafi-requestable-bar">
+							<p>
+								<strong>Request Stock:</strong> {requestableCount} of {inventoryItems.length} items can be requested by the branches.
+								Only items switched <strong>On</strong> show in the branches&apos; Request Stock.
+							</p>
+							{filteredInventoryItems.length > 0 && (
+								<div className="tafi-requestable-bar-actions">
+									<button type="button" disabled={isSaving} onClick={() => setRequestableForShown(true)}>
+										Turn on for the {filteredInventoryItems.length} shown
+									</button>
+									<button type="button" disabled={isSaving} onClick={() => setRequestableForShown(false)}>
+										Turn off for the {filteredInventoryItems.length} shown
+									</button>
+								</div>
+							)}
 						</div>
 						{filteredInventoryItems.length ? (
 							<div className="accountant-inventory-table-wrap">
@@ -427,6 +502,7 @@ export default function TafiInventory({ sessionToken }) {
 											<th scope="col">Item Description</th>
 											<th scope="col">Unit of measure</th>
 											<th scope="col">Supplier</th>
+											<th scope="col">Branches can request</th>
 											<th scope="col">Actions</th>
 										</tr>
 									</thead>
@@ -442,6 +518,25 @@ export default function TafiInventory({ sessionToken }) {
 													{supplierNames.length > 0 && !masterSupplierName(item.supplier) && (
 														<span className="tafi-inventory-supplier-unlisted" title="This supplier is not in the Supplier Masterlist, so the Purchase Order cannot list this item.">
 															Not in masterlist
+														</span>
+													)}
+												</td>
+												<td>
+													<button
+														type="button"
+														role="switch"
+														aria-checked={item.is_requestable !== false}
+														aria-label={`Branches can request ${item.item_description}`}
+														className={`tafi-requestable-switch${item.is_requestable !== false ? ' is-on' : ''}`}
+														disabled={isSaving}
+														onClick={() => saveRequestable([item], item.is_requestable === false)}
+													>
+														<span className="tafi-requestable-switch-track" aria-hidden="true"><span /></span>
+														{item.is_requestable !== false ? 'On' : 'Off'}
+													</button>
+													{item.is_visible_to_branches === false && (
+														<span className="tafi-inventory-supplier-unlisted" title="Hidden items never show to branches, even when requests are on.">
+															Hidden from branches
 														</span>
 													)}
 												</td>

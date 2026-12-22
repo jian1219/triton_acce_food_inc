@@ -24825,3 +24825,101 @@ button.bei-chip.is-action:hover { background: rgba(255, 255, 255, 0.18); }
   font-weight: 700;
   white-space: nowrap;
 }
+
+/* TAFI Inventory: which items branches can order in Request Stock */
+.tafi-requestable-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin: 4px 0 12px;
+  padding: 10px 14px;
+  border: 1px solid #b9dcd6;
+  border-radius: 12px;
+  background: #f0f9f7;
+  color: #134e4a;
+  font-size: 0.86rem;
+}
+
+.tafi-requestable-bar p {
+  margin: 0;
+}
+
+.tafi-requestable-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tafi-requestable-bar-actions button {
+  padding: 6px 12px;
+  border: 1px solid #0f766e;
+  border-radius: 8px;
+  background: #fff;
+  color: #115e59;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tafi-requestable-bar-actions button:first-child {
+  background: #0f766e;
+  color: #fff;
+}
+
+.tafi-requestable-bar-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.tafi-requestable-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: #64748b;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tafi-requestable-switch:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.tafi-requestable-switch-track {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  border-radius: 999px;
+  background: #cbd5e1;
+  transition: background 0.15s ease;
+}
+
+.tafi-requestable-switch-track > span {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.3);
+  transition: transform 0.15s ease;
+}
+
+.tafi-requestable-switch.is-on {
+  color: #0f766e;
+}
+
+.tafi-requestable-switch.is-on .tafi-requestable-switch-track {
+  background: #0f766e;
+}
+
+.tafi-requestable-switch.is-on .tafi-requestable-switch-track > span {
+  transform: translateX(16px);
+}

@@ -730,6 +730,22 @@ export async function setTafiAdminInventoryBranchVisibility(sessionToken, invent
   }
 }
 
+export async function setTafiAdminInventoryRequestable(sessionToken, inventoryIds, isRequestable) {
+  try {
+    const supabaseClient = await getSupabaseClient()
+    return await supabaseClient.rpc('tafi_admin_set_inventory_requestable', {
+      p_session_token: sessionToken,
+      p_inventory_ids: inventoryIds,
+      p_is_requestable: isRequestable
+    })
+  } catch (error) {
+    return {
+      data: null,
+      error: error instanceof Error ? error : new Error('Unable to update which items branches can request.')
+    }
+  }
+}
+
 export async function createTafiAdminInventoryInformation(sessionToken, item) {
   try {
     const supabaseClient = await getSupabaseClient()

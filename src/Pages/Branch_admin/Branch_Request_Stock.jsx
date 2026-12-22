@@ -199,7 +199,8 @@ const loadRequestData = async (sessionToken) => {
 		listBranchStockDeliveries(sessionToken)
 	])
 	return {
-		stockItems: stockResult.data ?? [],
+		// TAFI chooses which items can be ordered (TAFI Inventory -> "Branches can request").
+		stockItems: (stockResult.data ?? []).filter((item) => item.is_requestable !== false),
 		requests: requestResult.data ?? [],
 		deliveries: deliveryResult.data ?? [],
 		error: stockResult.error ?? requestResult.error ?? deliveryResult.error
