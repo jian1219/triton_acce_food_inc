@@ -3,6 +3,7 @@ import {
 	AlertTriangle,
 	ArrowUpRight,
 	CalendarDays,
+	Camera,
 	CheckCircle2,
 	Moon,
 	Receipt,
@@ -47,6 +48,14 @@ const dailySections = [
 		help: 'Cash Disbursement Journal',
 		tab: 'Cash Disbursement Journal',
 		icon: WalletCards
+	},
+	{
+		key: 'Order slips',
+		label: 'Order slips',
+		help: 'Photos of the day\'s order slips',
+		tab: null,
+		hint: 'Upload in the Branch Admin phone app → Slips',
+		icon: Camera
 	}
 ]
 
@@ -278,8 +287,8 @@ export default function BranchMissingDailyInputs({
 					</h2>
 					<p className="mt-1 text-sm text-slate-600">
 						{isAllDone
-							? `Attendance, sales, deposit and expenses are recorded for the last 30 days, through ${formatDate(dateRange.endDate)}.`
-							: `Every day the branch is open needs Attendance, Sales, a Bank deposit and Expenses. These are the days from ${formatDate(dateRange.startDate)} to ${formatDate(dateRange.endDate)} that still have something missing.`}
+							? `Attendance, sales, deposit, expenses and order slips are recorded for the last 30 days, through ${formatDate(dateRange.endDate)}.`
+							: `Every day the branch is open needs Attendance, Sales, a Bank deposit, Expenses and Order slip photos (order slips are checked from Dec 20, 2026). These are the days from ${formatDate(dateRange.startDate)} to ${formatDate(dateRange.endDate)} that still have something missing.`}
 					</p>
 				</div>
 			</div>
@@ -309,7 +318,7 @@ export default function BranchMissingDailyInputs({
 				{actionNotice && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">{actionNotice}</p>}
 
 				{!hasError && (
-					<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+					<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
 						{dailySections.map((section) => {
 							const Icon = section.icon
 							const count = sectionCounts[section.key] ?? 0
@@ -359,7 +368,10 @@ export default function BranchMissingDailyInputs({
 											>
 												{isSelected ? 'Show all days' : 'Show the days'}
 											</button>
-											{onNavigate && (
+											{section.hint && (
+												<p className="w-full text-xs font-medium text-slate-600">{section.hint}</p>
+											)}
+											{onNavigate && section.tab && (
 												<button
 													type="button"
 													onClick={() => onNavigate(section.tab)}
@@ -416,7 +428,7 @@ export default function BranchMissingDailyInputs({
 										{(alert.missing_inputs ?? []).map((key) => {
 											const section = sectionByKey[key]
 											const label = section?.label ?? key
-											return onNavigate && section ? (
+											return onNavigate && section?.tab ? (
 												<button
 													key={key}
 													type="button"
@@ -427,7 +439,7 @@ export default function BranchMissingDailyInputs({
 													{label} <ArrowUpRight className="size-3" aria-hidden="true" />
 												</button>
 											) : (
-												<span key={key} className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">
+												<span key={key} title={section?.hint} className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">
 													{label}
 												</span>
 											)
@@ -450,7 +462,7 @@ export default function BranchMissingDailyInputs({
 						</ul>
 						{!isTafiAdmin && (
 							<p className="mt-2 text-xs text-slate-500">
-								Use <strong>Branch was closed</strong> only for days with no operation. If the branch was open, tap a missing item to enter it.
+								Use <strong>Branch was closed</strong> only for days with no operation. If the branch was open, tap a missing item to enter it. Order slip photos are uploaded from the Branch Admin phone app.
 							</p>
 						)}
 					</div>

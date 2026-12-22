@@ -41,18 +41,18 @@ export default function BranchOverview({ branchAdmin, onNavigate }) {
 
   return (
     <div className="space-y-6">
-      <section className="relative overflow-hidden rounded-2xl bg-slate-950 px-6 py-7 text-white sm:px-8">
-        <div className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full bg-amber-400/20 blur-3xl" />
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-teal-900 via-teal-800 to-teal-700 px-6 py-7 text-white sm:px-8">
+        <div className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full bg-teal-300/25 blur-3xl" />
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_1px_1px,rgba(255,255,255,0.07)_1px,transparent_0)] bg-[size:22px_22px]" />
         <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-amber-300">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-teal-100">
               {branchAdmin?.branch_name || 'Your branch'} · {todayLabel()}
             </p>
             <h2 className="mt-2 text-2xl font-semibold tracking-tight !text-white sm:text-3xl">
               {greeting()}{firstName ? `, ${firstName}` : ''}.
             </h2>
-            <p className="mt-1 max-w-xl text-sm text-slate-400">
+            <p className="mt-1 max-w-xl text-sm text-teal-50/80">
               Start with the daily check below, then use the shortcuts for today&apos;s work.
             </p>
           </div>
@@ -64,7 +64,7 @@ export default function BranchOverview({ branchAdmin, onNavigate }) {
               className={
                 missingDays > 0
                   ? 'inline-flex items-center gap-3 self-start rounded-xl bg-amber-400 px-4 py-3 text-left text-slate-950 shadow-lg shadow-amber-500/20 transition hover:bg-amber-300 lg:self-auto'
-                  : 'inline-flex items-center gap-3 self-start rounded-xl bg-emerald-500/15 px-4 py-3 text-left text-emerald-200 ring-1 ring-emerald-400/30 lg:self-auto'
+                  : 'inline-flex items-center gap-3 self-start rounded-xl bg-white/10 px-4 py-3 text-left text-white ring-1 ring-white/25 lg:self-auto'
               }
             >
               {missingDays > 0
@@ -76,7 +76,7 @@ export default function BranchOverview({ branchAdmin, onNavigate }) {
                     ? `${missingDays} ${missingDays === 1 ? 'day needs' : 'days need'} your records`
                     : 'Daily records complete'}
                 </span>
-                <span className={missingDays > 0 ? 'block text-xs text-slate-800' : 'block text-xs text-emerald-300/80'}>
+                <span className={missingDays > 0 ? 'block text-xs text-slate-800' : 'block text-xs text-teal-100/80'}>
                   {missingDays > 0 ? 'Read the daily check' : 'Last 30 days are all filled in'}
                 </span>
               </span>
@@ -92,16 +92,16 @@ export default function BranchOverview({ branchAdmin, onNavigate }) {
                 key={name}
                 type="button"
                 onClick={() => onNavigate(name)}
-                className="group flex items-center gap-3 rounded-xl bg-white/[0.06] p-3 text-left ring-1 ring-white/10 transition hover:bg-white/10 hover:ring-amber-400/40"
+                className="group flex items-center gap-3 rounded-xl bg-white/[0.06] p-3 text-left ring-1 ring-white/10 transition hover:bg-white/15 hover:ring-white/40"
               >
-                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-amber-400 text-slate-950">
+                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-white text-teal-800">
                   <Icon className="size-5" aria-hidden="true" />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold">{label}</span>
-                  <span className="block truncate text-xs text-slate-400">{text}</span>
+                  <span className="block truncate text-xs text-teal-100/80">{text}</span>
                 </span>
-                <ArrowUpRight className="size-4 text-slate-500 transition group-hover:text-amber-300" aria-hidden="true" />
+                <ArrowUpRight className="size-4 text-teal-200/70 transition group-hover:text-white" aria-hidden="true" />
               </button>
             ))}
           </div>
