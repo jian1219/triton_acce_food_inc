@@ -237,6 +237,29 @@ export function findFaceMatch(human, embedding, templates) {
   return { ...best, margin: runnerUp ? best.similarity - runnerUp.similarity : 1 }
 }
 
+// One live camera frame is noisier than the average of several (blur, blinks, small turns), so
+// each frame only has to point at the same person with this looser bar. The strict rule above
+// (findFaceMatch) still decides on the averaged face before anything is recorded, so a wrong
+// person is kept out just as before; this only stops good matches from restarting over one
+// weak frame.
+export const FACE_FRAME_MIN_SIMILARITY = 0.38
+export const FACE_FRAME_MIN_MARGIN = 0.03
+
+export function findFrameCandidate(human, embedding, templates) {
+  const matches = rankFaceMatches(human, embedding, templates)
+  const best = matches[0]
+  const runnerUp = matches[1]
+  if (
+    !best
+    || !Number.isFinite(best.similarity)
+    || best.similarity < FACE_FRAME_MIN_SIMILARITY
+    || (runnerUp && best.similarity - runnerUp.similarity < FACE_FRAME_MIN_MARGIN)
+  ) {
+    return null
+  }
+  return { ...best, margin: runnerUp ? best.similarity - runnerUp.similarity : 1 }
+}
+
 function normalizeEmbedding(embedding) {
   if (embedding.some((value) => !Number.isFinite(value))) {
     throw new Error('The face model returned an invalid template.')

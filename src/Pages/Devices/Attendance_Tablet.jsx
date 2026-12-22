@@ -8,7 +8,7 @@ import { QrGate, ScanQrButton } from '../../components/QrSignIn'
 import { BrandMark, Button, cx } from '../../components/ui'
 import { useAuth } from '../../lib/auth'
 import { writeWorkspace } from '../../lib/session'
-import { combineFaceEmbeddings, findFaceMatch } from '../../lib/localFaceRecognition'
+import { combineFaceEmbeddings, findFaceMatch, findFrameCandidate } from '../../lib/localFaceRecognition'
 import ManagerDrawer from './attendance/ManagerDrawer'
 import { ENROLL_STEPS, captureEnrollment, useFaceCamera } from './attendance/faceCapture'
 import { NEXT_TEXT, RESULT_TEXT, STATUS_TEXT, beep, manilaTime, manilaToday, tabletApi } from './attendance/tabletApi'
@@ -507,9 +507,16 @@ function AttendanceKiosk({ workspace }) {
     return () => window.clearTimeout(timer)
   }, [result])
 
+  // Strict match: decides who is recorded (the averaged face, or a single tap-to-scan frame).
   const matchFrame = useCallback((frame) => {
     if (!frame?.embedding || !camera.humanRef.current) return null
     return findFaceMatch(camera.humanRef.current, frame.embedding, templates)
+  }, [camera.humanRef, templates])
+  // Looser per-frame check while frames are gathered: each frame only has to point at the same
+  // person; matchFrame on their average still decides.
+  const frameCandidate = useCallback((frame) => {
+    if (!frame?.embedding || !camera.humanRef.current) return null
+    return findFrameCandidate(camera.humanRef.current, frame.embedding, templates)
   }, [camera.humanRef, templates])
 
   // Place the face box over the video (object-fit: cover), in the video's own mirrored layer.
@@ -569,7 +576,7 @@ function AttendanceKiosk({ workspace }) {
           lastMatch.current = { code: null, count: 0, misses: lastMatch.current.misses, embeddings: [] }
           setHint('Look straight at the camera')
         } else if (canMatch) {
-          const match = matchFrame(frame)
+          const match = frameCandidate(frame)
           if (!match) {
             lastMatch.current = { code: null, count: 0, misses: lastMatch.current.misses + 1, embeddings: [] }
             setHint(lastMatch.current.misses >= 4 ? 'Face not recognized — ask the manager to enroll you' : 'Hold still…')
@@ -609,7 +616,7 @@ function AttendanceKiosk({ workspace }) {
       alive = false
       window.clearTimeout(timer)
     }
-  }, [scanning, enroll, read, readPresence, placeBox, settings.autoScan, result, locked, templates.length, matchFrame, punch, rosterByCode])
+  }, [scanning, enroll, read, readPresence, placeBox, settings.autoScan, result, locked, templates.length, matchFrame, frameCandidate, punch, rosterByCode])
 
   const scanNow = async () => {
     if (busyRef.current) return

@@ -8,7 +8,8 @@ import { LIVE } from '../../lib/liveUpdates'
 import { useLoad } from '../Employee_Account/employeeUi'
 import { ENROLL_STEPS, captureEnrollment, useFaceCamera } from '../Devices/attendance/faceCapture'
 import {
-  FACE_MATCH_MIN_MARGIN, FACE_MATCH_MIN_SIMILARITY, combineFaceEmbeddings, findFaceMatch, rankFaceMatches,
+  FACE_FRAME_MIN_SIMILARITY, FACE_MATCH_MIN_MARGIN, FACE_MATCH_MIN_SIMILARITY, combineFaceEmbeddings, findFaceMatch,
+  findFrameCandidate, rankFaceMatches,
 } from '../../lib/localFaceRecognition'
 
 /*
@@ -48,6 +49,8 @@ const MIN_FACE_WIDTH = 0.16
 // agreeing frames are averaged before the final match.
 const MAX_MATCH_YAW = 0.35
 const CONFIRM_FRAMES = 3
+// The tablet says "Face not recognized" after this many frames in a row that match nobody.
+const MISS_FRAMES = 4
 const percent = (value) => `${Math.round((value ?? 0) * 100)}%`
 const wait = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms))
 const initialsOf = (name = '') => name.replace(/,/g, ' ').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase()
@@ -436,7 +439,9 @@ function CheckFace({ branch, onClose }) {
   const frameRef = useRef(null)
   const boxRef = useRef(null)
   const [hint, setHint] = useState('')
-  const [outcome, setOutcome] = useState(null) // { match, ranks } after a check
+  // After a check: { match, ranks, kind } — kind 'frames' when single frames never matched
+  // (the tablet would keep saying "Hold still…"), 'final' when the averaged face decided.
+  const [outcome, setOutcome] = useState(null)
   const mirror = facing === 'user'
   const templates = useMemo(() => faces.data ?? [], [faces.data])
   const byCode = useMemo(() => new Map((people.data ?? []).map((e) => [e.employee_code, e])), [people.data])
@@ -464,8 +469,10 @@ function CheckFace({ branch, onClose }) {
     el.style.height = `${box.height * dh}px`
   }, [videoRef])
 
-  // Live loop like the tablet: quick face finder until one face is close, then full reads; a few
-  // straight frames are averaged and matched once.
+  // The tablet's own loop: quick face finder until one face is close, then full reads. Each frame
+  // must point at the same person (findFrameCandidate), CONFIRM_FRAMES in a row, and then their
+  // average must pass the strict match (findFaceMatch). So "Recognized" here means the tablet
+  // would time them in, not only that an averaged face is close enough.
   const checking = status === 'ready' && !outcome && faces.data && templates.length > 0
   useEffect(() => {
     if (!checking) return undefined
@@ -473,6 +480,18 @@ function CheckFace({ branch, onClose }) {
     let timer
     let closeFace = false
     let embeddings = []
+    let streakCode = null
+    let missed = []
+    const finish = (embeddingList, kind) => {
+      const fused = combineFaceEmbeddings(embeddingList)
+      const human = humanRef.current
+      placeBox(null)
+      navigator.vibrate?.(40)
+      const ranks = rankFaceMatches(human, fused, templates)
+      // Like the tablet: the averaged face must name the same person the frames agreed on.
+      const match = kind === 'final' ? findFaceMatch(human, fused, templates) : null
+      setOutcome({ match: match?.employeeCode === streakCode ? match : null, ranks, kind })
+    }
     const tick = async () => {
       if (!alive) return
       let delay = 300
@@ -484,6 +503,7 @@ function CheckFace({ branch, onClose }) {
         if (frame?.count) delay = 120
         if (!frame || frame.count === 0) {
           embeddings = []
+          missed = []
           setHint('Point the camera at a face')
         } else if (frame.count > 1) {
           embeddings = []
@@ -497,16 +517,25 @@ function CheckFace({ branch, onClose }) {
           embeddings = []
           setHint('Look straight at the camera')
         } else {
-          embeddings = [...embeddings, frame.embedding]
-          setHint('Hold still…')
-          if (embeddings.length >= CONFIRM_FRAMES) {
-            const fused = combineFaceEmbeddings(embeddings)
+          const candidate = findFrameCandidate(humanRef.current, frame.embedding, templates)
+          if (!candidate) {
             embeddings = []
-            const human = humanRef.current
-            placeBox(null)
-            navigator.vibrate?.(40)
-            setOutcome({ match: findFaceMatch(human, fused, templates), ranks: rankFaceMatches(human, fused, templates) })
-            return
+            streakCode = null
+            missed = [...missed, frame.embedding]
+            setHint('Hold still…')
+            if (missed.length >= MISS_FRAMES) {
+              finish(missed, 'frames')
+              return
+            }
+          } else {
+            missed = []
+            embeddings = [...(candidate.employeeCode === streakCode ? embeddings : []), frame.embedding]
+            streakCode = candidate.employeeCode
+            setHint('Hold still…')
+            if (embeddings.length >= CONFIRM_FRAMES) {
+              finish(embeddings, 'final')
+              return
+            }
           }
         }
       } catch {
@@ -533,8 +562,10 @@ function CheckFace({ branch, onClose }) {
   let why = ''
   if (outcome && !outcome.match) {
     if (!top) why = 'No enrolled face to compare with.'
+    else if (outcome.kind === 'frames') why = `The camera frames did not clearly point at anyone (closest: ${person(top.employeeCode)?.employee_name ?? top.employeeCode} at ${percent(top.similarity)}; each frame needs ${percent(FACE_FRAME_MIN_SIMILARITY)} and a clear lead). The tablet would keep saying "Hold still…". Try better light, or enroll a second look with the camera used for attendance.`
     else if (top.similarity < FACE_MATCH_MIN_SIMILARITY) why = `Closest is ${person(top.employeeCode)?.employee_name ?? top.employeeCode} at ${percent(top.similarity)}; the tablet needs ${percent(FACE_MATCH_MIN_SIMILARITY)}. If this is them, enroll their face again in better light.`
     else if (second && top.similarity - second.similarity < FACE_MATCH_MIN_MARGIN) why = `Too close to call: ${person(top.employeeCode)?.employee_name ?? top.employeeCode} ${percent(top.similarity)} and ${person(second.employeeCode)?.employee_name ?? second.employeeCode} ${percent(second.similarity)}. Enroll the right person again so the tablet can tell them apart.`
+    else why = 'The camera frames and the averaged face pointed at different people, so the tablet would not time anyone in. Hold still in good light and check again.'
   }
   const matched = outcome?.match ? person(outcome.match.employeeCode) : null
 
