@@ -22,6 +22,7 @@ const accountTitles = [
   'Inventory - Produce',
   'Inventory - Dry Goods',
   'Inventory - Dairy and Chilled Items',
+  'Inventory - Spices and Condiments',
   'Inventory - Packaging Materials',
   'Inventory - Beverages',
   'Inventory - Kitchen Supplies',
