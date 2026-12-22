@@ -20872,6 +20872,22 @@ fieldset.employee-emergency-contact-box {
   font-weight: 800;
 }
 
+.branch-cdj-month-total td {
+  border-top: 2px solid #cbd5e1;
+  border-bottom: 2px solid #cbd5e1;
+  background: #eef2f7;
+  color: #0f172a;
+  font-weight: 800;
+}
+
+.finance-skin .branch-cdj-month-total td {
+  border-top: 2px solid #b9d4c8;
+  border-bottom: 2px solid #b9d4c8;
+  background: #e9f3ee !important;
+  color: #17363a;
+  font-weight: 900;
+}
+
 .finance-skin .branch-cdj-grand-total td {
   position: sticky;
   bottom: 0;

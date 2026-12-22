@@ -100,6 +100,11 @@ const formatCurrency = (amount) => Number(amount).toLocaleString('en-PH', {
   minimumFractionDigits: 2
 })
 
+const formatMonth = (monthKey) => new Date(`${monthKey}-01T12:00:00`).toLocaleDateString(undefined, {
+  month: 'long',
+  year: 'numeric'
+})
+
 const getAmountInCents = (amount) => Math.round(Number(amount) * 100)
 const getAmountInputValue = (amount) => Number(amount).toFixed(2)
 
@@ -132,12 +137,22 @@ export default function AccountantTafiCDJ({
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [selectedMonth, setSelectedMonth] = useState(() => getManilaDateKey().slice(0, 7))
   const [selectedAccountTitle, setSelectedAccountTitle] = useState('')
+  const [periodMode, setPeriodMode] = useState('month')
+  const [selectedYear, setSelectedYear] = useState(() => getManilaDateKey().slice(0, 4))
   const hasEntryActions = !readOnly && (canEditEntries || canDeleteEntries)
   const currentDate = getManilaDateKey()
   const total = amountFields.reduce((sum, { name }) => sum + (Number(form[name]) || 0), 0)
+  const isYearView = periodMode === 'year'
+  const periodPrefix = isYearView ? selectedYear : selectedMonth
+  const periodLabel = isYearView ? `year ${selectedYear}` : 'selected month'
+  const yearOptions = useMemo(() => {
+    const years = new Set([getManilaDateKey().slice(0, 4), selectedYear])
+    entries.forEach((entry) => years.add(entry.date.slice(0, 4)))
+    return [...years].sort((yearA, yearB) => yearB.localeCompare(yearA))
+  }, [entries, selectedYear])
   const monthEntries = useMemo(
-    () => entries.filter((entry) => entry.date.startsWith(selectedMonth)),
-    [entries, selectedMonth]
+    () => entries.filter((entry) => entry.date.startsWith(periodPrefix)),
+    [entries, periodPrefix]
   )
   const filteredEntries = useMemo(
     () => selectedAccountTitle
@@ -164,6 +179,21 @@ export default function AccountantTafiCDJ({
         }), { cash: 0, bankTransfer: 0, gcash: 0, cwt: 0 })
       }))
   }, [filteredEntries])
+  const monthTotals = useMemo(() => {
+    const totals = new Map()
+    groupedEntries.forEach((group) => {
+      const monthKey = group.date.slice(0, 7)
+      const current = totals.get(monthKey) ?? { cash: 0, bankTransfer: 0, gcash: 0, cwt: 0, count: 0 }
+      totals.set(monthKey, {
+        cash: current.cash + group.totals.cash,
+        bankTransfer: current.bankTransfer + group.totals.bankTransfer,
+        gcash: current.gcash + group.totals.gcash,
+        cwt: current.cwt + group.totals.cwt,
+        count: current.count + group.entries.length
+      })
+    })
+    return totals
+  }, [groupedEntries])
   const grandTotals = useMemo(() => filteredEntries.reduce((totals, entry) => ({
     cash: totals.cash + getAmountInCents(entry.cash),
     bankTransfer: totals.bankTransfer + getAmountInCents(entry.bank_transfer),
@@ -499,13 +529,31 @@ export default function AccountantTafiCDJ({
             </select>
           </label>
           <label className="cash-advance-month-control">
-            <span>Journal month</span>
-            <input
-              type="month"
-              value={selectedMonth}
-              onChange={(event) => setSelectedMonth(event.target.value)}
-            />
+            <span>Show</span>
+            <select value={periodMode} onChange={(event) => setPeriodMode(event.target.value)}>
+              <option value="month">One month</option>
+              <option value="year">Whole year</option>
+            </select>
           </label>
+          {isYearView ? (
+            <label className="cash-advance-month-control">
+              <span>Journal year</span>
+              <select value={selectedYear} onChange={(event) => setSelectedYear(event.target.value)}>
+                {yearOptions.map((year) => (
+                  <option key={year} value={year}>{year}</option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <label className="cash-advance-month-control">
+              <span>Journal month</span>
+              <input
+                type="month"
+                value={selectedMonth}
+                onChange={(event) => setSelectedMonth(event.target.value)}
+              />
+            </label>
+          )}
         </div>
       </div>
       <div className="cash-advance-table-wrap" role="region" aria-label="TAFI Cash Disbursement Journal entries" tabIndex="0">
@@ -528,7 +576,11 @@ export default function AccountantTafiCDJ({
             </tr>
           </thead>
           <tbody>
-            {groupedEntries.map((group) => (
+            {groupedEntries.map((group, groupIndex) => {
+              const monthKey = group.date.slice(0, 7)
+              const isLastOfMonth = groupedEntries[groupIndex + 1]?.date.slice(0, 7) !== monthKey
+              const monthTotal = monthTotals.get(monthKey)
+              return (
               <Fragment key={group.date}>
             {group.entries.map((entry, index) => (
               <tr key={entry.id}>
@@ -595,20 +647,38 @@ export default function AccountantTafiCDJ({
                 </td>
                 {hasEntryActions && <td />}
               </tr>
+              {isYearView && isLastOfMonth && monthTotal && (
+                <tr className="branch-cdj-month-total">
+                  <td colSpan={7}>
+                    Month total · {formatMonth(monthKey)} ({monthTotal.count} {monthTotal.count === 1 ? 'entry' : 'entries'})
+                  </td>
+                  <td>{formatCurrency(monthTotal.cash / 100)}</td>
+                  <td>{formatCurrency(monthTotal.bankTransfer / 100)}</td>
+                  <td>{formatCurrency(monthTotal.gcash / 100)}</td>
+                  <td>{formatCurrency(monthTotal.cwt / 100)}</td>
+                  <td>
+                    <strong>
+                      {formatCurrency((monthTotal.cash + monthTotal.bankTransfer + monthTotal.gcash + monthTotal.cwt) / 100)}
+                    </strong>
+                  </td>
+                  {hasEntryActions && <td />}
+                </tr>
+              )}
               </Fragment>
-            ))}
+              )
+            })}
             {status === 'ready' && filteredEntries.length === 0 && (
               <tr>
                 <td className="employee-empty-state" colSpan={hasEntryActions ? 13 : 12}>
                   {selectedAccountTitle
-                    ? `No ${selectedAccountTitle} entries for the selected month.`
-                    : 'No TAFI cash disbursement entries for the selected month.'}
+                    ? `No ${selectedAccountTitle} entries for the ${periodLabel}.`
+                    : `No TAFI cash disbursement entries for the ${periodLabel}.`}
                 </td>
               </tr>
             )}
             {filteredEntries.length > 0 && (
               <tr className="branch-cdj-grand-total">
-                <td colSpan={7}>Month total</td>
+                <td colSpan={7}>{isYearView ? `Year total · ${selectedYear}` : 'Month total'}</td>
                 <td>{formatCurrency(grandTotals.cash / 100)}</td>
                 <td>{formatCurrency(grandTotals.bankTransfer / 100)}</td>
                 <td>{formatCurrency(grandTotals.gcash / 100)}</td>
