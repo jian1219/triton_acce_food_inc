@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Check, Download, Eye, Hash, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react'
+import { Check, Download, Eye, Hash, Pencil, Plus, Printer, RefreshCw, Trash2, X } from 'lucide-react'
 import FormModal from '../../components/FormModal'
 import { useConfirm } from '../../lib/ConfirmationContext'
 import {
@@ -27,6 +27,7 @@ import {
 import { StatusBadge, formatQuantity, missingQuantity } from '../../lib/stockFlow'
 import { downloadTafiStockRequestHoitf } from './tafiStockRequestHoitfExport'
 import TafiHoitfView from './TafiHoitfView'
+import { downloadTafiHoitfPdf } from './tafiHoitfPdf'
 import { downloadTafiAdminStockRequestXlsx } from './tafiAdminStockRequestXlsxExport'
 import { downloadTafiAdminStockRequestPdf } from './tafiAdminStockRequestPdfExport'
 import { withoutHeadOffice } from '../../lib/branches'
@@ -275,6 +276,7 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 	const [isResettingPreparation, setIsResettingPreparation] = useState(false)
 	const [isCompletingPreparation, setIsCompletingPreparation] = useState(false)
 	const [isDownloadingHoitf, setIsDownloadingHoitf] = useState(false)
+	const [hoitfDownloadFormat, setHoitfDownloadFormat] = useState('')
 	const [downloadingRequest, setDownloadingRequest] = useState(null)
 	const [removingRequestedStockInventoryId, setRemovingRequestedStockInventoryId] = useState('')
 	const [removingPreparationItemId, setRemovingPreparationItemId] = useState('')
@@ -1324,23 +1326,26 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 		)
 	}
 
-	const handleDownloadPreparedHoitf = async () => {
+	const handleDownloadPreparedHoitf = async (format = 'xlsx') => {
 		if (!preparationId || !activePreparationRequests.length || !preparationItems.length
 			|| isDownloadingHoitf || isLoadingPreparationItems || isCompletingPreparation
 			|| isResettingPreparation) return
 
 		setIsDownloadingHoitf(true)
+		setHoitfDownloadFormat(format)
 		setErrorMessage('')
 		setNotice('')
 		try {
 			const hoitfNumber = preparationHoitfNumber
 				|| await ensurePreparationHoitfNumber(preparationId)
 			if (!hoitfNumber) return
-			const fileName = await downloadTafiStockRequestHoitf(
-				preparationItems,
-				activePreparationRequests[0]?.branch_name,
-				hoitfNumber
-			)
+			const fileName = format === 'pdf'
+				? await downloadTafiHoitfPdf(preparationItems, activePreparationRequests[0]?.branch_name, hoitfNumber)
+				: await downloadTafiStockRequestHoitf(
+					preparationItems,
+					activePreparationRequests[0]?.branch_name,
+					hoitfNumber
+				)
 			setNotice(isPreparationComplete
 				? `Downloaded ${fileName}. This file is a preview; click Mark Delivered separately to deduct barcode stock.`
 				: `Downloaded ${fileName} as a partial preview. It includes only prepared items; unprepared requests are not included. Prepare all requested quantities before marking delivered.`)
@@ -1353,18 +1358,21 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 		}
 	}
 
-	const handleDownloadHoitfRecord = async (record) => {
+	const handleDownloadHoitfRecord = async (record, format = 'xlsx') => {
 		if (!record.items.length || downloadingHoitfRecordId) return
 
 		setDownloadingHoitfRecordId(record.preparationId)
+		setHoitfDownloadFormat(format)
 		setErrorMessage('')
 		setNotice('')
 		try {
-			const fileName = await downloadTafiStockRequestHoitf(
-				record.items,
-				record.branchName,
-				record.hoitfNumber
-			)
+			const fileName = format === 'pdf'
+				? await downloadTafiHoitfPdf(record.items, record.branchName, record.hoitfNumber, record.assignedAt)
+				: await downloadTafiStockRequestHoitf(
+					record.items,
+					record.branchName,
+					record.hoitfNumber
+				)
 			setNotice(`Downloaded ${fileName}.`)
 		} catch (downloadError) {
 			setErrorMessage(downloadError instanceof Error
@@ -2007,6 +2015,7 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 							record={viewingHoitfRecord}
 							onClose={() => setViewingHoitfNumber('')}
 							onDownload={() => handleDownloadHoitfRecord(viewingHoitfRecord)}
+							onDownloadPdf={() => handleDownloadHoitfRecord(viewingHoitfRecord, 'pdf')}
 							isDownloading={downloadingHoitfRecordId === viewingHoitfRecord.preparationId}
 						/>
 					)}
@@ -2051,13 +2060,24 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 													<button
 														type="button"
 														className="accountant-inventory-add-toggle"
+														onClick={() => handleDownloadHoitfRecord(record, 'pdf')}
+														disabled={!record.items.length || Boolean(downloadingHoitfRecordId)}
+													>
+														<Printer size={15} aria-hidden="true" />
+														{downloadingHoitfRecordId === record.preparationId && hoitfDownloadFormat === 'pdf'
+															? 'Preparing PDF...'
+															: 'Print PDF'}
+													</button>
+													<button
+														type="button"
+														className="accountant-inventory-add-toggle"
 														onClick={() => handleDownloadHoitfRecord(record)}
 														disabled={!record.items.length || Boolean(downloadingHoitfRecordId)}
 													>
 														<Download size={15} aria-hidden="true" />
-														{downloadingHoitfRecordId === record.preparationId
+														{downloadingHoitfRecordId === record.preparationId && hoitfDownloadFormat !== 'pdf'
 															? 'Preparing file...'
-															: 'Download file'}
+															: 'Excel'}
 													</button>
 												</td>
 											</tr>
@@ -2646,11 +2666,21 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 								<button
 									type="button"
 									className="accountant-inventory-add-toggle"
-									onClick={handleDownloadPreparedHoitf}
+									onClick={() => handleDownloadPreparedHoitf('pdf')}
 									disabled={!activePreparationRequests.length || !preparationItems.length || isDownloadingHoitf
 										|| isCompletingPreparation || isLoadingPreparationItems || isResettingPreparation}
 								>
-									{isDownloadingHoitf ? 'Preparing HOITF XLSX...' : 'Download HOITF XLSX'}
+									<Printer size={15} aria-hidden="true" />
+									{isDownloadingHoitf && hoitfDownloadFormat === 'pdf' ? 'Preparing HOITF PDF...' : 'Print HOITF PDF'}
+								</button>
+								<button
+									type="button"
+									className="accountant-inventory-add-toggle"
+									onClick={() => handleDownloadPreparedHoitf('xlsx')}
+									disabled={!activePreparationRequests.length || !preparationItems.length || isDownloadingHoitf
+										|| isCompletingPreparation || isLoadingPreparationItems || isResettingPreparation}
+								>
+									{isDownloadingHoitf && hoitfDownloadFormat !== 'pdf' ? 'Preparing HOITF XLSX...' : 'Download HOITF XLSX'}
 								</button>
 								<button
 									type="button"
