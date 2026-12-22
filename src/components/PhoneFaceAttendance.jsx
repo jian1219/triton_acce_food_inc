@@ -11,8 +11,10 @@ import { cx } from './ui'
 // Face attendance from the phone (Employee, Branch Admin and Store Manager apps) for days when the
 // branch's attendance tablet is not used. The Super Admin turns it on per branch and sets its hours
 // (Super Admin > Phone attendance; migration 20261219120000_phone_face_attendance). The face is read
-// here, the database checks it against the person's own enrolled faces and records the punch with
-// the tablet's shift rules; a small photo is kept for the Super Admin.
+// here and, like Check face and the attendance tablet, the database compares it with every
+// employee of the branch and records the punch for whoever it clearly matches, with the tablet's
+// shift rules, whichever account the phone is signed in to (migration
+// 20261222100000_phone_face_attendance_identify). A small photo is kept for the Super Admin.
 
 async function rpc(fn, args) {
   const { data, error } = await supabase.rpc(fn, args)
@@ -57,7 +59,7 @@ function snapshotOf(video, { width = 240, height = 320, quality = 0.7 } = {}) {
   }
 }
 
-function FaceScan({ name, onDone, onClose }) {
+function FaceScan({ onDone, onClose }) {
   const camera = useFaceCamera({ facingMode: 'user' })
   const { videoRef, status, read, start } = camera
   const [hint, setHint] = useState('Starting the camera…')
@@ -113,7 +115,7 @@ function FaceScan({ name, onDone, onClose }) {
             let result
             try {
               result = await rpc('phone_face_attendance_punch', {
-                p_embedding: reading, p_photo_base64: photo, p_retry: true,
+                p_embedding: reading, p_photo_base64: photo, p_retry: true, p_identify: true,
               })
             } catch (err) {
               if (cancelled) return
@@ -131,7 +133,7 @@ function FaceScan({ name, onDone, onClose }) {
               continue
             }
             navigator.vibrate?.(60)
-            setOutcome({ result: result?.result, at: result?.recorded_at })
+            setOutcome({ result: result?.result, at: result?.recorded_at, name: result?.employee_name })
             setPhase('done')
             onDoneRef.current()
             return
@@ -142,11 +144,11 @@ function FaceScan({ name, onDone, onClose }) {
       if (!cancelled) {
         phaseRef.current = 'error'
         const score = best
-          ? ` Closest reading: ${percent(best.similarity)} (needs ${percent(best.needed ?? 0.45)}${Number(best.other_similarity) > 0 ? `, and clearly closer to you than anyone else (${percent(best.other_similarity)})` : ''}).`
+          ? ` Closest reading: ${percent(best.similarity)} (needs ${percent(best.needed ?? 0.45)}${Number(best.other_similarity) > 0 ? `, and at least 8 points ahead of the next closest person, who was at ${percent(best.other_similarity)}` : ''}).`
           : ''
         setOutcome({
           error: best
-            ? `Your face did not match.${score} Face a light (not a window behind you), take off a cap or mask, and try again. If it keeps failing, ask your manager to enroll a second look with this phone.`
+            ? `The face was not recognized.${score} Face a light (not a window behind you), take off a cap or mask, and try again. If it keeps failing, ask your manager to enroll that person again with this phone.`
             : 'Could not see your face clearly. Face the camera in good light and try again.',
         })
         setPhase('error')
@@ -196,7 +198,7 @@ function FaceScan({ name, onDone, onClose }) {
               <p className={cx('mt-3 text-xl font-semibold', phase === 'done' ? toneClass : 'text-rose-200')}>
                 {phase === 'done' ? text.title : 'Not recorded'}
               </p>
-              {phase === 'done' && name && <p className="mt-1 text-lg font-semibold text-white">{name}</p>}
+              {phase === 'done' && outcome?.name && <p className="mt-1 text-lg font-semibold text-white">{outcome.name}</p>}
               <p className="mt-2 text-sm text-slate-300">
                 {phase === 'done' ? (text.note ?? `Recorded at ${manilaTime(outcome.at)}.`) : outcome.error}
               </p>
@@ -223,10 +225,12 @@ export default function PhoneFaceAttendance() {
   const s = status.data
   if (!s?.enabled) return null
   const done = s.next === 'COMPLETE' || s.next === 'INVALID'
-  const canScan = s.open_now && s.enrolled && !done
+  // Anyone in the branch can scan on this phone (the face decides whose attendance it is), so
+  // the button only waits for the open hours.
+  const canScan = s.open_now
   const hours = `${clock(s.start_time)} – ${clock(s.end_time)}`
-  const sub = !s.enrolled ? 'Your face is not enrolled yet. Ask your manager.'
-    : !s.open_now ? `Works from ${hours} only`
+  const sub = !s.open_now ? `Works from ${hours} only`
+    : !s.enrolled ? `Scan any enrolled face · open ${hours}`
       : done ? (s.next === 'INVALID' ? 'Today needs TAFI Admin review' : 'All scans for today are done')
         : `${NEXT_TEXT[s.next] ?? 'Scan your face'} · open ${hours}`
 
@@ -249,7 +253,7 @@ export default function PhoneFaceAttendance() {
         </span>
         {canScan && <ChevronRight className="size-5 text-white/70" />}
       </button>
-      {scanning && <FaceScan name={s.employee_name} onDone={status.reload} onClose={() => setScanning(false)} />}
+      {scanning && <FaceScan onDone={status.reload} onClose={() => setScanning(false)} />}
     </div>
   )
 }
