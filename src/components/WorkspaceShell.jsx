@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, Clock3, ExternalLink, LogOut, Menu, Search, Star, X } from 'lucide-react'
 import { BrandMark, cx } from './ui'
 
 // Adds the Triton palette (see styles/workspace-theme.css) while a workspace is open,
-// including dialogs that render outside the page.
+// including dialogs that render outside the page. A layout effect: the palette is on before the
+// first paint, so the page does not flash its plain colours on a refresh.
 export function useWorkspaceTheme() {
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.classList.add('ws-theme')
     return () => document.documentElement.classList.remove('ws-theme')
   }, [])

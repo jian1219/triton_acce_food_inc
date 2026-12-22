@@ -124,13 +124,32 @@ export function useAuth() {
   return value
 }
 
+// Laptop dashboards have a light background; everything else (sign-in, devices, phone apps) a
+// dark one. The loader matches, so a refresh does not flash dark between light screens.
+const LIGHT_PATHS = ['/control', '/tafi-dashboard', '/branch-admin-dashboard', '/accountant-dashboard', '/guest-dashboard']
+const isLightScreen = () => typeof window !== 'undefined' && (
+  LIGHT_PATHS.some((path) => window.location.pathname.startsWith(path))
+  || (window.location.pathname.startsWith('/store-manager') && !window.matchMedia?.('(max-width: 767px)').matches)
+)
+// Shown only when loading takes longer than this: a quick refresh (session and files already
+// here) goes straight to the page instead of blinking a loading screen.
+const LOADER_DELAY_MS = 400
+
 export function FullScreenLoader({ label = 'Securing your session…' }) {
+  const [visible, setVisible] = useState(false)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setVisible(true), LOADER_DELAY_MS)
+    return () => window.clearTimeout(timer)
+  }, [])
+  const light = isLightScreen()
   return (
-    <div className="grid min-h-screen place-items-center bg-slate-950 text-slate-300">
-      <div className="flex flex-col items-center gap-4">
-        <span className="size-10 animate-spin rounded-full border-2 border-slate-700 border-t-amber-400" />
-        <p className="text-sm tracking-wide">{label}</p>
-      </div>
+    <div className={`grid min-h-screen place-items-center ${light ? 'bg-[#f5f9f8] text-slate-500' : 'bg-slate-950 text-slate-300'}`}>
+      {visible && (
+        <div className="flex flex-col items-center gap-4">
+          <span className={`size-10 animate-spin rounded-full border-2 ${light ? 'border-slate-200 border-t-brand-600' : 'border-slate-700 border-t-amber-400'}`} />
+          <p className="text-sm tracking-wide">{label}</p>
+        </div>
+      )}
     </div>
   )
 }
