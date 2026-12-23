@@ -23,7 +23,10 @@ import {
 	setTafiAdminNextHoitfNumber,
 	startTafiAdminStockRequestPreparation,
 	updateTafiAdminStockRequestPreparationQuantity,
-	listTafiAdminBranchAdminNames
+	listTafiAdminBranchAdminNames,
+	listTafiAdminStockInScans,
+	addTafiAdminHoitfDeliveredItem,
+	removeTafiAdminHoitfAddedItem
 } from '../../lib/supabase'
 import { StatusBadge, formatQuantity, missingQuantity } from '../../lib/stockFlow'
 import TafiHoitfView from './TafiHoitfView'
@@ -251,6 +254,10 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 	const [isSavingHoitfNumber, setIsSavingHoitfNumber] = useState(false)
 	const [downloadingHoitfRecordId, setDownloadingHoitfRecordId] = useState('')
 	const [viewingHoitfNumber, setViewingHoitfNumber] = useState('')
+	const [hoitfBarcodeOptions, setHoitfBarcodeOptions] = useState([])
+	const [isLoadingHoitfBarcodes, setIsLoadingHoitfBarcodes] = useState(false)
+	const [isSavingHoitfItem, setIsSavingHoitfItem] = useState(false)
+	const [removingHoitfItemId, setRemovingHoitfItemId] = useState('')
 	const [isLoadingPreparationHistory, setIsLoadingPreparationHistory] = useState(true)
 	const [isLoadingPreparationItems, setIsLoadingPreparationItems] = useState(false)
 	const [isAddPreparationItemFormOpen, setIsAddPreparationItemFormOpen] = useState(false)
@@ -531,6 +538,14 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 	const viewingHoitfRecord = viewingHoitfNumber
 		? hoitfRecords.find((record) => record.hoitfNumber === viewingHoitfNumber) ?? null
 		: null
+	// TAFI barcodes with stock, for adding delivered items to a delivered HOITF.
+	const loadHoitfBarcodeOptions = useCallback(async () => {
+		setIsLoadingHoitfBarcodes(true)
+		const { data, error } = await listTafiAdminStockInScans(sessionToken)
+		setIsLoadingHoitfBarcodes(false)
+		if (!error) setHoitfBarcodeOptions(data ?? [])
+		return error ?? null
+	}, [sessionToken])
 	const hoitfNumberSet = useMemo(() => new Set(hoitfRecords.map((record) => record.hoitfNumber)), [hoitfRecords])
 	const renderHoitfLink = (hoitfNumber, className) => (
 		hoitfNumber && hoitfNumberSet.has(hoitfNumber) ? (
@@ -1362,6 +1377,55 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 		}
 	}
 
+	const refreshAfterHoitfEdit = async () => {
+		await Promise.all([refreshHoitfNumbering(), loadRequests(), loadPreparationHistory(), loadHoitfBarcodeOptions()])
+	}
+
+	// Returns an error message for the form, or null when added.
+	const handleAddHoitfDeliveredItem = async (record, { barcode, quantity, note, option }) => {
+		const accepted = await confirm({
+			title: `Add to HOITF ${record.hoitfNumber}?`,
+			message: `${quantity} ${option.unit_of_measure} of ${option.stock_no} · ${option.item_description} will be taken out of TAFI stock and added to ${record.branchName}'s inventory as received.`,
+			confirmLabel: 'Add to HOITF'
+		})
+		if (!accepted) return null
+		setIsSavingHoitfItem(true)
+		setErrorMessage('')
+		setNotice('')
+		const { error } = await addTafiAdminHoitfDeliveredItem(sessionToken, {
+			preparationId: record.preparationId, barcode, quantity, note
+		})
+		if (error) {
+			setIsSavingHoitfItem(false)
+			return error.message
+		}
+		await refreshAfterHoitfEdit()
+		setIsSavingHoitfItem(false)
+		setNotice(`${option.stock_no} added to HOITF ${record.hoitfNumber}. TAFI stock and ${record.branchName}'s inventory are updated.`)
+		return null
+	}
+
+	const handleRemoveHoitfAddedItem = async (record, item) => {
+		const accepted = await confirm({
+			title: `Remove ${item.stock_no} from HOITF ${record.hoitfNumber}?`,
+			message: `${formatQuantity(item.quantity)} ${item.unit_of_measure} go back to TAFI stock and come off ${record.branchName}'s inventory.`,
+			confirmLabel: 'Remove line'
+		})
+		if (!accepted) return
+		setRemovingHoitfItemId(item.item_id)
+		setErrorMessage('')
+		setNotice('')
+		const { error } = await removeTafiAdminHoitfAddedItem(sessionToken, item.item_id)
+		if (error) {
+			setRemovingHoitfItemId('')
+			setErrorMessage(error.message)
+			return
+		}
+		await refreshAfterHoitfEdit()
+		setRemovingHoitfItemId('')
+		setNotice(`${item.stock_no} removed from HOITF ${record.hoitfNumber}.`)
+	}
+
 	const handleDownloadHoitfRecord = async (record) => {
 		if (!record.items.length || downloadingHoitfRecordId) return
 
@@ -2031,6 +2095,13 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 							onClose={() => setViewingHoitfNumber('')}
 							onDownloadPdf={() => handleDownloadHoitfRecord(viewingHoitfRecord)}
 							isDownloading={downloadingHoitfRecordId === viewingHoitfRecord.preparationId}
+							onAddItem={(values) => handleAddHoitfDeliveredItem(viewingHoitfRecord, values)}
+							onRemoveItem={(item) => handleRemoveHoitfAddedItem(viewingHoitfRecord, item)}
+							onStartAdd={loadHoitfBarcodeOptions}
+							barcodeOptions={hoitfBarcodeOptions}
+							isLoadingBarcodes={isLoadingHoitfBarcodes}
+							isSavingItem={isSavingHoitfItem}
+							removingItemId={removingHoitfItemId}
 						/>
 					)}
 					{hoitfNumberError && !isHoitfNumberFormOpen && (

@@ -7309,6 +7309,26 @@ export function receiveTafiAdminStock(sessionToken, { barcode, quantity, unitCos
   }, 'Unable to receive the stock.')
 }
 
+// A delivered HOITF: add an item that went out with the delivery but was not on the form.
+// Takes it out of TAFI stock (oldest batch first) and adds it to the branch's inventory.
+export function addTafiAdminHoitfDeliveredItem(sessionToken, { preparationId, barcode, quantity, note }) {
+  return callTafiStockRpc('tafi_admin_add_hoitf_delivered_item', {
+    p_session_token: sessionToken,
+    p_preparation_id: preparationId,
+    p_barcode: barcode,
+    p_quantity: quantity,
+    p_note: note || null,
+  }, 'Unable to add the item to the HOITF.')
+}
+
+// Undo an added line: stock goes back to TAFI and off the branch's inventory.
+export function removeTafiAdminHoitfAddedItem(sessionToken, itemId) {
+  return callTafiStockRpc('tafi_admin_remove_hoitf_added_item', {
+    p_session_token: sessionToken,
+    p_item_id: itemId,
+  }, 'Unable to remove the line from the HOITF.')
+}
+
 export function listTafiAdminStockBatches(sessionToken, includeEmpty = true) {
   return callTafiStockRpc('tafi_admin_list_stock_batches', {
     p_session_token: sessionToken, p_include_empty: includeEmpty,
