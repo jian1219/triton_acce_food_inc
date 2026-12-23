@@ -37,6 +37,27 @@ export const controlApi = {
   savePhoneAttendance: ({ branchId, enabled, startTime, endTime }) =>
     call('sa_save_phone_face_attendance', { p_branch_id: branchId, p_enabled: enabled, p_start_time: startTime, p_end_time: endTime }),
   workspaceHiddenPages: () => call('sa_list_workspace_hidden_pages'),
+  inventoryItems: () => call('sa_list_inventory_items'),
+  updateInventoryItem: ({ inventoryId, stockNo, category, itemDescription, unitOfMeasure, supplier, isVisibleToBranches, isRequestable }) =>
+    call('sa_update_inventory_item', {
+      p_inventory_id: inventoryId, p_stock_no: stockNo, p_category: category, p_item_description: itemDescription,
+      p_unit_of_measure: unitOfMeasure, p_supplier: supplier, p_is_visible_to_branches: isVisibleToBranches,
+      p_is_requestable: isRequestable,
+    }),
+  updateTafiStockLevels: (stockInventoryId, manualAvailable, reOrderLevel) =>
+    call('sa_update_tafi_stock_levels', { p_stock_inventory_id: stockInventoryId, p_manual_available: manualAvailable, p_re_order_level: reOrderLevel }),
+  tafiBarcodes: () => call('sa_list_tafi_barcodes'),
+  setTafiBarcodeCount: (barcode, count) => call('sa_set_tafi_barcode_count', { p_barcode: barcode, p_count: count }),
+  tafiStockBatches: (barcode) => call('sa_list_tafi_stock_batches', { p_barcode: barcode }),
+  updateTafiStockBatch: (batchId, unitCost, reference, note) =>
+    call('sa_update_tafi_stock_batch', { p_batch_id: batchId, p_unit_cost: unitCost, p_reference: reference, p_note: note }),
+  branchInventory: () => call('sa_list_branch_inventory'),
+  updateBranchInventory: ({ branchInventoryId, available, reOrderLevel, stockNo, category, itemDescription, unitOfMeasure }) =>
+    call('sa_update_branch_inventory', {
+      p_branch_inventory_id: branchInventoryId, p_available: available, p_re_order_level: reOrderLevel,
+      p_local_stock_no: stockNo ?? null, p_local_category: category ?? null,
+      p_local_item_description: itemDescription ?? null, p_local_unit_of_measure: unitOfMeasure ?? null,
+    }),
   setWorkspacePagesHidden: (workspace, pageNames, hidden) =>
     call('sa_set_workspace_pages_hidden', { p_workspace: workspace, p_page_names: pageNames, p_hidden: hidden }),
   managerFaceEnroll: () => call('sa_list_manager_face_enroll'),

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Activity, BadgeCheck, ChevronDown, Building2, Calculator, Camera, Check, Clock3, Copy, Crown, History, IdCard, KeyRound, LayoutDashboard, LogOut,
-  Menu, MonitorSmartphone, PanelLeft, Smartphone, Pencil, Plus, Power, QrCode, RefreshCw, ScanBarcode, ScanFace, Search, ShieldCheck, Store, UserCheck, Images,
+  Menu, MonitorSmartphone, Package, PanelLeft, Smartphone, Pencil, Plus, Power, QrCode, RefreshCw, ScanBarcode, ScanFace, Search, ShieldCheck, Store, UserCheck, Images,
   Trash2, UserRound, Users, Wand2, X,
 } from 'lucide-react'
 import {
@@ -21,6 +21,7 @@ import PhoneAttendance from './Phone_Attendance'
 import ShiftSchedules from './Shift_Schedules'
 import ManagerFaceEnroll from './Manager_Face_Enroll'
 import WorkspacePages from './Workspace_Pages'
+import InventoryEditor from './Inventory_Editor'
 
 const ROLE_META = {
   super_admin: { icon: Crown, tone: 'violet' },
@@ -59,6 +60,12 @@ const NAV_GROUPS = [
     ],
   },
   {
+    id: 'inventory', label: 'Inventory', icon: Package,
+    items: [
+      { id: 'inventory-editor', label: 'Inventory editor', icon: Package },
+    ],
+  },
+  {
     id: 'attendance', label: 'Attendance', icon: Clock3,
     items: [
       { id: 'scans', label: 'Attendance scans', icon: Camera },
@@ -93,6 +100,9 @@ const AUDIT_LABEL = {
   facial_punch_deleted: 'Attendance scan deleted', face_enrollment_requested: 'Face enrollment sent to tablet',
   face_enrollment_cancelled: 'Face enrollment cancelled', face_enrollment_deleted: 'Face enrollment deleted',
   login_code_created: 'QR sign-in code made', login_code_used: 'Signed in with QR code', login_code_revoked: 'QR sign-in code cancelled', face_enrolled_by_phone: 'Face enrolled with the phone app', camera_photo_deleted: 'Camera photo deleted', tablet_unlocked_by_qr: 'Attendance tablet unlocked by QR', phone_face_attendance: 'Face attendance from phone', phone_face_attendance_set: 'Phone attendance hours changed', attendance_shift_added: 'Shift added', attendance_shift_changed: 'Shift times changed', attendance_shift_removed: 'Shift removed', attendance_shifts_copied: 'Shifts copied to all branches', manager_face_enroll_set: 'Manager face enrollment turned on/off',
+  inventory_item_updated: 'Inventory item edited', tafi_stock_levels_updated: 'TAFI stock levels edited',
+  tafi_barcode_count_corrected: 'TAFI barcode count corrected', tafi_stock_batch_updated: 'TAFI stock batch edited',
+  branch_inventory_updated: 'Branch inventory edited',
 }
 
 function RoleBadge({ role }) {
@@ -964,6 +974,7 @@ export default function ControlCenter() {
           {section === 'enroll' && <RemoteEnrollment branches={data.branches} />}
           {section === 'manager-enroll' && <ManagerFaceEnroll />}
           {section === 'workspace-pages' && <WorkspacePages />}
+          {section === 'inventory-editor' && <InventoryEditor />}
           {section === 'qr' && <LoginQrCodes accounts={data.accounts} employees={data.employees} branches={data.branches} />}
 
           {section === 'sessions' && (
