@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, Clock3, ExternalLink, LogOut, Menu, Search, Star, X } from 'lucide-react'
 import { BrandMark, cx } from './ui'
+import useHiddenPages from '../lib/useHiddenPages'
 
 // Adds the Triton palette (see styles/workspace-theme.css) while a workspace is open,
 // including dialogs that render outside the page. A layout effect: the palette is on before the
@@ -118,7 +119,7 @@ export default function WorkspaceShell({
   contextSubtitle,
   person,
   overview,
-  groups,
+  groups: allGroups,
   activeName,
   onSelect,
   quickLinks = [],
@@ -128,6 +129,24 @@ export default function WorkspaceShell({
   children,
 }) {
   useWorkspaceTheme()
+  // Pages the Super Admin hid from this workspace are left out, and so is a group or section left empty.
+  const hiddenPages = useHiddenPages()
+  const groups = useMemo(() => {
+    if (!hiddenPages.length) return allGroups
+    const hidden = new Set(hiddenPages)
+    const keep = (items) => items.filter((item) => !hidden.has(item.name))
+    return allGroups
+      .map((g) => ({
+        ...g,
+        sections: g.sections?.map((section) => ({ ...section, items: keep(section.items) })).filter((section) => section.items.length),
+        items: keep(g.items),
+      }))
+      .filter((g) => g.items.length)
+  }, [allGroups, hiddenPages])
+  // Someone on a page that just got hidden goes back to the Overview.
+  useEffect(() => {
+    if (activeName !== overview.name && hiddenPages.includes(activeName)) onSelect(overview.name)
+  }, [activeName, hiddenPages, overview.name, onSelect])
   const searchRef = useRef(null)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(() => window.localStorage.getItem('triton-nav-collapsed') === '1')

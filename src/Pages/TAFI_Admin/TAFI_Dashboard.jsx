@@ -106,7 +106,7 @@ const group = (id, label, icon, sections) => ({
 	id, label, icon, sections, items: sections.flatMap((section) => section.items)
 })
 
-const navigationGroups = [
+export const navigationGroups = [
 	group('requests', 'Requests & Forms', FileSignature, [
 		{ id: 'requests-all', label: 'Approvals & History', items: [
 			page('requests-forms', 'Requests & Forms', FileSignature),

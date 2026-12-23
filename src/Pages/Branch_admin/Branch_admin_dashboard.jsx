@@ -167,7 +167,7 @@ const inventoryNavigationSections = [
   }
 ]
 
-const navigationGroups = [
+export const navigationGroups = [
   {
     id: 'employee-management',
     label: 'Employee Management',

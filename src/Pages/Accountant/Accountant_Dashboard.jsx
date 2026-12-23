@@ -35,7 +35,7 @@ const group = (id, label, icon, sections) => ({
 })
 
 const overviewPage = page('overview', 'Overview', LayoutDashboard)
-const navigationGroups = [
+export const navigationGroups = [
 	group('inventory', 'Inventory', Boxes, [
 		{ id: 'tafi-inventory', label: 'TAFI Inventory', items: [
 			page('inventory', 'Inventory Information', Package),
