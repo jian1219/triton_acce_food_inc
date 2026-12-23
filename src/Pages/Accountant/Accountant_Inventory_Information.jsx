@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Download, History, PackagePlus, Plus, X } from 'lucide-react'
+import { Download, History, PackagePlus, Pencil, Plus, X } from 'lucide-react'
 import FormModal from '../../components/FormModal'
 import {
 	createAccountantInventoryInformation,
 	listAccountantBranchStockInventory,
 	listAccountantInventoryInformation,
 	listAccountantManualStockInventoryHistory,
-	listAccountantTafiStockInventory
+	listAccountantTafiStockInventory,
+	updateAccountantInventoryInformation
 } from '../../lib/supabase'
 
 const emptyForm = {
@@ -40,6 +41,7 @@ export default function AccountantInventoryInformation({ sessionToken }) {
 	const [manualStockHistory, setManualStockHistory] = useState([])
 	const [branchStockItems, setBranchStockItems] = useState([])
 	const [isFormOpen, setIsFormOpen] = useState(false)
+	const [editingItemId, setEditingItemId] = useState(null)
 	const [isManualStockHistoryOpen, setIsManualStockHistoryOpen] = useState(false)
 	const [manualStockHistoryReloadVersion, setManualStockHistoryReloadVersion] = useState(0)
 	const [isManualStockHistoryLoading, setIsManualStockHistoryLoading] = useState(false)
@@ -203,7 +205,10 @@ export default function AccountantInventoryInformation({ sessionToken }) {
 		setErrorMessage('')
 		setNotice('')
 
-		const { error } = await createAccountantInventoryInformation(sessionToken, form)
+		const isEditing = Boolean(editingItemId)
+		const { error } = isEditing
+			? await updateAccountantInventoryInformation(sessionToken, editingItemId, form)
+			: await createAccountantInventoryInformation(sessionToken, form)
 		if (error) {
 			setIsSaving(false)
 			setErrorMessage(error.message)
@@ -215,6 +220,8 @@ export default function AccountantInventoryInformation({ sessionToken }) {
 		setIsSaving(false)
 		if (refreshError) {
 			setLoadError(true)
+			setEditingItemId(null)
+			setIsFormOpen(false)
 			setNotice('Inventory item saved, but the list could not be refreshed.')
 			setErrorMessage(refreshError.message)
 			return
@@ -223,12 +230,28 @@ export default function AccountantInventoryInformation({ sessionToken }) {
 		setLoadError(false)
 		setInventoryItems(data ?? [])
 		setIsFormOpen(false)
-		setNotice('Inventory item added successfully.')
+		setEditingItemId(null)
+		setNotice(isEditing ? 'Inventory item updated successfully.' : 'Inventory item added successfully.')
 	}
 
 	const toggleForm = () => {
 		setIsFormOpen((current) => !current)
+		setEditingItemId(null)
 		setForm(emptyForm)
+		setErrorMessage('')
+		setNotice('')
+	}
+
+	const editItem = (item) => {
+		setForm({
+			stockNo: item.stock_no ?? '',
+			category: item.category ?? '',
+			itemDescription: item.item_description ?? '',
+			unitOfMeasure: item.unit_of_measure ?? '',
+			supplier: item.supplier ?? ''
+		})
+		setEditingItemId(item.inventory_id)
+		setIsFormOpen(true)
 		setErrorMessage('')
 		setNotice('')
 	}
@@ -319,8 +342,8 @@ export default function AccountantInventoryInformation({ sessionToken }) {
 					</div>
 					<button
 						type="button"
-						className={`accountant-inventory-add-toggle${isFormOpen ? ' open' : ''}`}
-						aria-expanded={isFormOpen}
+						className={`accountant-inventory-add-toggle${isFormOpen && !editingItemId ? ' open' : ''}`}
+						aria-expanded={isFormOpen && !editingItemId}
 						disabled={isSaving}
 						onClick={toggleForm}
 					>
@@ -330,9 +353,11 @@ export default function AccountantInventoryInformation({ sessionToken }) {
 				</div>
 				{isFormOpen && (
 					<FormModal
-						title="Add inventory item"
-						subtitle="Enter the stock details to add an item to the inventory list."
-						icon={PackagePlus}
+						title={editingItemId ? 'Edit inventory item' : 'Add inventory item'}
+						subtitle={editingItemId
+							? 'Update the stock details for this inventory item.'
+							: 'Enter the stock details to add an item to the inventory list.'}
+						icon={editingItemId ? Pencil : PackagePlus}
 						busy={isSaving}
 						onClose={toggleForm}
 					>
@@ -361,7 +386,7 @@ export default function AccountantInventoryInformation({ sessionToken }) {
 							<div className="fm-actions">
 								<button type="button" onClick={toggleForm} disabled={isSaving}>Cancel</button>
 								<button type="submit" className="accountant-inventory-submit" disabled={isSaving}>
-									{isSaving ? 'Saving...' : 'Add inventory item'}
+									{isSaving ? 'Saving...' : editingItemId ? 'Save changes' : 'Add inventory item'}
 								</button>
 							</div>
 						</form>
@@ -408,6 +433,7 @@ export default function AccountantInventoryInformation({ sessionToken }) {
 									<th scope="col">Item Description</th>
 									<th scope="col">Unit of measure</th>
 									<th scope="col">Supplier</th>
+									<th scope="col">Actions</th>
 								</tr>
 							</thead>
 							<tbody>
@@ -418,6 +444,20 @@ export default function AccountantInventoryInformation({ sessionToken }) {
 										<td>{item.item_description}</td>
 										<td>{item.unit_of_measure}</td>
 										<td>{item.supplier}</td>
+										<td>
+											<div className="accountant-inventory-actions tafi-inventory-actions">
+												<button
+													type="button"
+													className="accountant-inventory-action tafi-inventory-icon-action"
+													aria-label={`Edit ${item.item_description}`}
+													title={`Edit ${item.item_description}`}
+													disabled={isSaving}
+													onClick={() => editItem(item)}
+												>
+													<Pencil size={15} aria-hidden="true" />
+												</button>
+											</div>
+										</td>
 									</tr>
 								))}
 							</tbody>

@@ -4314,6 +4314,26 @@ export async function createAccountantInventoryInformation(sessionToken, item) {
   }
 }
 
+export async function updateAccountantInventoryInformation(sessionToken, inventoryId, item) {
+  try {
+    const supabaseClient = await getSupabaseClient()
+    return await supabaseClient.rpc('accountant_update_inventory_information', {
+      p_session_token: sessionToken,
+      p_inventory_id: inventoryId,
+      p_stock_no: item.stockNo,
+      p_category: item.category,
+      p_item_description: item.itemDescription,
+      p_unit_of_measure: item.unitOfMeasure,
+      p_supplier: item.supplier
+    })
+  } catch (error) {
+    return {
+      data: null,
+      error: error instanceof Error ? error : new Error('Unable to update the inventory item.')
+    }
+  }
+}
+
 export async function verifyBranchAdminCredentials(email, password) {
   try {
     const supabaseClient = await getSupabaseClient()
