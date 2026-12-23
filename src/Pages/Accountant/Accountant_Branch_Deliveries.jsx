@@ -11,6 +11,7 @@ import {
 	missingQuantity
 } from '../../lib/stockFlow'
 import { withoutHeadOffice } from '../../lib/branches'
+import DeliveryCalendar from '../../components/DeliveryCalendar'
 
 // Read-only: every HOITF delivered to a branch, what the branch counted, and any missing items.
 export default function AccountantBranchDeliveries({ sessionToken }) {
@@ -82,6 +83,9 @@ export default function AccountantBranchDeliveries({ sessionToken }) {
 				</label>
 			</div>
 			{errorMessage && <p className="accountant-inventory-error" role="alert">{errorMessage}</p>}
+			{!isLoading && (
+				<DeliveryCalendar records={branchFilter ? records.filter((record) => record.branchName === branchFilter) : records} />
+			)}
 			{notice && <p className="accountant-inventory-notice" role="status">{notice}</p>}
 			{!isLoading && filtered.length > 0 && (
 				<div className="stock-flow-summary">
