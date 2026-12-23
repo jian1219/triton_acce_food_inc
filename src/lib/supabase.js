@@ -4944,6 +4944,12 @@ export function listBranchStockDeliveries(sessionToken) {
   }, 'Unable to load the HOITF records.')
 }
 
+export function listTafiAdminStockDeliveries(sessionToken) {
+  return callStockFlowRpc('tafi_admin_list_stock_deliveries', {
+    p_session_token: sessionToken
+  }, 'Unable to load the branch delivery records.')
+}
+
 export function listAccountantStockDeliveries(sessionToken) {
   return callStockFlowRpc('accountant_list_stock_deliveries', {
     p_session_token: sessionToken

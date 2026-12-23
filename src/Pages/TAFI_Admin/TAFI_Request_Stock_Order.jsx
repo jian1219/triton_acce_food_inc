@@ -27,6 +27,7 @@ import {
 } from '../../lib/supabase'
 import { StatusBadge, formatQuantity, missingQuantity } from '../../lib/stockFlow'
 import TafiHoitfView from './TafiHoitfView'
+import TafiDeliveryCalendar from './TafiDeliveryCalendar'
 import { downloadTafiHoitfPdf } from './tafiHoitfPdf'
 import { branchAdminFor } from '../../lib/branchFormInfo'
 import { downloadTafiAdminStockRequestPdf } from './tafiAdminStockRequestPdfExport'
@@ -1474,6 +1475,17 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 				>
 					Missing Items ({openDiscrepancies.length})
 				</button>
+				<button
+					type="button"
+					id="tafi-stock-calendar-tab"
+					className={`accountant-inventory-tab${activeTab === 'calendar' ? ' active' : ''}`}
+					role="tab"
+					aria-selected={activeTab === 'calendar'}
+					aria-controls="tafi-stock-calendar-panel"
+					onClick={() => setActiveTab('calendar')}
+				>
+					Delivery Calendar
+				</button>
 			</div>
 
 			<div
@@ -1634,6 +1646,16 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 				) : (
 					<p className="accountant-inventory-empty">No branch requests are waiting for review.</p>
 				)}
+			</div>
+
+			<div
+				id="tafi-stock-calendar-panel"
+				className="accountant-inventory-panel"
+				role="tabpanel"
+				aria-labelledby="tafi-stock-calendar-tab"
+				hidden={activeTab !== 'calendar'}
+			>
+				{activeTab === 'calendar' && <TafiDeliveryCalendar sessionToken={sessionToken} />}
 			</div>
 
 			<div
