@@ -70,8 +70,8 @@ function NavItem({ item, hint, activeName, collapsed, onSelect, pinned, onToggle
         )}
       >
         <Icon className={cx('size-[17px] shrink-0', active ? 'text-brand-600' : 'text-brand-200/70 group-hover/item:text-gold-300')} aria-hidden="true" />
-        <span className={cx('min-w-0 flex-1 truncate', collapsed && 'lg:hidden')}>{item.label}</span>
-        {hint && <span className={cx('truncate text-[11px]', active ? 'text-slate-500' : 'text-brand-200/70', collapsed && 'lg:hidden')}>{hint}</span>}
+        <span className={cx('min-w-0 flex-1 whitespace-normal break-words leading-snug', collapsed && 'lg:hidden')}>{item.label}</span>
+        {hint && <span className={cx('shrink-0 text-[11px]', active ? 'text-slate-500' : 'text-brand-200/70', collapsed && 'lg:hidden')}>{hint}</span>}
       </button>
       {onTogglePin && (
         <button
@@ -289,7 +289,7 @@ export default function WorkspaceShell({
                           <GroupIcon className="size-4" aria-hidden="true" />
                         </span>
                       )}
-                      <span className="min-w-0 flex-1 truncate text-left">{group.label}</span>
+                      <span className="min-w-0 flex-1 whitespace-normal break-words text-left leading-snug">{group.label}</span>
                       <span className="rounded-full bg-white/10 px-1.5 py-px text-[10px] font-semibold text-brand-100/80">{group.items.length}</span>
                       <ChevronDown className={cx('size-3.5 transition', open && 'rotate-180')} aria-hidden="true" />
                     </button>
@@ -320,7 +320,7 @@ export default function WorkspaceShell({
             {quickLinks.map(({ href, label, icon: Icon }) => (
               <a key={href} href={href} className="flex items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-medium text-brand-50 hover:bg-white/10 hover:text-white">
                 <Icon className="size-4 text-gold-400" aria-hidden="true" />
-                <span className={cx('flex-1 truncate', collapsed && 'lg:hidden')}>{label}</span>
+                <span className={cx('flex-1 whitespace-normal break-words leading-snug', collapsed && 'lg:hidden')}>{label}</span>
                 <ExternalLink className={cx('size-3 text-brand-200/70', collapsed && 'lg:hidden')} aria-hidden="true" />
               </a>
             ))}
