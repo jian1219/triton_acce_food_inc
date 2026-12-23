@@ -32,6 +32,8 @@ export default function AccountantInventoryInformation({ sessionToken }) {
 	const [branchStockCategory, setBranchStockCategory] = useState('')
 	const [tafiStockCategory, setTafiStockCategory] = useState('')
 	const [tafiStockSearch, setTafiStockSearch] = useState('')
+	const [inventorySearch, setInventorySearch] = useState('')
+	const [inventoryCategory, setInventoryCategory] = useState('')
 	const [form, setForm] = useState(emptyForm)
 	const [inventoryItems, setInventoryItems] = useState([])
 	const [tafiStockItems, setTafiStockItems] = useState([])
@@ -71,6 +73,24 @@ export default function AccountantInventoryInformation({ sessionToken }) {
 			.sort((a, b) => a.localeCompare(b)),
 		[branchStockBranch, selectableBranchStockItems]
 	)
+	const inventoryCategories = useMemo(
+		() => [...new Set(inventoryItems.map((item) => item.category).filter(Boolean))]
+			.sort((a, b) => a.localeCompare(b)),
+		[inventoryItems]
+	)
+	const filteredInventoryItems = useMemo(() => {
+		const query = inventorySearch.trim().toLocaleLowerCase()
+		return inventoryItems.filter((item) => (
+			(!inventoryCategory || item.category === inventoryCategory)
+			&& (!query || [
+				item.stock_no,
+				item.category,
+				item.item_description,
+				item.unit_of_measure,
+				item.supplier
+			].some((value) => String(value ?? '').toLocaleLowerCase().includes(query)))
+		))
+	}, [inventoryCategory, inventoryItems, inventorySearch])
 	const tafiStockCategories = useMemo(
 		() => [...new Set(tafiStockItems.map((item) => item.category).filter(Boolean))]
 			.sort((a, b) => a.localeCompare(b)),
@@ -291,7 +311,11 @@ export default function AccountantInventoryInformation({ sessionToken }) {
 				<div className="accountant-inventory-list-heading">
 					<div>
 						<h2>Inventory items</h2>
-						<p>{inventoryItems.length} item{inventoryItems.length === 1 ? '' : 's'}</p>
+						<p>
+								{filteredInventoryItems.length === inventoryItems.length
+									? `${inventoryItems.length} item${inventoryItems.length === 1 ? '' : 's'}`
+									: `${filteredInventoryItems.length} of ${inventoryItems.length} items`}
+							</p>
 					</div>
 					<button
 						type="button"
@@ -350,6 +374,31 @@ export default function AccountantInventoryInformation({ sessionToken }) {
 				{isLoading ? (
 					<p className="accountant-inventory-empty" role="status">Loading inventory items...</p>
 				) : inventoryItems.length ? (
+					<>
+					<div className="tafi-stock-inventory-filters" role="search" aria-label="Search and filter TRITON inventory">
+						<label>
+							<span>Search inventory</span>
+							<input
+								type="search"
+								value={inventorySearch}
+								onChange={(event) => setInventorySearch(event.target.value)}
+								placeholder="Search stock no., description, unit, or supplier"
+							/>
+						</label>
+						<label>
+							<span>Category</span>
+							<select
+								value={inventoryCategory}
+								onChange={(event) => setInventoryCategory(event.target.value)}
+							>
+								<option value="">All categories</option>
+								{inventoryCategories.map((category) => (
+									<option key={category} value={category}>{category}</option>
+								))}
+							</select>
+						</label>
+					</div>
+					{filteredInventoryItems.length ? (
 					<div className="accountant-inventory-table-wrap">
 						<table className="accountant-inventory-table">
 							<thead>
@@ -362,7 +411,7 @@ export default function AccountantInventoryInformation({ sessionToken }) {
 								</tr>
 							</thead>
 							<tbody>
-								{inventoryItems.map((item) => (
+								{filteredInventoryItems.map((item) => (
 									<tr key={item.inventory_id}>
 										<td>{item.stock_no}</td>
 										<td>{item.category}</td>
@@ -374,6 +423,10 @@ export default function AccountantInventoryInformation({ sessionToken }) {
 							</tbody>
 						</table>
 					</div>
+					) : (
+						<p className="accountant-inventory-empty">No inventory items match these filters.</p>
+					)}
+					</>
 				) : loadError ? null : (
 					<p className="accountant-inventory-empty">No inventory items have been added yet.</p>
 				)}
