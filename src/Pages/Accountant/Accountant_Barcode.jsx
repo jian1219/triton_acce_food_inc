@@ -6,7 +6,8 @@ import {
 	listAccountantTafiBarcodeInventory,
 	listAccountantTafiStockInRecords,
 	listAccountantTafiStockOutRecords,
-	listAccountantTafiSummaryStockRecords
+	listAccountantTafiSummaryStockRecords,
+	updateAccountantStockCardEntry
 } from '../../lib/supabase'
 import TafiStockCard from '../../components/TafiStockCard'
 import TafiStockBatches from '../../components/TafiStockBatches'
@@ -235,6 +236,11 @@ export default function AccountantBarcode({ sessionToken }) {
 	}, [activeTab, sessionToken])
 	const loadStockCardItems = useCallback(() => listAccountantTafiStockCardItems(sessionToken), [sessionToken])
 	const loadStockCard = useCallback((stockNo) => listAccountantTafiStockCard(sessionToken, stockNo), [sessionToken])
+	// Returns an error message, or null when saved.
+	const saveStockCardEntry = useCallback(async (entry, reference, description) => {
+		const { error } = await updateAccountantStockCardEntry(sessionToken, entry.entry_type, entry.entry_id, reference, description)
+		return error ? error.message : null
+	}, [sessionToken])
 
 	const refreshBarcodeInventory = async () => {
 		setIsBarcodeLoading(true)
@@ -791,7 +797,7 @@ export default function AccountantBarcode({ sessionToken }) {
 				aria-labelledby="accountant-tafi-inventory-stock-card-tab"
 				hidden={activeTab !== 'stock-card'}
 			>
-				{activeTab === 'stock-card' && <TafiStockCard loadItems={loadStockCardItems} loadCard={loadStockCard} />}
+				{activeTab === 'stock-card' && <TafiStockCard loadItems={loadStockCardItems} loadCard={loadStockCard} onSaveEntry={saveStockCardEntry} />}
 			</div>
 		</div>
 	)

@@ -7369,6 +7369,18 @@ export function listAccountantTafiStockCard(sessionToken, stockNo) {
   return callTafiStockRpc('accountant_list_tafi_stock_card', { p_session_token: sessionToken, p_stock_no: stockNo }, 'Unable to load the stock card.')
 }
 
+// Accountant: Reference / Description of one stock card line ('in' batch or 'out' movement).
+// Empty text = back to the automatic text.
+export function updateAccountantStockCardEntry(sessionToken, entryType, entryId, reference, description) {
+  return callTafiStockRpc('accountant_update_stock_card_entry', {
+    p_session_token: sessionToken,
+    p_entry_type: entryType,
+    p_entry_id: entryId,
+    p_reference: reference || null,
+    p_description: description || null,
+  }, 'Unable to save the stock card line.')
+}
+
 // Stock count forms (migration 20261222210000): TAFI sends, the branch counts, TAFI applies.
 async function callStockCountRpc(name, params, fallbackMessage) {
   try {
