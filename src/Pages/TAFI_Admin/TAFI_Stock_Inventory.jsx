@@ -11,7 +11,6 @@ import {
 	listTafiAdminStockOutRecords,
 	listTafiAdminSummaryStockRecords,
 	deleteTafiAdminStockInScan,
-	updateTafiAdminStockInScanCount,
 	updateTafiAdminStockReorderLevel
 } from '../../lib/supabase'
 import TafiBarcodeGenerator from './TAFI_Barcode_Generator'
@@ -70,15 +69,6 @@ function hasBarcodeUnitPrice(item) {
 	return item.price !== null && item.price !== undefined && item.price !== ''
 }
 
-function parsePriceCents(value) {
-	const [whole, fraction = ''] = value.split('.')
-	return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'))
-}
-
-function formatPriceCents(value) {
-	return `${value / 100n}.${String(value % 100n).padStart(2, '0')}`
-}
-
 
 export default function TafiStockInventory({ sessionToken }) {
   const confirm = useConfirm()
@@ -106,11 +96,6 @@ export default function TafiStockInventory({ sessionToken }) {
 	const [barcodePriceFilter, setBarcodePriceFilter] = useState('all')
 	const [isExportingBarcodeInventory, setIsExportingBarcodeInventory] = useState(false)
 	const [barcodeExportError, setBarcodeExportError] = useState('')
-	const [editingBarcodeCount, setEditingBarcodeCount] = useState('')
-	const [barcodeCountDraft, setBarcodeCountDraft] = useState('')
-	const [isSavingBarcodeCount, setIsSavingBarcodeCount] = useState(false)
-	const [barcodeCountError, setBarcodeCountError] = useState('')
-	const [barcodeCountNotice, setBarcodeCountNotice] = useState('')
 	const [barcodeDeleteError, setBarcodeDeleteError] = useState('')
 	const [barcodeDeleteNotice, setBarcodeDeleteNotice] = useState('')
 	const [deletingBarcode, setDeletingBarcode] = useState('')
@@ -346,62 +331,6 @@ export default function TafiStockInventory({ sessionToken }) {
 		}
 	}, [activeTab, sessionToken])
 
-	const editBarcodeCount = (item) => {
-		setEditingBarcodeCount(item.barcode)
-		setBarcodeCountDraft(String(item.scan_count ?? 0))
-		setBarcodeCountError('')
-		setBarcodeCountNotice('')
-	}
-
-	const saveBarcodeCount = async (event, item) => {
-		event.preventDefault()
-		setBarcodeCountError('')
-		setBarcodeCountNotice('')
-
-		const countText = barcodeCountDraft.trim()
-		const count = Number(countText)
-		if (!/^\d+$/.test(countText) || !Number.isSafeInteger(count) || count > 99999999999) {
-			setBarcodeCountError('Enter an item count from 0 to 99,999,999,999 as a whole number.')
-			return
-		}
-
-		setIsSavingBarcodeCount(true)
-		const { data, error } = await updateTafiAdminStockInScanCount(
-			sessionToken,
-			item.barcode,
-			count
-		)
-		setIsSavingBarcodeCount(false)
-		if (error) {
-			setBarcodeCountError(error.message)
-			return
-		}
-
-		const updatedCount = Number(data)
-		if (data === null || data === undefined || !Number.isSafeInteger(updatedCount)
-			|| updatedCount < 0 || updatedCount > 99999999999) {
-			setBarcodeCountError('The item count was not returned after saving. Refresh Barcode Inventory to verify it.')
-			return
-		}
-
-		const previousCount = Number(item.scan_count)
-		const totalPrice = item.price === null || item.price === undefined
-			? item.total_price
-			: formatPriceCents(parsePriceCents(String(item.price)) * BigInt(updatedCount))
-		setBarcodeScans((items) => items.map((scan) => (
-			scan.barcode === item.barcode
-				? { ...scan, scan_count: updatedCount, total_price: totalPrice }
-				: scan
-		)))
-		setStockItems((items) => items.map((stockItem) => (
-			stockItem.stock_no === item.stock_no
-				? { ...stockItem, available: Number(stockItem.available ?? 0) + updatedCount - previousCount }
-				: stockItem
-		)))
-		setEditingBarcodeCount('')
-		setBarcodeCountNotice(`Item count updated for barcode ${item.barcode}.`)
-	}
-
 	const deleteBarcode = async (item) => {
 		if (Number(item.scan_count) !== 0) {
 			setBarcodeDeleteError('Only barcode items with a count of zero can be deleted.')
@@ -629,60 +558,9 @@ export default function TafiStockInventory({ sessionToken }) {
 		return <td className="tafi-barcode-price-cell">{formatBarcodePrice(price)}</td>
 	}
 
+	// Counts are read-only here: only the Super Admin can correct them (Super Admin > Inventory editor).
 	const renderBarcodeCountCell = (item) => (
-		<td className="tafi-barcode-price-cell">
-			{editingBarcodeCount === item.barcode ? (
-				<form
-					className="tafi-barcode-price-editor"
-					onSubmit={(event) => saveBarcodeCount(event, item)}
-				>
-					<input
-						type="number"
-						min="0"
-						max="99999999999"
-						step="1"
-						value={barcodeCountDraft}
-						onChange={(event) => setBarcodeCountDraft(event.target.value)}
-						aria-label={`Item count for barcode ${item.barcode}`}
-						disabled={isSavingBarcodeCount}
-						autoFocus
-					/>
-					<button
-						type="submit"
-						className="tafi-barcode-price-action"
-						aria-label={`Save item count for barcode ${item.barcode}`}
-						title="Save item count"
-						disabled={isSavingBarcodeCount}
-					>
-						<Check size={16} aria-hidden="true" />
-					</button>
-					<button
-						type="button"
-						className="tafi-barcode-price-action"
-						aria-label={`Cancel item count edit for barcode ${item.barcode}`}
-						title="Cancel"
-						onClick={() => setEditingBarcodeCount('')}
-						disabled={isSavingBarcodeCount}
-					>
-						<X size={16} aria-hidden="true" />
-					</button>
-				</form>
-			) : (
-				<div className="tafi-barcode-price-display">
-					<span>{item.scan_count}</span>
-					<button
-						type="button"
-						className="tafi-barcode-price-action"
-						aria-label={`Edit item count for barcode ${item.barcode}`}
-						title="Edit item count"
-						onClick={() => editBarcodeCount(item)}
-						disabled={isSavingBarcodeCount}
-					>
-						<Pencil size={15} aria-hidden="true" />
-					</button>
-				</div>
-			)}
-		</td>
+		<td className="tafi-barcode-price-cell">{item.scan_count}</td>
 	)
 
 	return (
@@ -1160,12 +1038,6 @@ export default function TafiStockInventory({ sessionToken }) {
 								</select>
 							</label>
 						</div>
-						{barcodeCountError && (
-							<p className="accountant-inventory-error" role="alert">{barcodeCountError}</p>
-						)}
-						{barcodeCountNotice && (
-							<p className="accountant-inventory-notice" role="status">{barcodeCountNotice}</p>
-						)}
 						{barcodeDeleteError && (
 							<p className="accountant-inventory-error" role="alert">{barcodeDeleteError}</p>
 						)}

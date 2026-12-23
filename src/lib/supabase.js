@@ -953,22 +953,6 @@ export async function deleteTafiAdminStockInScan(sessionToken, barcode) {
   }
 }
 
-export async function updateTafiAdminStockInScanCount(sessionToken, barcode, scanCount) {
-  try {
-    const supabaseClient = await getSupabaseClient()
-    return await supabaseClient.rpc('tafi_admin_update_stock_in_scan_count', {
-      p_session_token: sessionToken,
-      p_barcode: barcode,
-      p_scan_count: scanCount
-    })
-  } catch (error) {
-    return {
-      data: null,
-      error: error instanceof Error ? error : new Error('Unable to update the barcode item count.')
-    }
-  }
-}
-
 export async function updateTafiAdminStockBarcodeTotalPrice(sessionToken, barcode, totalPrice) {
   try {
     const supabaseClient = await getSupabaseClient()
