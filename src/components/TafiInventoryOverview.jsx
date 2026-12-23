@@ -47,7 +47,7 @@ const FILTERS = [
   { id: 'multi', label: 'Several barcodes' },
 ]
 
-// role "tafi" (TAFI Admin) or "accountant"; onOpenTab opens Receive stock (TAFI) or Batch prices (Accountant).
+// role "tafi" (TAFI Admin) or "accountant"; onOpenTab opens Batches (FIFO), where the TAFI Admin receives stock and the Accountant sets prices.
 export default function TafiInventoryOverview({ sessionToken, stockItems = [], onOpenTab, role = 'tafi' }) {
   const isAccountant = role === 'accountant'
   const [batches, setBatches] = useState([])

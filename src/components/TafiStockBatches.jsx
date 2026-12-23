@@ -19,7 +19,7 @@ import {
 
   Prices are the Accountant's job (migration 20261222170000_accountant_batch_pricing):
   - role "tafi": receive stock (quantity + DR, no price) and edit DR / note; prices are read-only.
-  - role "accountant": set the final price of each batch, right in the table.
+  - role "accountant": the same FIFO list, and sets the final price of each batch right in the table.
 */
 
 const peso = (value) => (value === null || value === undefined || value === ''
@@ -44,7 +44,7 @@ export default function TafiStockBatches({ sessionToken, stockItems = [], role =
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
   const [showUsedUp, setShowUsedUp] = useState(false)
-  const [onlyNoPrice, setOnlyNoPrice] = useState(isAccountant)
+  const [onlyNoPrice, setOnlyNoPrice] = useState(false)
   const [receiveOpen, setReceiveOpen] = useState(false)
   const [editing, setEditing] = useState(null) // batch being edited
 
@@ -89,10 +89,10 @@ export default function TafiStockBatches({ sessionToken, stockItems = [], role =
     <div className="space-y-4">
       <div className="accountant-inventory-list-heading">
         <div>
-          <h2>{isAccountant ? 'Batch prices' : 'Batches (first in, first out)'}</h2>
+          <h2>Batches (first in, first out)</h2>
           <p className="text-sm text-slate-500">
             {isAccountant
-              ? 'Set the final price per item of each batch from its DR. Deliveries and the stock card use these prices; deliveries already sent without a price get it when you save.'
+              ? <>Each stock-in is its own batch with its time and DR / reference. Deliveries to branches take the batch marked <strong>Goes out next</strong> first. Set the final price per item of each batch from its DR: deliveries and the stock card use these prices, and deliveries already sent without a price get it when you save.</>
               : <>Each stock-in is its own batch with its time and DR / reference. Deliveries to branches take the batch marked <strong>Goes out next</strong> first. Prices are set by the Accountant.</>}
           </p>
         </div>

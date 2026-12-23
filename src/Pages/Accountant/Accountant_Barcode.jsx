@@ -321,7 +321,7 @@ export default function AccountantBarcode({ sessionToken }) {
 					aria-controls="accountant-tafi-prices-panel"
 					onClick={() => setActiveTab('prices')}
 				>
-					Batch prices
+					Batches (FIFO)
 				</button>
 				<button
 					type="button"
