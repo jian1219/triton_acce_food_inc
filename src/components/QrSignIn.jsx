@@ -41,6 +41,7 @@ const STATUS_TEXT = {
   invalid: 'This QR code is not valid.',
   replaced: 'This QR code was replaced by a newer one or cancelled.',
   expired: 'This QR code has expired.',
+  off: 'This QR code is turned off. Ask the Super Admin to turn it on.',
   disabled: 'This account is disabled.',
 }
 

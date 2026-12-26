@@ -30,6 +30,7 @@ export const controlApi = {
   createLoginCodes: (userIds, minutes) => call('sa_create_login_codes', { p_user_ids: userIds, p_valid_minutes: minutes }),
   listLoginCodes: () => call('sa_list_login_codes'),
   revokeLoginCodes: (userId) => call('sa_revoke_login_codes', { p_user: userId }),
+  setLoginCodeOn: (userId, on) => call('sa_set_login_code_on', { p_user: userId, p_on: on }),
   saveBranch: ({ branchId, name, location }) =>
     call('sa_save_branch', { p_branch_id: branchId || null, p_name: name, p_location: location }),
   auditLog: (limit = 300) => call('sa_audit_log', { p_limit: limit }),

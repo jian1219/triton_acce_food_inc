@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Ban, Download, Printer, QrCode, RefreshCw, Search, X } from 'lucide-react'
+import { Ban, Download, Power, PowerOff, Printer, QrCode, RefreshCw, Search, X } from 'lucide-react'
 import { Alert, Badge, Button, Card, EmptyState, Input, Select, cx } from '../../components/ui'
 import { controlApi } from '../../lib/controlApi'
 import { QR_APPS } from '../../components/QrSignIn'
@@ -16,21 +16,28 @@ const VALIDITY = [
   { minutes: 120, label: '2 hours' },
   { minutes: 240, label: '4 hours' },
   { minutes: 480, label: '8 hours' },
+  { minutes: 0, label: 'No limit' },
 ]
-// The database accepts 15 minutes to 24 hours (sa_create_login_codes).
+// The database accepts 15 minutes to 24 hours, or 0 for no time limit (sa_create_login_codes).
+// A code can be turned off and on again (sa_set_login_code_on, migration 20261226130000).
 const MIN_MINUTES = 15
 const MAX_MINUTES = 1440
 
 const ROLE_LABEL = { employee: 'Employee', branch_admin: 'Branch Admin', store_manager: 'Store Manager', attendance_device: 'Attendance tablet' }
 
 const shortTime = (value) => new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
-const isActive = (code) => Boolean(code) && !code.revoked_at && new Date(code.expires_at) > new Date()
+// A code that is not cancelled or expired. It may still be turned off (paused_at).
+const isActive = (code) => Boolean(code) && !code.revoked_at && (code.no_limit || new Date(code.expires_at) > new Date())
+const isOn = (code) => isActive(code) && !code.paused_at
+const untilText = (expiresAt) => (!expiresAt || expiresAt === 'infinity' ? 'it is turned off' : shortTime(expiresAt))
 const uses = (code) => (code?.use_count ? ` · used ${code.use_count}×` : ' · not used yet')
 
 function codeStatus(code) {
   if (!code) return { tone: 'slate', label: 'No code yet' }
   if (code.revoked_at) return { tone: 'slate', label: `Cancelled${uses(code)}` }
   if (!isActive(code)) return { tone: code.use_count ? 'green' : 'red', label: `Expired ${shortTime(code.expires_at)}${uses(code)}` }
+  if (code.paused_at) return { tone: 'slate', label: `Turned off${uses(code)}` }
+  if (code.no_limit) return { tone: 'green', label: `On · no time limit${uses(code)}` }
   return { tone: 'amber', label: `Works until ${shortTime(code.expires_at)}${uses(code)}` }
 }
 
@@ -60,7 +67,7 @@ function PrintSheet({ cards, onClose }) {
     try {
       await downloadLoginQrPdf(cards, {
         appLabel: (card) => QR_APPS[card.role]?.label ?? 'App',
-        expiryText: (card) => shortTime(card.expiresAt),
+        expiryText: (card) => untilText(card.expiresAt),
       })
     } catch (err) {
       setPdfError(err?.message || 'Could not make the PDF.')
@@ -96,7 +103,7 @@ function PrintSheet({ cards, onClose }) {
               <li>3. Install the app when asked (iPhone: Share → Add to Home Screen).</li>
             </ol>
             <p className="mt-3 rounded-full bg-slate-100 px-3 py-1 text-[10px] font-medium text-slate-600">
-              Scan as many times as needed until {shortTime(card.expiresAt)} · keep it private
+              Scan as many times as needed until {untilText(card.expiresAt)} · keep it private
             </p>
             <p className="mt-2 break-all text-xs font-semibold text-slate-800">Email: {card.email || '—'}</p>
           </div>
@@ -120,7 +127,7 @@ export default function LoginQrCodes({ accounts, employees, branches }) {
   const minutes = preset === 'custom'
     ? Math.round(Number(customAmount) * (customUnit === 'hours' ? 60 : 1))
     : Number(preset)
-  const minutesOk = Number.isFinite(minutes) && minutes >= MIN_MINUTES && minutes <= MAX_MINUTES
+  const minutesOk = Number.isFinite(minutes) && (minutes === 0 || (minutes >= MIN_MINUTES && minutes <= MAX_MINUTES))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -149,7 +156,8 @@ export default function LoginQrCodes({ accounts, employees, branches }) {
       .filter((a) => !q || `${a.full_name} ${a.email} ${a.employeeCode ?? ''} ${a.branch ?? ''}`.toLowerCase().includes(q))
       .filter((a) => statusFilter === 'all'
         || (statusFilter === 'none' && !isActive(a.code))
-        || (statusFilter === 'waiting' && isActive(a.code))
+        || (statusFilter === 'waiting' && isOn(a.code))
+        || (statusFilter === 'off' && isActive(a.code) && !isOn(a.code))
         || (statusFilter === 'used' && a.code?.use_count > 0))
       .sort((a, b) => (a.branch ?? '').localeCompare(b.branch ?? '') || a.full_name.localeCompare(b.full_name))
   }, [accounts, employeeByUser, codes, query, branchFilter, statusFilter, roleFilter])
@@ -175,7 +183,7 @@ export default function LoginQrCodes({ accounts, employees, branches }) {
     setError('')
     setNotice('')
     if (chosen.length === 0) return setError('Tick at least one account.')
-    if (!minutesOk) return setError('A code can be valid for 15 minutes to 24 hours.')
+    if (!minutesOk) return setError('A code can be valid for 15 minutes to 24 hours, or have no time limit.')
     setBusy(true)
     try {
       const made = await controlApi.createLoginCodes(chosen.map((r) => r.auth_user_id), minutes)
@@ -199,6 +207,18 @@ export default function LoginQrCodes({ accounts, employees, branches }) {
     }
   }
 
+  const setOn = async (row, on) => {
+    setError('')
+    setNotice('')
+    try {
+      await controlApi.setLoginCodeOn(row.auth_user_id, on)
+      setNotice(on ? `${row.full_name}'s code works again.` : `${row.full_name}'s code is turned off. Turn it on again any time.`)
+      loadCodes()
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
   const revoke = async (row) => {
     setError('')
     setNotice('')
@@ -219,6 +239,7 @@ export default function LoginQrCodes({ accounts, employees, branches }) {
             <p className="flex items-center gap-2 font-semibold text-slate-900"><QrCode className="size-5 text-amber-500" /> QR sign-in</p>
             <p className="mt-1 text-sm text-slate-500">
               Tick accounts, then print their codes. A code signs that person into their phone app (Employee, Branch Admin or Store Manager), or a branch's attendance tablet into /attendance, and can be scanned any number of times until it expires.
+              Choose <strong>No limit</strong> for a code that never expires, and use the switch to turn a code off or on.
               Making a new code cancels the old one.
             </p>
           </div>
@@ -272,6 +293,7 @@ export default function LoginQrCodes({ accounts, employees, branches }) {
             <option value="all">Any code status</option>
             <option value="none">Needs a code</option>
             <option value="waiting">Code still works</option>
+            <option value="off">Code turned off</option>
             <option value="used">Signed in with a code</option>
           </Select>
           <Button tone="ghost" icon={RefreshCw} onClick={loadCodes} aria-label="Refresh code status" />
@@ -284,7 +306,7 @@ export default function LoginQrCodes({ accounts, employees, branches }) {
               <input type="checkbox" className="size-4 accent-slate-900" checked={allSelected} onChange={toggleAll} aria-label="Tick everyone shown" />
               <span className="flex-1">Account ({rows.length})</span>
               <span className="hidden w-64 sm:block">Code</span>
-              <span className="w-8" />
+              <span className="w-24" />
             </li>
             {rows.map((row) => {
               const status = codeStatus(row.code)
@@ -300,9 +322,16 @@ export default function LoginQrCodes({ accounts, employees, branches }) {
                     </span>
                   </label>
                   <div className="sm:w-64"><Badge tone={status.tone}>{status.label}</Badge></div>
-                  <div className="w-8">
+                  <div className="flex w-24 items-center gap-1">
+                    {waiting && (isOn(row.code) ? (
+                      <Button tone="ghost" className="px-2" icon={PowerOff} title="Turn the code off (turn it on again any time)"
+                        aria-label={`Turn off ${row.full_name}'s code`} onClick={() => setOn(row, false)} />
+                    ) : (
+                      <Button tone="ghost" className="px-2 text-emerald-700" icon={Power} title="Turn the code on again"
+                        aria-label={`Turn on ${row.full_name}'s code`} onClick={() => setOn(row, true)} />
+                    ))}
                     {waiting && (
-                      <Button tone="ghost" className="px-2" icon={Ban} title="Cancel the code now (lost or given to the wrong person)"
+                      <Button tone="ghost" className="px-2" icon={Ban} title="Cancel the code for good (lost or given to the wrong person)"
                         aria-label={`Cancel ${row.full_name}'s code`} onClick={() => revoke(row)} />
                     )}
                   </div>
