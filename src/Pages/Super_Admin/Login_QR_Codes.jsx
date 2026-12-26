@@ -3,6 +3,7 @@ import { Ban, Download, Power, PowerOff, Printer, QrCode, RefreshCw, Search, X }
 import { Alert, Badge, Button, Card, EmptyState, Input, Select, cx } from '../../components/ui'
 import { controlApi } from '../../lib/controlApi'
 import { QR_APPS } from '../../components/QrSignIn'
+import QRCode from 'qrcode'
 import { downloadLoginQrPdf } from './loginQrPdf'
 
 // Super Admin > QR sign-in. Tick Employee, Branch Admin or Store Manager accounts, make a QR sign-in
@@ -45,15 +46,18 @@ function codeStatus(code) {
 function PrintSheet({ cards, onClose }) {
   const [images, setImages] = useState({})
 
+  const [imageError, setImageError] = useState('')
+
+  // qrcode is bundled with this page (not loaded later), so the codes always show even if a new
+  // version of the site went live while the page was open. The codes cannot be shown again.
   useEffect(() => {
     let cancelled = false
-    import('qrcode').then(async ({ default: QRCode }) => {
-      const out = {}
-      for (const card of cards) {
-        out[card.code] = await QRCode.toString(card.url, { type: 'svg', errorCorrectionLevel: 'M', margin: 1 })
-      }
-      if (!cancelled) setImages(out)
-    })
+    Promise.all(cards.map(async (card) => [
+      card.code,
+      await QRCode.toString(card.url, { type: 'svg', errorCorrectionLevel: 'M', margin: 1 }),
+    ]))
+      .then((entries) => { if (!cancelled) setImages(Object.fromEntries(entries)) })
+      .catch((err) => { if (!cancelled) setImageError(err?.message || 'Could not draw the QR codes.') })
     return () => { cancelled = true }
   }, [cards])
 
@@ -83,6 +87,7 @@ function PrintSheet({ cards, onClose }) {
           <p className="font-semibold text-slate-900">{cards.length} QR sign-in code{cards.length === 1 ? '' : 's'} ready to print</p>
           <p className="text-xs text-rose-600">Print or download them now: the codes cannot be shown again. Closing without saving means making new ones.</p>
           {pdfError && <p className="text-xs font-medium text-rose-700">{pdfError}</p>}
+          {imageError && <p className="text-xs font-medium text-rose-700">{imageError}</p>}
         </div>
         <Button tone="subtle" icon={Download} onClick={downloadPdf} loading={pdfBusy} disabled={pdfBusy}>Download PDF</Button>
         <Button icon={Printer} onClick={() => window.print()} disabled={!ready}>{ready ? 'Print' : 'Preparing…'}</Button>
@@ -133,6 +138,10 @@ export default function LoginQrCodes({ accounts, employees, branches }) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [sheet, setSheet] = useState(null)
+
+  // Load the PDF library when the page opens, so "Download PDF" still works after a new version
+  // of the site goes live while this page is open.
+  useEffect(() => { import('jspdf').catch(() => {}) }, [])
 
   const loadCodes = useCallback(() => {
     controlApi.listLoginCodes()

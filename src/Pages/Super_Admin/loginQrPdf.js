@@ -1,3 +1,5 @@
+import QRCode from 'qrcode'
+
 // PDF of QR sign-in cards (Super Admin > QR sign-in > Download PDF): Letter paper, 3 x 3 cards per
 // page with cut lines, the same content as the printed sheet in Login_QR_Codes.jsx.
 
@@ -11,7 +13,7 @@ const ROWS = 3
 const plain = (text = '') => String(text).replace(/[\u202f\u00a0]/g, " ").replace(/→/g, ">").replace(/[“”]/g, '"').replace(/[‘’]/g, "'")
 
 export async function downloadLoginQrPdf(cards, { appLabel, expiryText }) {
-  const [{ jsPDF }, { default: QRCode }] = await Promise.all([import('jspdf'), import('qrcode')])
+  const { jsPDF } = await import('jspdf')
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' })
   const cardWidth = (PAGE.width - MARGIN * 2 - GAP * (COLS - 1)) / COLS
   const cardHeight = (PAGE.height - MARGIN * 2 - GAP * (ROWS - 1)) / ROWS
