@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Check, Pencil, Trash2, X } from 'lucide-react'
+import { Check, Download, Pencil, Trash2, X } from 'lucide-react'
+import { downloadCashAdvanceForm } from '../../lib/requestForms'
+import { workflowApi } from '../../lib/workflowApi'
 import { useConfirm } from '../../lib/ConfirmationContext'
 import {
 	createTafiAdminCashAdvanceLoan,
@@ -59,6 +61,7 @@ export default function TafiCashAdvance({ sessionToken, readOnly = false }) {
 	const [message, setMessage] = useState('')
 	const [isSaving, setIsSaving] = useState(false)
 	const [savingAdvanceId, setSavingAdvanceId] = useState('')
+	const [downloadingAdvanceId, setDownloadingAdvanceId] = useState('')
 	const selectedBranch = branches.find((branch) => branch.branch_id === selectedBranchId)
 	const payrollFrequency = normalizePayrollFrequency(branchFrequencies[selectedBranchId])
 	const periodWord = payrollFrequency === 'semi_monthly' ? 'period' : 'week'
@@ -331,6 +334,55 @@ export default function TafiCashAdvance({ sessionToken, readOnly = false }) {
 		setSavingAdvanceId('')
 	}
 
+	// Cash Advance Form (PDF) for a paid or unpaid cash advance. A cash advance that came from an
+	// employee request downloads that signed form; one entered here gets the same form filled in
+	// from the cash advance, with every repayment so far.
+	const downloadCaForm = async (advance) => {
+		if (downloadingAdvanceId) return
+		setError('')
+		setDownloadingAdvanceId(advance.id)
+		try {
+			let requestForm = null
+			if (!readOnly) {
+				try {
+					const requests = await workflowApi.listCashAdvances({ branchId: selectedBranchId })
+					const request = (requests ?? []).find((entry) => entry.loan_id === advance.id)
+					if (request) requestForm = await workflowApi.getCashAdvanceForm(request.id)
+				} catch (lookupError) {
+					console.error('Unable to load the cash advance request form.', lookupError)
+				}
+			}
+			if (requestForm) {
+				await downloadCashAdvanceForm(requestForm)
+				return
+			}
+
+			const { data, error: paymentsError } = readOnly
+				? await listGuestCashAdvancePayments(sessionToken, selectedBranchId)
+				: await listTafiAdminCashAdvancePayments(sessionToken, selectedBranchId)
+			if (paymentsError) throw paymentsError
+			await downloadCashAdvanceForm({
+				payee: advance.employee_name,
+				employee_name: advance.employee_name,
+				employee_code: advance.employee_code,
+				branch_name: selectedBranch?.branch_name ?? '',
+				department: selectedBranch?.branch_name ?? '',
+				advance_date: advance.advance_date,
+				release_date: advance.advance_date,
+				amount: advance.advance_amount,
+				loan_amount: advance.advance_amount,
+				status: 'approved',
+				payments: (data ?? [])
+					.filter((payment) => payment.advance_id === advance.id && Number(payment.amount) > 0)
+					.sort((a, b) => String(a.period_start).localeCompare(String(b.period_start)))
+			})
+		} catch (downloadError) {
+			setError(`Could not download the CA form for ${advance.employee_name}: ${downloadError.message}`)
+		} finally {
+			setDownloadingAdvanceId('')
+		}
+	}
+
 	const monthLabel = new Date(`${selectedMonth}-01T12:00:00`).toLocaleDateString(undefined, {
 		month: 'long',
 		year: 'numeric'
@@ -539,6 +591,16 @@ export default function TafiCashAdvance({ sessionToken, readOnly = false }) {
 									<span className={`cash-advance-status ${Number(advance.balance) <= 0 ? 'paid' : 'unpaid'}`}>
 										{Number(advance.balance) <= 0 ? 'Paid' : 'Unpaid'}
 									</span>
+									<button
+										type="button"
+										className="cash-advance-form-button"
+										onClick={() => downloadCaForm(advance)}
+										disabled={Boolean(downloadingAdvanceId)}
+										title="Download the Cash Advance Form (PDF)"
+									>
+										<Download size={14} aria-hidden="true" />
+										{downloadingAdvanceId === advance.id ? 'Preparing…' : 'CA Form'}
+									</button>
 								</td>
 								{!readOnly && <td>
 									<div className="other-deduction-row-actions">

@@ -6942,6 +6942,31 @@ fieldset.employee-emergency-contact-box {
   color: #92400e;
 }
 
+.cash-advance-form-button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 4px 9px;
+  border: 1px solid #16a34a;
+  border-radius: 999px;
+  background: #fff;
+  color: #166534;
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cash-advance-form-button:hover:not(:disabled) {
+  background: #f0fdf4;
+}
+
+.cash-advance-form-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
 .cash-advance-month-note {
   margin: 12px 0;
   color: #64748b;
