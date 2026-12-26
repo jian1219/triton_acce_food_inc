@@ -98,9 +98,10 @@ function PrintSheet({ cards, onClose }) {
               // eslint-disable-next-line react/no-danger -- SVG made by the qrcode library from our own URL
               dangerouslySetInnerHTML={{ __html: images[card.code] ?? '' }} />
             <ol className="mt-3 space-y-0.5 text-left text-[11px] leading-snug text-slate-600">
-              <li>1. Open the phone or tablet camera and point it at this code.</li>
-              <li>2. Tap the link that appears. You are signed in. (In the app, “Scan QR code” on the sign-in screen works too.)</li>
-              <li>3. Install the app when asked (iPhone: Share → Add to Home Screen).</li>
+              <li>1. Point the phone camera at this code and tap the link: you are signed in. (In the app, “Scan QR code” on the sign-in screen works too.)</li>
+              <li>2. Install the app. <strong>Android (Chrome):</strong> tap the ⋮ menu at the top right → “Install app” or “Add to Home screen”.</li>
+              <li className="pl-3"><strong>iPhone:</strong> tap Share → “Add to Home Screen”.</li>
+              <li>3. Next time, open the app from its home screen icon.</li>
             </ol>
             <p className="mt-3 rounded-full bg-slate-100 px-3 py-1 text-[10px] font-medium text-slate-600">
               Scan as many times as needed until {untilText(card.expiresAt)} · keep it private
