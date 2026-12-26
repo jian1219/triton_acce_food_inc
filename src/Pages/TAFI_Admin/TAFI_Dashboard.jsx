@@ -55,8 +55,7 @@ const TafiCashAdvance = lazy(() => import('./TAFI_Cash_Advance'))
 const TafiRankings = lazy(() => import('./TAFI_Rankings'))
 const TafiInventory = lazy(() => import('./TAFI_Inventory'))
 const TafiStockInventory = lazy(() => import('./TAFI_Stock_Inventory'))
-const TafiBranchInventoryStock = lazy(() => import('./TAFI_branch_inventory_stock'))
-const TafiBranchStockCount = lazy(() => import('./TAFI_Branch_Stock_Count'))
+const TafiBranchStock = lazy(() => import('./TAFI_Branch_Stock'))
 const TafiRequestStockOrder = lazy(() => import('./TAFI_Request_Stock_Order'))
 const TafiPurchaseOrder = lazy(() => import('./TAFI_Purchase_Order'))
 const TafiInventoryLog = lazy(() => import('./TAFI_Inventory_log'))
@@ -64,7 +63,6 @@ const TafiBranchCDJ = lazy(() => import('./TAFI_Branch_cdj'))
 const TafiTafiCDJ = lazy(() => import('./TAFI_TAFI_cdj'))
 const TafiAPSubsidiaryLedger = lazy(() => import('./TAFI_AP_Subsidiary_Ledger'))
 const TafiSales = lazy(() => import('./TAFI_Sales'))
-const TafiBranchStockRecords = lazy(() => import('./TAFI_Branch_Stock_Records'))
 const TafiTunaConsumption = lazy(() => import('./TAFI_Tuna_Consumption'))
 const TafiMenuRecipes = lazy(() => import('./TAFI_Menu_Recipes'))
 const TafiMenuSalesUsage = lazy(() => import('./TAFI_Menu_Sales_Usage'))
@@ -173,9 +171,7 @@ export const navigationGroups = [
 			page('menu-sales-usage', 'Sales vs Usage', BarChart3)
 		] },
 		{ id: 'branch-operations', label: 'Branch Operations', items: [
-			page('branch-inventory-stock', 'Branch Inventory Stock', Package),
-			page('branch-stock-count', 'Branch Stock Count', ClipboardList),
-			page('branch-stock-records', 'Branch Stock Records', Boxes),
+			page('branch-stock', 'Branch Stock', Package),
 			page('stock-requests', 'Branch Stock Requests', ClipboardList)
 		] },
 		{ id: 'orders-reports', label: 'Orders & Reports', items: [
@@ -208,15 +204,13 @@ const simplePages = {
 	rankings: TafiRankings,
 	inventory: TafiInventory,
 	'stock-inventory': TafiStockInventory,
-	'branch-inventory-stock': TafiBranchInventoryStock,
-	'branch-stock-count': TafiBranchStockCount,
+	'branch-stock': TafiBranchStock,
 	'stock-requests': TafiRequestStockOrder,
 	'purchase-order': TafiPurchaseOrder,
 	'inventory-log': TafiInventoryLog,
 	'branch-cdj': TafiBranchCDJ,
 	'tafi-cdj': TafiTafiCDJ,
 	'ap-subsidiary-ledger': TafiAPSubsidiaryLedger,
-	'branch-stock-records': TafiBranchStockRecords,
 	'tuna-consumption': TafiTunaConsumption,
 	'menu-recipes': TafiMenuRecipes,
 	'menu-sales-usage': TafiMenuSalesUsage,
