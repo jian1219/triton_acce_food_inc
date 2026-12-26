@@ -20,4 +20,10 @@ function versionFile() {
 export default defineConfig({
   plugins: [react(), tailwindcss(), versionFile()],
   define: { __APP_BUILD__: JSON.stringify(buildId) },
+  // Libraries the pages load only when needed (PDF, Excel, QR codes). Pre-bundling them when the
+  // dev server starts stops "Failed to fetch dynamically imported module .vite/deps/..." errors
+  // that happen when Vite finds them mid-session and rebuilds its cache. Dev server only.
+  optimizeDeps: {
+    include: ['@zxing/browser', 'dompurify', 'exceljs', 'fflate', 'jspdf', 'jsbarcode', 'mammoth', 'qrcode'],
+  },
 })
