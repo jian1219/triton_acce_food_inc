@@ -1,6 +1,6 @@
 import { FORM_APPROVER, branchFormLabel, branchShortName } from '../../lib/branchFormInfo'
 
-// Printable Head Office Inventory Transfer Form (HOITF) as a PDF, in the same layout as the
+// Printable Home Office Inventory Transfer Form (HOITF) as a PDF, in the same layout as the
 // Branch Inventory Requisition PDF: company header, the branch's form label, BRANCH / NO. / DATE,
 // one row per item (no blank rows) with a total, and the Released by / Received by signatories.
 // Works for any branch. Letter, portrait. jsPDF loads only on download.
@@ -99,7 +99,7 @@ export async function downloadTafiHoitfPdf(items, branchName, hoitfNumber, date,
 		y += 7
 		doc.setFont('helvetica', 'bold')
 		doc.setFontSize(12)
-		doc.text('HEAD OFFICE INVENTORY TRANSFER FORM', center, y, { align: 'center' })
+		doc.text('HOME OFFICE INVENTORY TRANSFER FORM', center, y, { align: 'center' })
 		y += 7
 
 		doc.setFontSize(9)

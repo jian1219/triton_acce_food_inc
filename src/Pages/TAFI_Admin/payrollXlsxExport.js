@@ -1,11 +1,11 @@
 import payrollWorkbookTemplateUrl from './xlsl_format/Branch_per_week_payroll.xlsx?url'
+import { isHeadOfficeBranch } from '../../lib/branches'
 
 const branchPayrollDetails = {
   gingoog: {
     match: 'gingoog',
     driveFolderUrl: 'https://drive.google.com/drive/folders/1oDqxSpSnLqizMM_DFyDtfDjQFFizSImj?usp=sharing',
     email: 'trgingoog@gmail.com',
-    branchLabel: 'Gingoog Branch',
     administrativeOfficer: 'JISELLE P. PALARCA',
     branchManager: 'LAICHA D. JABAGAT'
   },
@@ -13,16 +13,25 @@ const branchPayrollDetails = {
     match: 'bancasi',
     driveFolderUrl: 'https://drive.google.com/drive/folders/1MXU6WfuNLIo8CbvBPOeTf9dkdCE5KfsE?usp=sharing',
     email: 'trbancasi@gmail.com',
-    branchLabel: 'Bancasi Branch',
     administrativeOfficer: 'CHERELYN A. OMAQUE',
     branchManager: 'JAMES DARREL B. POLISON'
   }
 }
 
+// The branch line on the payroll comes from the branch's current name, so renaming a branch
+// in the Control Center updates the workbook and PDF: "Tuna Republik Gingoog" -> "Gingoog Branch".
+export const payrollBranchLabel = (branchName = '') => {
+  const name = String(branchName ?? '').trim()
+  const rest = name.replace(/^tuna\s+republi[ck]\s*[-–]?\s*/i, '').trim() || name
+  if (!rest || isHeadOfficeBranch(name)) return rest
+  return /branch$/i.test(rest) ? rest : `${rest} Branch`
+}
+
 export const getBranchPayrollDetails = (branchName = '') => {
-  const normalizedName = branchName.toLowerCase()
-  return Object.values(branchPayrollDetails)
-    .find((details) => normalizedName.includes(details.match))
+  const normalizedName = String(branchName ?? '').toLowerCase()
+  const details = Object.values(branchPayrollDetails)
+    .find((entry) => normalizedName.includes(entry.match))
+  return { ...details, branchLabel: payrollBranchLabel(branchName), matched: Boolean(details) }
 }
 
 const roundPeso = (amount) => {
@@ -165,14 +174,18 @@ const restoreTemplateDrawings = async (
 
   let drawingXml = strFromU8(drawing)
   let drawingRelationshipsXml = strFromU8(drawingRelationships)
-  if (branchDetails) {
-    drawingXml = drawingXml
-      .replace(
-        /(<xdr:oneCellAnchor>[\s\S]*?<a:t>trbancasi@gmail\.com<\/a:t>[\s\S]*?<a:p>[\s\S]*?<a:t>)(<\/a:t>[\s\S]*?<a:t>WEEKLY PAYROLL<\/a:t>[\s\S]*?<\/xdr:oneCellAnchor>)/,
-        (match, beforeBranchName, afterBranchName) => (
-          `${beforeBranchName}${branchDetails.branchLabel}${afterBranchName}`
-        )
+  const escapeXml = (text) => String(text ?? '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  if (branchDetails?.branchLabel) {
+    drawingXml = drawingXml.replace(
+      /(<xdr:oneCellAnchor>[\s\S]*?<a:t>trbancasi@gmail\.com<\/a:t>[\s\S]*?<a:p>[\s\S]*?<a:t>)(<\/a:t>[\s\S]*?<a:t>WEEKLY PAYROLL<\/a:t>[\s\S]*?<\/xdr:oneCellAnchor>)/,
+      (match, beforeBranchName, afterBranchName) => (
+        `${beforeBranchName}${escapeXml(branchDetails.branchLabel)}${afterBranchName}`
       )
+    )
+  }
+  if (branchDetails?.matched) {
+    drawingXml = drawingXml
       .replace(
         '<a:t>trbancasi@gmail.com</a:t>',
         `<a:t>${branchDetails.email}</a:t>`

@@ -8,7 +8,7 @@ const dateFormatter = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila'
 
 const toNumber = (value) => (value === null || value === undefined || value === '' ? null : Number(value))
 
-// On-screen copy of the Head Office Inventory Transfer Form (HOITF), laid out like the
+// On-screen copy of the Home Office Inventory Transfer Form (HOITF), laid out like the
 // HOITF.xlsx workbook: header, branch / date / No., the item table and the total.
 // With onAddItem, a delivered HOITF can take items that went out with the delivery but were not
 // on the form (TAFI stock goes down, the branch's inventory goes up); onRemoveItem undoes one.
@@ -98,7 +98,7 @@ export default function TafiHoitfView({
 					<div className="text-center">
 						<p className="text-lg font-bold tracking-wide">TRITON ACCE FOOD INC</p>
 						<p className="text-xs text-slate-600">P-7 Brgy. Bancasi, Butuan City, Philippines</p>
-						<p className="mt-3 text-base font-bold tracking-wide">HEAD OFFICE INVENTORY TRANSFER FORM</p>
+						<p className="mt-3 text-base font-bold tracking-wide">HOME OFFICE INVENTORY TRANSFER FORM</p>
 					</div>
 
 					<div className="mt-4 grid gap-1 text-sm sm:grid-cols-3">
