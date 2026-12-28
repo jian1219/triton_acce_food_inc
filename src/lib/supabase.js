@@ -7346,6 +7346,29 @@ export function removeTafiAdminHoitfAddedItem(sessionToken, itemId) {
   }, 'Unable to remove the line from the HOITF.')
 }
 
+// Receipt photos of received stock (TAFI Admin saves, the Accountant can see them).
+export function saveReceiptPhoto(sessionToken, photoId, contentType, fileBase64) {
+  return callTafiStockRpc('tafi_admin_save_receipt_photo', {
+    p_session_token: sessionToken, p_photo_id: photoId, p_content_type: contentType, p_file_base64: fileBase64,
+  }, 'Unable to save the receipt photo.')
+}
+export function linkReceiptPhotos(sessionToken, batchId, photoIds) {
+  return callTafiStockRpc('tafi_admin_link_receipt_photos', {
+    p_session_token: sessionToken, p_batch_id: batchId, p_photo_ids: photoIds,
+  }, 'Unable to add the receipt photo to the batch.')
+}
+export function unlinkReceiptPhoto(sessionToken, batchId, photoId) {
+  return callTafiStockRpc('tafi_admin_unlink_receipt_photo', {
+    p_session_token: sessionToken, p_batch_id: batchId, p_photo_id: photoId,
+  }, 'Unable to remove the receipt photo.')
+}
+export function listReceiptPhotos(sessionToken) {
+  return callTafiStockRpc('office_list_receipt_photos', { p_session_token: sessionToken }, 'Unable to load the receipt photos.')
+}
+export function getReceiptPhoto(sessionToken, photoId) {
+  return callTafiStockRpc('office_get_receipt_photo', { p_session_token: sessionToken, p_photo_id: photoId }, 'Unable to open the receipt photo.')
+}
+
 export function listTafiAdminStockBatches(sessionToken, includeEmpty = true) {
   return callTafiStockRpc('tafi_admin_list_stock_batches', {
     p_session_token: sessionToken, p_include_empty: includeEmpty,

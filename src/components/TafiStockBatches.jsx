@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Check, Layers, PackagePlus, Pencil } from 'lucide-react'
+import { Check, ImageIcon, Layers, PackagePlus, Pencil } from 'lucide-react'
 import FormModal from './FormModal'
+import { ReceiptDialog, ReceiptPicker, uploadReceiptPhotos } from './ReceiptPhotos'
 import {
+  linkReceiptPhotos,
   listAccountantStockBatches,
+  listReceiptPhotos,
   listTafiAdminStockBatches,
   receiveTafiAdminStock,
   setAccountantStockBatchCost,
@@ -47,6 +50,18 @@ export default function TafiStockBatches({ sessionToken, stockItems = [], role =
   const [onlyNoPrice, setOnlyNoPrice] = useState(false)
   const [receiveOpen, setReceiveOpen] = useState(false)
   const [editing, setEditing] = useState(null) // batch being edited
+  const [receipts, setReceipts] = useState(new Map()) // batch id -> its receipt photos
+  const [receiptBatch, setReceiptBatch] = useState(null) // batch whose receipt is open
+  const [onlyNoReceipt, setOnlyNoReceipt] = useState(false)
+
+  const loadReceipts = useCallback(async () => {
+    const { data, error: loadError } = await listReceiptPhotos(sessionToken)
+    if (loadError) return setError(loadError.message)
+    const map = new Map()
+    for (const photo of data ?? []) map.set(String(photo.batch_id), [...(map.get(String(photo.batch_id)) ?? []), photo])
+    setReceipts(map)
+  }, [sessionToken])
+  const receiptsOf = (batch) => receipts.get(String(batch.batch_id)) ?? []
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -58,7 +73,8 @@ export default function TafiStockBatches({ sessionToken, stockItems = [], role =
     }
     setError('')
     setBatches(data ?? [])
-  }, [sessionToken, isAccountant])
+    await loadReceipts()
+  }, [sessionToken, isAccountant, loadReceipts])
 
   // Accountant: a price saved in the table updates that row at once.
   const priceSaved = (batchId, unitCost) => setBatches((current) => current.map((b) => (
@@ -80,8 +96,9 @@ export default function TafiStockBatches({ sessionToken, stockItems = [], role =
     const words = q.split(/\s+/).filter(Boolean)
     return batches.filter((b) => (showUsedUp || Number(b.quantity_remaining) > 0)
       && (!onlyNoPrice || b.unit_cost === null)
+      && (!onlyNoReceipt || (b.source === 'receive' && !receipts.has(String(b.batch_id))))
       && words.every((w) => `${b.barcode} ${b.stock_no} ${b.item_description} ${b.batch_no} ${b.reference ?? ''}`.toLowerCase().includes(w)))
-  }, [batches, search, showUsedUp, onlyNoPrice])
+  }, [batches, search, showUsedUp, onlyNoPrice, onlyNoReceipt, receipts])
 
   const missingPrice = batches.filter((b) => Number(b.quantity_remaining) > 0 && b.unit_cost === null).length
 
@@ -134,6 +151,10 @@ export default function TafiStockBatches({ sessionToken, stockItems = [], role =
         <label className="flex items-center gap-2 text-sm text-slate-600">
           <input type="checkbox" checked={onlyNoPrice} onChange={(event) => setOnlyNoPrice(event.target.checked)} />
           Only batches without a price
+        </label>
+        <label className="flex items-center gap-2 text-sm text-slate-600">
+          <input type="checkbox" checked={onlyNoReceipt} onChange={(event) => setOnlyNoReceipt(event.target.checked)} />
+          Only received without a receipt photo
         </label>
       </div>
 
@@ -195,6 +216,19 @@ export default function TafiStockBatches({ sessionToken, stockItems = [], role =
                     <td>
                       {b.reference && <span className="block">{b.reference}</span>}
                       {b.note && <span className="block text-xs text-slate-500">{b.note}</span>}
+                      {receiptsOf(b).length > 0 ? (
+                        <button type="button" onClick={() => setReceiptBatch(b)} aria-label={`Receipt photos of ${b.batch_no}`}
+                          className="mt-1 inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-brand-50 px-2.5 py-1.5 text-xs font-semibold text-brand-800 ring-1 ring-brand-200 hover:bg-brand-100">
+                          <ImageIcon size={14} aria-hidden="true" /> Receipt{receiptsOf(b).length > 1 ? ` (${receiptsOf(b).length})` : ''}
+                        </button>
+                      ) : b.source === 'receive' && (isAccountant ? (
+                        <span className="mt-1 block text-xs text-slate-500">No receipt photo</span>
+                      ) : (
+                        <button type="button" onClick={() => setReceiptBatch(b)} aria-label={`Add a receipt photo to ${b.batch_no}`}
+                          className="mt-1 inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold text-amber-800 ring-1 ring-amber-300 hover:bg-amber-50">
+                          <ImageIcon size={14} aria-hidden="true" /> Add receipt
+                        </button>
+                      ))}
                     </td>
                     <td><span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${status.tone}`}>{status.label}</span></td>
                     {!isAccountant && (
@@ -220,6 +254,10 @@ export default function TafiStockBatches({ sessionToken, stockItems = [], role =
           onSaved={load}
           onClose={() => setReceiveOpen(false)}
         />
+      )}
+      {receiptBatch && (
+        <ReceiptDialog sessionToken={sessionToken} batch={receiptBatch} photos={receiptsOf(receiptBatch)} canAdd={!isAccountant}
+          onChanged={loadReceipts} onClose={() => setReceiptBatch(null)} />
       )}
       {editing && (
         <EditBatch
@@ -249,6 +287,7 @@ function ReceiveStock({ sessionToken, stockItems, knownBarcodes, onSaved, onClos
   const [stockInventoryId, setStockInventoryId] = useState('')
   const [quantity, setQuantity] = useState('')
   const [reference, setReference] = useState('')
+  const [receiptPhotos, setReceiptPhotos] = useState([])
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -270,6 +309,13 @@ function ReceiveStock({ sessionToken, stockItems, knownBarcodes, onSaved, onClos
     if (!known && !stockInventoryId) return setError('This barcode is new. Choose the inventory item it belongs to.')
     setBusy(true)
     setError('')
+    // The photos first: if they cannot be sent, nothing is received yet.
+    try {
+      await uploadReceiptPhotos(sessionToken, receiptPhotos)
+    } catch (err) {
+      setBusy(false)
+      return setError(err.message)
+    }
     const { data, error: saveError } = await receiveTafiAdminStock(sessionToken, {
       barcode: barcode.trim(),
       quantity: amount,
@@ -278,11 +324,17 @@ function ReceiveStock({ sessionToken, stockItems, knownBarcodes, onSaved, onClos
       note: note.trim(),
       stockInventoryId: known ? null : stockInventoryId,
     })
-    setBusy(false)
-    if (saveError) return setError(saveError.message)
+    if (saveError) {
+      setBusy(false)
+      return setError(saveError.message)
+    }
     const saved = Array.isArray(data) ? data[0] : data
-    setNotice(`Saved as ${saved?.batch_no ?? 'a new batch'}: ${amount.toLocaleString('en-PH')} × ${saved?.item_description ?? ''}, received ${when(saved?.received_at)}.`)
-    // Keep the DR / reference (usually the same for the whole delivery); clear the line.
+    let linkError = null
+    if (receiptPhotos.length) ({ error: linkError } = await linkReceiptPhotos(sessionToken, saved?.batch_id, receiptPhotos.map((photo) => photo.id)))
+    setBusy(false)
+    setNotice(`Saved as ${saved?.batch_no ?? 'a new batch'}: ${amount.toLocaleString('en-PH')} × ${saved?.item_description ?? ''}, received ${when(saved?.received_at)}${receiptPhotos.length && !linkError ? ', with the receipt photo' : ''}.`)
+    if (linkError) setError(`The stock was saved, but the receipt photo was not added: ${linkError.message} Use Add receipt in the list.`)
+    // Keep the DR / reference and its photo (usually the same for the whole delivery); clear the line.
     setBarcode('')
     setStockInventoryId('')
     setItemSearch('')
@@ -365,6 +417,11 @@ function ReceiveStock({ sessionToken, stockItems, knownBarcodes, onSaved, onClos
           <span>DR / reference no.</span>
           <input value={reference} onChange={(event) => setReference(event.target.value)} placeholder="e.g. DR-10234" autoComplete="off" />
         </label>
+        <div role="group" aria-label="Receipt photo">
+          <p className="mb-1.5 text-sm font-semibold text-slate-900">Photo of the receipt</p>
+          <ReceiptPicker photos={receiptPhotos} onChange={setReceiptPhotos} disabled={busy} />
+          <p className="mt-1.5 text-xs text-slate-500">It stays here for the next items of the same delivery. For another delivery, remove it and add the new receipt.</p>
+        </div>
         <label>
           <span>Note (optional)</span>
           <input value={note} onChange={(event) => setNote(event.target.value)} placeholder="Supplier, expiry date…" autoComplete="off" />

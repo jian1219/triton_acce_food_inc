@@ -6,6 +6,7 @@ import { LIVE } from '../lib/liveUpdates'
 import { cameraPhotoApi, placeName } from '../lib/cameraPhotoApi'
 import { useLoad } from '../Pages/Employee_Account/employeeUi'
 import { isNativeApp, saveBlob } from '../lib/nativeApp'
+import { loadPhoto } from '../lib/loadPhoto'
 
 /*
   Phone camera with a watermark burned into every photo:
@@ -303,10 +304,10 @@ function CameraScreen({ onClose, onGallery }) {
     setMessage('')
     setError('')
     try {
-      const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
+      const { image, width, height, release } = await loadPhoto(file)
       const takenAt = new Date()
-      const canvas = stamp(bitmap, bitmap.width, bitmap.height, { takenAt, place })
-      bitmap.close?.()
+      const canvas = stamp(image, width, height, { takenAt, place })
+      release()
       await keep(canvas, takenAt)
     } catch {
       setError('This file is not a photo the app can open.')
