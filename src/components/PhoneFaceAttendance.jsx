@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { AlertTriangle, CheckCircle2, ChevronRight, Clock3, Loader2, ScanFace, X } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ChevronRight, Clock3, Loader2, ScanFace, WifiOff, X } from 'lucide-react'
 import { supabase } from '../lib/client'
 import { combineFaceEmbeddings } from '../lib/localFaceRecognition'
 import { LIVE } from '../lib/liveUpdates'
@@ -221,26 +221,60 @@ function FaceScan({ onDone, onClose }) {
 export default function PhoneFaceAttendance() {
   const status = useLoad(() => rpc('phone_face_attendance_status'), [], { live: [LIVE.attendance] })
   const [scanning, setScanning] = useState(false)
+  const [checking, setChecking] = useState(false)
+  const wifiRequired = Boolean(status.data?.wifi_required)
+
+  // Store WiFi only (migration 20261228280000): look again when the phone gets a connection back or
+  // the app is opened again.
+  const reloadRef = useRef(status.reload)
+  useEffect(() => { reloadRef.current = status.reload })
+  useEffect(() => {
+    if (!wifiRequired) return undefined
+    const again = () => { if (document.visibilityState === 'visible') reloadRef.current() }
+    window.addEventListener('online', again)
+    document.addEventListener('visibilitychange', again)
+    return () => {
+      window.removeEventListener('online', again)
+      document.removeEventListener('visibilitychange', again)
+    }
+  }, [wifiRequired])
 
   const s = status.data
   if (!s?.enabled) return null
   const done = s.next === 'COMPLETE' || s.next === 'INVALID'
   // Anyone in the branch can scan on this phone (the face decides whose attendance it is), so
   // the button only waits for the open hours.
-  const canScan = s.open_now
+  const needsWifi = s.open_now && s.wifi_required && !s.on_store_wifi
+  const canScan = s.open_now && !needsWifi
   const hours = `${clock(s.start_time)} – ${clock(s.end_time)}`
   const sub = !s.open_now ? `Works from ${hours} only`
+    : needsWifi ? (checking ? 'Checking the WiFi…' : 'Connect to the store WiFi and turn off mobile data, then tap here')
     : !s.enrolled ? `Scan any enrolled face · open ${hours}`
       : done ? (s.next === 'INVALID' ? 'Today needs TAFI Admin review' : 'All scans for today are done')
         : `${NEXT_TEXT[s.next] ?? 'Scan your face'} · open ${hours}`
 
+  // The phone may have left or joined the store WiFi since this card loaded, so ask again first.
+  const open = async () => {
+    if (!s.wifi_required) return setScanning(true)
+    setChecking(true)
+    try {
+      const fresh = await rpc('phone_face_attendance_status')
+      if (fresh.open_now && (!fresh.wifi_required || fresh.on_store_wifi)) setScanning(true)
+    } catch {
+      // no connection: the reload below shows the latest answer once there is one
+    } finally {
+      setChecking(false)
+      status.reload()
+    }
+  }
+
   return (
     <div>
-      <button type="button" disabled={!canScan} onClick={() => setScanning(true)}
+      <button type="button" disabled={!s.open_now || checking} onClick={open}
         className={cx('flex w-full items-center gap-4 rounded-2xl p-4 text-left transition active:scale-[0.99]',
           canScan ? 'bg-brand-700 text-white' : 'bg-white text-slate-900 ring-1 ring-slate-200/70')}>
         <span className={cx('grid size-12 shrink-0 place-items-center rounded-xl', canScan ? 'bg-gold-400 text-brand-950' : 'bg-slate-100 text-slate-500')}>
-          {s.open_now ? <ScanFace className="size-6" /> : <Clock3 className="size-6" />}
+          {needsWifi ? <WifiOff className="size-6" /> : s.open_now ? <ScanFace className="size-6" /> : <Clock3 className="size-6" />}
         </span>
         <span className="min-w-0 flex-1">
           <span className="block font-semibold">Face attendance</span>

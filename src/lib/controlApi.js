@@ -41,6 +41,12 @@ export const controlApi = {
   phoneAttendance: () => call('sa_list_phone_face_attendance'),
   savePhoneAttendance: ({ branchId, enabled, startTime, endTime }) =>
     call('sa_save_phone_face_attendance', { p_branch_id: branchId, p_enabled: enabled, p_start_time: startTime, p_end_time: endTime }),
+  storeWifi: () => call('sa_list_store_wifi'),
+  saveStoreWifiRule: ({ branchId, required, followTablet }) =>
+    call('sa_save_store_wifi_rule', { p_branch_id: branchId, p_required: required, p_follow_tablet: followTablet }),
+  // network null = the connection this device is on now
+  setStoreWifi: ({ branchId, network, accept }) =>
+    call('sa_set_store_wifi', { p_branch_id: branchId, p_network: network ?? null, p_accept: accept }),
   workspaceHiddenPages: () => call('sa_list_workspace_hidden_pages'),
   inventoryItems: () => call('sa_list_inventory_items'),
   updateInventoryItem: ({ inventoryId, stockNo, category, itemDescription, unitOfMeasure, supplier, isVisibleToBranches, isRequestable }) =>
