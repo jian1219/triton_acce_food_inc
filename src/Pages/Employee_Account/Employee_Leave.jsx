@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { Download, Plus, X } from 'lucide-react'
+import { CalendarCheck, Download, Plus, X } from 'lucide-react'
 import { Alert, Badge, Button, Field, Input, Select, inputClass } from '../../components/ui'
 import { downloadLeaveForm } from '../../lib/requestForms'
 import { LEAVE_TYPES, dayCount, employeeApi, formatDate, leaveStatus, leaveTypeLabel, signRequest, workflowApi } from '../../lib/workflowApi'
 import SignatureField from '../../components/SignaturePad'
 import { LIVE } from '../../lib/liveUpdates'
-import { Panel, useLoad } from './employeeUi'
+import { Empty, Panel, Summary, useLoad } from './employeeUi'
 
 const todayKey = () => {
   const now = new Date()
@@ -101,38 +101,36 @@ export default function EmployeeLeave({ profile }) {
 
   return (
     <div className="space-y-4">
-      <section className="rounded-3xl bg-gradient-to-br from-gold-400 to-gold-500 p-4 text-brand-950 shadow-sm">
-        <p className="text-xs font-medium opacity-80">Leave credits available</p>
-        <p className="mt-1 text-3xl font-semibold tracking-tight">{summary.loading ? '…' : `${available} day${available === 1 ? '' : 's'}`}</p>
+      <Summary label="Leave credits available" value={summary.loading ? '…' : `${available} day${available === 1 ? '' : 's'}`}>
         {isRegular ? (
-          <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs">
+          <div className="mt-4 grid grid-cols-3 divide-x divide-white/15 border-t border-white/15 pt-3 text-center text-xs">
             {[
               ['Earned', Number(credits.earned_credits ?? 0) + Number(credits.manual_credits ?? 0)],
               ['Used', Number(credits.used_credits ?? 0)],
               ['Pending', Number(credits.pending_credits ?? 0)],
             ].map(([label, value]) => (
-              <div key={label} className="rounded-2xl bg-white/40 py-2">
+              <div key={label}>
                 <p className="text-base font-semibold">{value}</p>
-                <p className="opacity-80">{label}</p>
+                <p className="text-brand-100">{label}</p>
               </div>
             ))}
           </div>
         ) : (
-          <p className="mt-1 text-xs opacity-80">Leave credits start when you become a Regular employee. You can still file other leave types.</p>
+          <p className="mt-1 text-sm text-brand-100">Leave credits start when you become a Regular employee. You can still file other leave types.</p>
         )}
-      </section>
+      </Summary>
 
       {showForm ? (
         <LeaveForm isRegular={isRegular} available={available} onCancel={() => setShowForm(false)} onDone={() => { setShowForm(false); requests.reload(); summary.reload() }} />
       ) : (
-        <Button icon={Plus} className="w-full" onClick={() => setShowForm(true)}>File a leave</Button>
+        <Button icon={Plus} className="w-full py-3" onClick={() => setShowForm(true)}>File a leave</Button>
       )}
 
       <Alert>{actionError || requests.error}</Alert>
 
       <Panel title="My leave requests">
         {requests.loading ? <p className="text-sm text-slate-500">Loading…</p>
-          : !requests.data?.length ? <p className="text-sm text-slate-500">No leave requests yet.</p>
+          : !requests.data?.length ? <Empty icon={CalendarCheck}>No leave requests yet</Empty>
             : (
               <ul className="space-y-3">
                 {requests.data.map((request) => {

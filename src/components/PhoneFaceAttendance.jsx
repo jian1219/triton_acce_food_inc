@@ -237,16 +237,16 @@ export default function PhoneFaceAttendance() {
   return (
     <div>
       <button type="button" disabled={!canScan} onClick={() => setScanning(true)}
-        className={cx('flex w-full items-center gap-4 rounded-3xl p-4 text-left shadow-sm active:scale-[0.99]',
-          canScan ? 'bg-emerald-600 text-white' : 'bg-white text-slate-900 ring-1 ring-slate-200/70')}>
-        <span className={cx('grid size-12 place-items-center rounded-2xl', canScan ? 'bg-white/15' : 'bg-emerald-50 text-emerald-600')}>
+        className={cx('flex w-full items-center gap-4 rounded-2xl p-4 text-left transition active:scale-[0.99]',
+          canScan ? 'bg-brand-700 text-white' : 'bg-white text-slate-900 ring-1 ring-slate-200/70')}>
+        <span className={cx('grid size-12 shrink-0 place-items-center rounded-xl', canScan ? 'bg-gold-400 text-brand-950' : 'bg-slate-100 text-slate-500')}>
           {s.open_now ? <ScanFace className="size-6" /> : <Clock3 className="size-6" />}
         </span>
         <span className="min-w-0 flex-1">
           <span className="block font-semibold">Face attendance</span>
-          <span className={cx('block text-xs', canScan ? 'text-emerald-50/90' : 'text-slate-500')}>{sub}</span>
+          <span className={cx('mt-0.5 block text-sm', canScan ? 'text-brand-100' : 'text-slate-500')}>{sub}</span>
           {s.punches?.length > 0 && (
-            <span className={cx('mt-1 block text-[11px]', canScan ? 'text-emerald-50/80' : 'text-slate-400')}>
+            <span className={cx('mt-1 block text-xs', canScan ? 'text-brand-100' : 'text-slate-500')}>
               Today: {s.punches.map((p) => `${p.punch_type === 'in' ? 'In' : 'Out'} ${manilaTime(p.recorded_at)}`).join(' · ')}
             </span>
           )}

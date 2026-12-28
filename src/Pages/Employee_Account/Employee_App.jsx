@@ -1,6 +1,6 @@
 import { CalendarCheck, CircleDollarSign, Home, UserRound, Wallet } from 'lucide-react'
 import DeviceGate from '../../components/DeviceGate'
-import { Alert, BrandMark, Button, cx } from '../../components/ui'
+import { Alert, Button, cx } from '../../components/ui'
 import { useAuth } from '../../lib/auth'
 import { employeeApi } from '../../lib/workflowApi'
 import useSessionStorageState from '../../lib/useSessionStorageState'
@@ -18,10 +18,39 @@ import { InstallAppSheet } from '../../components/InstallApp'
 const TABS = [
   { id: 'home', label: 'Home', icon: Home, title: 'Home' },
   { id: 'payslip', label: 'Payslip', icon: Wallet, title: 'My payslip' },
-  { id: 'cash', label: 'Cash adv.', icon: CircleDollarSign, title: 'Cash advance' },
+  { id: 'cash', label: 'Cash', icon: CircleDollarSign, title: 'Cash advance' },
   { id: 'leave', label: 'Leave', icon: CalendarCheck, title: 'Leave' },
   { id: 'profile', label: 'Profile', icon: UserRound, title: 'My profile' },
 ]
+
+const titleCase = (text) => text.toLowerCase().replace(/(^|[\s'-])\p{L}/gu, (letter) => letter.toUpperCase())
+// Records hold "LAST NAME, FIRST NAMES".
+const firstName = (name) => titleCase(((name.split(',')[1] ?? name).trim().split(/\s+/)[0]) || name)
+const initialsOf = (name) => {
+  const [last, first] = name.split(',').map((part) => part.trim())
+  return (first ? [first, last] : name.split(/\s+/)).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
+}
+
+function Avatar({ name, photo, className }) {
+  return (
+    <span className={cx('grid shrink-0 place-items-center overflow-hidden rounded-full bg-gold-400 font-semibold text-brand-950', className)}>
+      {photo ? <img src={photo} alt="" className="size-full object-cover" /> : initialsOf(name)}
+    </span>
+  )
+}
+
+function Identity({ profile, photo }) {
+  return (
+    <section className="flex items-center gap-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200/80">
+      <Avatar name={profile.name} photo={photo} className="size-16 text-xl" />
+      <div className="min-w-0">
+        <p className="break-words text-lg font-semibold leading-snug text-slate-900">{titleCase(profile.name)}</p>
+        <p className="text-sm text-slate-600">{profile.position}, {profile.branch_name}</p>
+        <p className="text-sm text-slate-500">{profile.employee_code}</p>
+      </div>
+    </section>
+  )
+}
 
 function EmployeeShell() {
   const { signOut } = useAuth()
@@ -48,63 +77,62 @@ function EmployeeShell() {
   }
 
   const data = profile.data
-  const initials = data.name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
   const page = {
     home: <EmployeeHome profile={data} onNavigate={navigate} />,
     payslip: <EmployeePayslip profile={data} />,
     cash: <EmployeeCashAdvance profile={data} />,
     leave: <EmployeeLeave profile={data} />,
-    profile: <EmployeeProfile profile={data} onSignOut={signOut} notifications />,
+    profile: (
+      <div className="space-y-4">
+        <Identity profile={data} photo={photo.data} />
+        <EmployeeProfile profile={data} onSignOut={signOut} notifications />
+      </div>
+    ),
   }[current.id]
+  const today = new Date().toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric' })
 
   return (
-    <div className="min-h-screen bg-slate-100 pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
-      <header className="bg-[linear-gradient(160deg,#0a4a4b_0%,#0b5556_45%,#073a3b_100%)] px-5 pb-8 pt-[max(1.25rem,env(safe-area-inset-top))] text-white">
-        <div className="mx-auto flex max-w-xl items-center justify-between">
-          <BrandMark size="sm" />
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="rounded-full bg-white/10 px-3 py-1 text-[11px] text-brand-50/90">{data.branch_name}</span>
-            <CameraButton />
-            <PhoneMenu />
-          </div>
-        </div>
-        <div className="mx-auto mt-6 flex max-w-xl items-center gap-4">
-          <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-3xl bg-gold-400 text-xl font-bold text-brand-950 ring-4 ring-white/10">
-            {photo.data ? <img src={photo.data} alt="" className="size-full object-cover" /> : initials}
-          </span>
-          <div className="min-w-0">
-            <p className="text-xs text-brand-100/75">{current.id === 'home' ? 'Welcome back,' : current.title}</p>
-            <p className="truncate text-xl font-semibold">{data.name}</p>
-            <p className="truncate text-xs text-brand-100/75">{data.position} · {data.employee_code}</p>
-          </div>
+    <div className="min-h-screen bg-slate-100 pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
+      <header className="sticky top-0 z-30 bg-brand-800 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-white">
+        <div className="mx-auto flex max-w-xl items-center gap-3">
+          {current.id === 'home' ? (
+            <>
+              <button type="button" onClick={() => navigate('profile')} aria-label="My profile" className="shrink-0 rounded-full">
+                <Avatar name={data.name} photo={photo.data} className="size-11 text-base" />
+              </button>
+              <div className="min-w-0 flex-1">
+                <h1 className="truncate text-lg font-semibold leading-tight">Hi, {firstName(data.name)}</h1>
+                <p className="truncate text-sm text-brand-100">{today}</p>
+              </div>
+            </>
+          ) : <h1 className="min-w-0 flex-1 truncate py-2 text-xl font-semibold leading-7">{current.title}</h1>}
+          <CameraButton />
+          <PhoneMenu />
         </div>
       </header>
 
+      <main className="mx-auto max-w-xl px-4 pt-4">{page}</main>
+
       {/* Bottom tab bar, within thumb reach; it clears the phone's home indicator. */}
-      <nav
-        className="fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
-        aria-label="Employee app"
-      >
-        <div className="mx-auto grid max-w-xl grid-cols-5 gap-1 rounded-3xl bg-white/95 p-1.5 shadow-[0_-4px_24px_rgba(15,23,42,0.12)] ring-1 ring-slate-200/70 backdrop-blur">
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)]" aria-label="Employee app">
+        <div className="mx-auto grid max-w-xl grid-cols-5">
           {TABS.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
               type="button"
               onClick={() => navigate(id)}
-              aria-current={tab === id ? 'page' : undefined}
+              aria-current={current.id === id ? 'page' : undefined}
               className={cx(
-                'flex flex-col items-center gap-1 rounded-2xl py-2 text-[11px] font-medium transition',
-                tab === id ? 'bg-gold-100 text-gold-700' : 'text-slate-500 hover:bg-slate-50',
+                'flex min-h-16 flex-col items-center justify-center gap-1 text-xs transition-colors',
+                current.id === id ? 'font-semibold text-brand-700' : 'font-medium text-slate-500',
               )}
             >
-              <Icon className="size-5" aria-hidden="true" />
+              <Icon className="size-6" strokeWidth={current.id === id ? 2.25 : 1.75} aria-hidden="true" />
               {label}
             </button>
           ))}
         </div>
       </nav>
-
-      <main className="mx-auto -mt-4 max-w-xl px-4">{page}</main>
       <InstallAppSheet />
     </div>
   )
@@ -117,8 +145,9 @@ export default function EmployeeApp() {
     <DeviceGate
       roles={['employee']}
       icon={UserRound}
-      title="Employee app"
-      description="See your profile, create your payslip, and request cash advances and leave."
+      plain
+      title="Triton Employee"
+      description="Sign in to see your attendance, payslip, leave and cash advances."
       manifest="/employee.webmanifest"
       appTitle="Triton Employee"
       submitLabel="Sign in"

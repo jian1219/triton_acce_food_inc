@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { BadgeCheck, Download, Plus, Receipt, X } from 'lucide-react'
+import { BadgeCheck, CircleDollarSign, Download, Plus, Receipt, X } from 'lucide-react'
 import { Alert, Badge, Button, Field, Input, inputClass } from '../../components/ui'
 import { downloadCashAdvanceForm, downloadCashAdvanceReceipt, pesosInWords } from '../../lib/requestForms'
 import { LIVE } from '../../lib/liveUpdates'
 import { HEAD_OFFICE_BRANCH, cashAdvanceStatus, employeeApi, formatDate, peso, signRequest, workflowApi } from '../../lib/workflowApi'
 import SignatureField from '../../components/SignaturePad'
-import { Panel, Stat, useLoad } from './employeeUi'
+import { Empty, Panel, Summary, useLoad } from './employeeUi'
 
 // Full-screen approved receipt the employee shows the cashier. The live clock shows it is open
 // now in the app, not an old screenshot.
@@ -146,12 +146,12 @@ export default function EmployeeCashAdvance({ profile, requesterRole = 'employee
 
   return (
     <div className="space-y-4">
-      <Stat tone="dark" label="Cash advance balance" value={loans.loading ? '…' : peso(balance)} hint="deducted from your salary every payroll" />
+      <Summary label="Cash advance balance" value={loans.loading ? '…' : peso(balance)} hint="Deducted from your salary every payroll" />
 
       {showForm ? (
         <RequestForm profile={profile} requesterRole={requesterRole} onCancel={() => setShowForm(false)} onDone={() => { setShowForm(false); requests.reload() }} />
       ) : (
-        <Button icon={Plus} className="w-full" disabled={hasOpen} onClick={() => setShowForm(true)}>
+        <Button icon={Plus} className="w-full py-3" disabled={hasOpen} onClick={() => setShowForm(true)}>
           {hasOpen ? 'A request is waiting for approval' : 'Request a cash advance'}
         </Button>
       )}
@@ -160,7 +160,7 @@ export default function EmployeeCashAdvance({ profile, requesterRole = 'employee
 
       <Panel title="My requests">
         {requests.loading ? <p className="text-sm text-slate-500">Loading…</p>
-          : !requests.data?.length ? <p className="text-sm text-slate-500">No cash advance requests yet.</p>
+          : !requests.data?.length ? <Empty icon={CircleDollarSign}>No cash advance requests yet</Empty>
             : (
               <ul className="space-y-3">
                 {requests.data.map((request) => {
@@ -227,7 +227,7 @@ export default function EmployeeCashAdvance({ profile, requesterRole = 'employee
 
       <Panel title="Deduction history">
         {loans.loading ? <p className="text-sm text-slate-500">Loading…</p>
-          : !loans.data?.length ? <p className="text-sm text-slate-500">No cash advances on record.</p>
+          : !loans.data?.length ? <Empty icon={Receipt}>No deductions yet</Empty>
             : (
               <ul className="space-y-3">
                 {loans.data.map((loan) => (

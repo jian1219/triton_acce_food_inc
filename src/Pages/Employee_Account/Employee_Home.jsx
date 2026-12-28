@@ -1,8 +1,8 @@
-import { CalendarCheck, ChevronRight, CircleDollarSign, FileText, Wallet } from 'lucide-react'
+import { ChevronRight, CircleDollarSign, FileText } from 'lucide-react'
 import { Badge } from '../../components/ui'
 import { cashAdvanceStatus, employeeApi, formatDate, leaveStatus, leaveTypeLabel, peso, workflowApi } from '../../lib/workflowApi'
 import { getAttendanceDayValue } from '../Branch_admin/branchAttendanceRecords'
-import { Panel, Stat, useLoad } from './employeeUi'
+import { Empty, Panel, useLoad } from './employeeUi'
 import AnnouncementsPanel from '../../components/PhoneAnnouncements'
 import PhoneFaceAttendance from '../../components/PhoneFaceAttendance'
 import { LIVE } from '../../lib/liveUpdates'
@@ -28,62 +28,58 @@ export default function EmployeeHome({ profile, onNavigate }) {
   }, [profile.id], { live: [LIVE.cashAdvances, LIVE.leaves] })
 
   const balance = (loans.data ?? []).reduce((sum, loan) => sum + Number(loan.balance), 0)
+  const credits = Number(leave.data?.available_balance ?? 0)
   const records = attendance.data ?? []
   const presentDays = records.reduce((sum, record) => sum + getAttendanceDayValue(record.status), 0)
   const lateDays = records.filter((record) => record.status === 'present_late').length
   const absentDays = records.filter((record) => record.status === 'absent').length
 
+  // The day-by-day calendar is on the Profile page.
+  const showDays = () => {
+    onNavigate('profile')
+    window.setTimeout(() => document.getElementById('attendance')?.scrollIntoView(), 50)
+  }
+
   return (
     <div className="space-y-4">
-      <AnnouncementsPanel />
       <PhoneFaceAttendance />
-      <div className="grid grid-cols-2 gap-3">
-        <Stat
-          tone="dark"
-          label="Cash advance balance"
-          value={loans.loading ? '…' : peso(balance)}
-          hint="still to be deducted"
-          onClick={() => onNavigate('cash')}
-        />
-        <Stat
-          tone="amber"
-          label="Leave credits"
-          value={leave.loading ? '…' : `${Number(leave.data?.available_balance ?? 0)} day${Number(leave.data?.available_balance) === 1 ? '' : 's'}`}
-          hint={profile.employment_classification === 'Regular' ? 'available to use' : 'for Regular employees'}
-          onClick={() => onNavigate('leave')}
-        />
-      </div>
 
-      <Panel title="This month’s attendance">
+      <section className="grid grid-cols-2 divide-x divide-slate-200 rounded-2xl bg-white ring-1 ring-slate-200/80">
+        {[
+          { id: 'cash', label: 'Cash advance', value: loans.loading ? '…' : peso(balance), hint: 'Balance to pay' },
+          {
+            id: 'leave', label: 'Leave credits',
+            value: leave.loading ? '…' : `${credits} day${credits === 1 ? '' : 's'}`,
+            hint: profile.employment_classification === 'Regular' ? 'Available to use' : 'For Regular employees',
+          },
+        ].map(({ id, label, value, hint }) => (
+          <button key={id} type="button" onClick={() => onNavigate(id)} className="min-w-0 p-4 text-left active:bg-slate-50">
+            <span className="block text-sm text-slate-600">{label}</span>
+            <span className="mt-1 block truncate text-xl font-semibold tracking-tight tabular-nums text-slate-900">{value}</span>
+            <span className="mt-0.5 block text-xs text-slate-500">{hint}</span>
+          </button>
+        ))}
+      </section>
+
+      <Panel title="Attendance this month" action={<button type="button" onClick={showDays} className="-my-2 py-2 text-sm font-semibold text-brand-700">View days</button>}>
         {attendance.error ? <p className="text-sm text-rose-600">{attendance.error}</p> : (
-          <div className="grid grid-cols-3 gap-2 text-center">
-            {[['Present', presentDays, 'text-emerald-600'], ['Late', lateDays, 'text-amber-600'], ['Absent', absentDays, 'text-rose-600']].map(([label, value, tone]) => (
-              <div key={label} className="rounded-2xl bg-slate-50 py-3">
-                <p className={`text-2xl font-semibold ${tone}`}>{attendance.loading ? '…' : value}</p>
-                <p className="text-xs text-slate-500">{label}</p>
+          <dl className="grid grid-cols-3 divide-x divide-slate-200 text-center">
+            {[['Present', presentDays, 'text-slate-900'], ['Late', lateDays, 'text-amber-700'], ['Absent', absentDays, 'text-rose-700']].map(([label, value, tone]) => (
+              <div key={label} className="flex flex-col-reverse">
+                <dt className="text-sm text-slate-600">{label}</dt>
+                <dd className={`text-2xl font-semibold tabular-nums ${value ? tone : 'text-slate-400'}`}>{attendance.loading ? '…' : value}</dd>
               </div>
             ))}
-          </div>
+          </dl>
         )}
       </Panel>
 
-      <div className="grid grid-cols-3 gap-2">
-        {[
-          { id: 'payslip', label: 'Payslip', icon: Wallet },
-          { id: 'cash', label: 'Cash advance', icon: CircleDollarSign },
-          { id: 'leave', label: 'File leave', icon: CalendarCheck },
-        ].map(({ id, label, icon: Icon }) => (
-          <button key={id} type="button" onClick={() => onNavigate(id)} className="flex flex-col items-center gap-2 rounded-3xl bg-white py-4 text-xs font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200/70 active:scale-[0.98]">
-            <span className="grid size-10 place-items-center rounded-2xl bg-gold-50 text-gold-600"><Icon className="size-5" /></span>
-            {label}
-          </button>
-        ))}
-      </div>
+      <AnnouncementsPanel preview={1} />
 
       <Panel title="Latest requests">
         {requests.loading ? <p className="text-sm text-slate-500">Loading…</p>
           : requests.error ? <p className="text-sm text-rose-600">{requests.error}</p>
-            : !requests.data?.length ? <p className="text-sm text-slate-500">You have no requests yet.</p>
+            : !requests.data?.length ? <Empty icon={FileText}>Your cash advance and leave requests will show here</Empty>
               : (
                 <ul className="divide-y divide-slate-100">
                   {requests.data.map(({ kind, request }) => {
@@ -101,8 +97,8 @@ export default function EmployeeHome({ profile, onNavigate }) {
                             <span className="block text-xs text-slate-500">
                               {kind === 'ca' ? formatDate(request.advance_date) : `${formatDate(request.start_date)} – ${formatDate(request.end_date)}`}
                             </span>
+                            <Badge tone={status.tone} className="mt-1">{status.label}</Badge>
                           </span>
-                          <Badge tone={status.tone}>{status.label}</Badge>
                           <ChevronRight className="size-4 text-slate-300" />
                         </button>
                       </li>

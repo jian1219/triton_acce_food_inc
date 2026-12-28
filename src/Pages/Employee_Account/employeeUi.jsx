@@ -5,10 +5,10 @@ import { useLiveRefresh } from '../../lib/liveUpdates'
 
 export function Panel({ title, action, children, className }) {
   return (
-    <section className={cx('rounded-3xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70', className)}>
+    <section className={cx('rounded-2xl bg-white p-4 ring-1 ring-slate-200/80', className)}>
       {(title || action) && (
         <div className="mb-3 flex items-center justify-between gap-3">
-          {title && <p className="text-sm font-semibold text-slate-900">{title}</p>}
+          {title && <h2 className="text-base font-semibold text-slate-900">{title}</h2>}
           {action}
         </div>
       )}
@@ -36,6 +36,28 @@ export function Stat({ label, value, hint, tone = 'slate', onClick }) {
       <p className="mt-1 text-2xl font-semibold tracking-tight">{value}</p>
       {hint && <p className="mt-0.5 text-xs opacity-75">{hint}</p>}
     </Tag>
+  )
+}
+
+// A list with nothing in it yet.
+export function Empty({ icon: Icon, children }) {
+  return (
+    <div className="flex flex-col items-center gap-2 py-6 text-center">
+      <Icon className="size-7 text-slate-300" strokeWidth={1.5} aria-hidden="true" />
+      <p className="text-sm text-slate-500">{children}</p>
+    </div>
+  )
+}
+
+// The one number a page is about (cash advance balance, leave credits).
+export function Summary({ label, value, hint, children }) {
+  return (
+    <section className="rounded-2xl bg-brand-800 p-5 text-white">
+      <p className="text-sm text-brand-100">{label}</p>
+      <p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums">{value}</p>
+      {hint && <p className="mt-1 text-sm text-brand-100">{hint}</p>}
+      {children}
+    </section>
   )
 }
 

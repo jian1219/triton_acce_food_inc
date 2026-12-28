@@ -81,7 +81,7 @@ export default function EmployeePayslip({ profile }) {
               ))}
             </Select>
           </Field>
-          <Button icon={Wallet} loading={busy} onClick={generate} className="w-full">Create payslip</Button>
+          <Button icon={Wallet} loading={busy} onClick={generate} className="w-full py-3">Create payslip</Button>
           <Alert>{error}</Alert>
         </div>
       </Panel>
@@ -95,18 +95,18 @@ export default function EmployeePayslip({ profile }) {
             </Button>
           )}
         >
-          <div className="rounded-2xl bg-gold-50 p-4 text-center ring-1 ring-gold-200">
-            <p className="text-xs font-medium text-gold-800">Net pay</p>
-            <p className="text-3xl font-semibold tracking-tight text-slate-900">{peso(result.payslip.netPay)}</p>
-            <p className="text-xs text-gold-800">{result.payslip.paidDays} paid day{result.payslip.paidDays === 1 ? '' : 's'} × {peso(result.employee.dailyRate)}</p>
+          <div className="rounded-xl bg-brand-50 p-4 text-center">
+            <p className="text-sm font-medium text-brand-800">Net pay</p>
+            <p className="text-3xl font-semibold tracking-tight tabular-nums text-slate-900">{peso(result.payslip.netPay)}</p>
+            <p className="text-sm text-brand-800">{result.payslip.paidDays} paid day{result.payslip.paidDays === 1 ? '' : 's'} × {peso(result.employee.dailyRate)}</p>
           </div>
           <div className="mt-3 divide-y divide-slate-100">
-            <p className="pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Earnings</p>
+            <p className="pb-1 pt-2 text-sm font-semibold text-slate-900">Earnings</p>
             <Line label="Basic pay" value={result.payslip.basicSalary} />
             <Line label="Overtime pay" value={result.payslip.overtimePay} />
             <Line label="Holiday pay" value={result.payslip.holidayPay} />
             <Line label="Total earnings" value={result.payslip.totalEarnings} strong />
-            <p className="pb-1 pt-4 text-xs font-semibold uppercase tracking-wide text-slate-400">Deductions</p>
+            <p className="pb-1 pt-4 text-sm font-semibold text-slate-900">Deductions</p>
             <Line label="Late and undertime" value={result.payslip.lateAndUndertime} negative />
             <Line label="SSS" value={result.payslip.sss} negative />
             <Line label="PhilHealth" value={result.payslip.philhealth} negative />

@@ -133,7 +133,8 @@ function AllAnnouncements({ announcements, seenAt, onClose, onViewImage }) {
 }
 
 // Latest announcements for a phone app's Home screen. Shows nothing until there is one.
-export default function AnnouncementsPanel() {
+// preview: how many show before "See all".
+export default function AnnouncementsPanel({ preview = PREVIEW_COUNT }) {
   const announcements = useLoad(() => call('app_list_announcements', { p_limit: 30 }), [], { live: [LIVE.announcements] })
   // What counted as "seen" when this screen opened; opening it marks everything as seen.
   const [seenAt] = useState(() => window.localStorage.getItem(SEEN_KEY))
@@ -163,12 +164,12 @@ export default function AnnouncementsPanel() {
             {newCount > 0 && <span className="rounded-full bg-gold-400 px-2 py-0.5 text-[10px] font-bold text-brand-950">{newCount} new</span>}
           </span>
         )}
-        action={list.length > PREVIEW_COUNT && (
+        action={list.length > preview && (
           <button type="button" onClick={() => setShowAll(true)} className="text-xs font-semibold text-gold-700">See all ({list.length})</button>
         )}
       >
         <ul className="divide-y divide-slate-100">
-          {list.slice(0, PREVIEW_COUNT).map((announcement) => (
+          {list.slice(0, preview).map((announcement) => (
             <AnnouncementItem key={announcement.announcement_id} announcement={announcement}
               isNew={isNewSince(seenAt)(announcement)} onViewImage={setImage} />
           ))}
