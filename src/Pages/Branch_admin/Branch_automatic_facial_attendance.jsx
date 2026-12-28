@@ -5,7 +5,6 @@ import {
   claimBranchFacialEnrollmentRequest,
   deleteBranchFacialPunch,
   getBranchAttendanceMode,
-  getBranchManualAttendanceEnabled,
   getBranchAttendancePeriodControl,
   listBranchAttendance,
   listBranchEmployeeShifts,
@@ -153,13 +152,11 @@ export default function BranchAutomaticFacialAttendance({
   const [assignedShifts, setAssignedShifts] = useState(() => new Map())
   const [savingShiftCode, setSavingShiftCode] = useState('')
   const [attendanceMode, setAttendanceMode] = useState(null)
-  const [manualAttendanceEnabled, setManualAttendanceEnabled] = useState(true)
   const [isAttendancePeriodLocked, setIsAttendancePeriodLocked] = useState(false)
   const [isLoading, setIsLoading] = useState(Boolean(sessionToken))
   const [isLoadingModel, setIsLoadingModel] = useState(false)
   const [isCameraReady, setIsCameraReady] = useState(false)
   const [isTodayAttendanceVisible, setIsTodayAttendanceVisible] = useState(false)
-  const [isSavingMode, setIsSavingMode] = useState(false)
   const [isEnrolling, setIsEnrolling] = useState(false)
   const [isCancellingTabletEnrollment, setIsCancellingTabletEnrollment] = useState(false)
   const [deletingPunchKey, setDeletingPunchKey] = useState('')
@@ -359,10 +356,9 @@ export default function BranchAutomaticFacialAttendance({
 
     let isCurrent = true
     const loadAttendancePage = async () => {
-      const [employeeResult, modeResult, manualAccessResult, templateResult, periodResult] = await Promise.all([
+      const [employeeResult, modeResult, templateResult, periodResult] = await Promise.all([
         getBranchEmployees(sessionToken),
         getBranchAttendanceMode(sessionToken, attendanceDate),
-        getBranchManualAttendanceEnabled(sessionToken),
         listBranchFaceEnrollments(sessionToken),
         getBranchAttendancePeriodControl(sessionToken, attendanceDate)
       ])
@@ -370,7 +366,6 @@ export default function BranchAutomaticFacialAttendance({
 
       const error = employeeResult.error
         ?? modeResult.error
-        ?? manualAccessResult.error
         ?? templateResult.error
         ?? periodResult.error
       if (error) {
@@ -425,7 +420,6 @@ export default function BranchAutomaticFacialAttendance({
       setAssignedShifts(new Map((shiftResult.data ?? []).map((row) => [row.employee_code, row.assigned_shift])))
       setEmployees(employeeResult.employees)
       setAttendanceMode(resolvedAttendanceMode)
-      setManualAttendanceEnabled(manualAccessResult.data === true)
       setTemplates(templateResult.data ?? [])
       setAttendanceRecords(attendanceResult.data ?? [])
       setFacialAttendanceProgress(progressResult.data ?? [])
@@ -648,27 +642,6 @@ export default function BranchAutomaticFacialAttendance({
     if (videoRef.current) videoRef.current.srcObject = null
     setIsCameraReady(false)
     setStatusMessage('')
-  }
-
-  const changeAttendanceMode = async (mode) => {
-    if (mode === attendanceMode || isSavingMode) return
-    if (mode === 'manual' && !manualAttendanceEnabled) {
-      setErrorMessage('Manual attendance has been disabled by TAFI Admin for this branch.')
-      return
-    }
-    setIsSavingMode(true)
-    setErrorMessage('')
-    setStatusMessage('')
-    const { error } = await setBranchAttendanceMode(sessionToken, attendanceDate, mode)
-    if (error) {
-      setErrorMessage(error.message)
-    } else {
-      setAttendanceMode(mode)
-      setStatusMessage(mode === 'facial'
-        ? 'Automatic facial attendance is active for today. Manual attendance availability follows TAFI Admin’s setting.'
-        : 'Manual attendance is active for today.')
-    }
-    setIsSavingMode(false)
   }
 
   const captureFaceTemplateEmbedding = async () => {
@@ -977,48 +950,9 @@ export default function BranchAutomaticFacialAttendance({
         </header>
       )}
 
-      {!tabletLayout && (
-        <div className="branch-face-mode-panel">
-          <div>
-            <h3>{isViewingPastDate ? 'Historical attendance · View only' : 'Choose tablet attendance method for today'}</h3>
-            <p>
-              {isViewingPastDate
-                ? 'Attendance settings cannot be changed for a previous date.'
-                : 'This controls tablet facial scanning. Manual attendance availability is controlled separately by TAFI Admin.'}
-            </p>
-          </div>
-          <div className="branch-face-mode-toggle" role="group" aria-label="Attendance method">
-            <button
-              type="button"
-              className={attendanceMode === 'manual' ? 'active' : ''}
-              aria-pressed={attendanceMode === 'manual'}
-              disabled={isLoading || isSavingMode || isAttendancePeriodLocked || !manualAttendanceEnabled || isViewingPastDate}
-              onClick={() => changeAttendanceMode('manual')}
-            >
-              Manual
-            </button>
-            <button
-              type="button"
-              className={attendanceMode === 'facial' ? 'active' : ''}
-              aria-pressed={attendanceMode === 'facial'}
-              disabled={isLoading || isSavingMode || isAttendancePeriodLocked || isViewingPastDate}
-              onClick={() => changeAttendanceMode('facial')}
-            >
-              {isSavingMode ? <LoaderCircle size={16} className="spin" /> : <ScanFace size={16} />}
-              Automatic facial
-            </button>
-          </div>
-        </div>
-      )}
-
       {isAttendancePeriodLocked && (
         <p className="branch-face-message error" role="status">
-          This attendance period is locked. Contact TAFI Admin to request an unlock before changing the method or recording attendance.
-        </p>
-      )}
-      {!tabletLayout && !manualAttendanceEnabled && (
-        <p className="branch-face-message error" role="status">
-          TAFI Admin has disabled manual attendance for this branch. Ask TAFI Admin to enable it if the branch needs to use manual entry.
+          This attendance period is locked. Contact TAFI Admin to request an unlock before recording attendance.
         </p>
       )}
       {errorMessage && <p className="branch-face-message error" role="alert">{errorMessage}</p>}
