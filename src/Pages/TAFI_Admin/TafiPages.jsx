@@ -102,7 +102,7 @@ export default function TafiPage({ page, sessionToken, onNavigate, role = 'tafi_
 		if (page === 'requests-forms') return <TafiRequestsForms role={role} />
 		if (page === 'branch-status') return <TafiBranchStatus role={role} onNavigate={onNavigate} />
 		const PageComponent = simplePages[page] ?? TafiBranchPayroll
-		return <PageComponent sessionToken={sessionToken} />
+		return <PageComponent sessionToken={sessionToken} role={role} />
 	}
 
 	return (

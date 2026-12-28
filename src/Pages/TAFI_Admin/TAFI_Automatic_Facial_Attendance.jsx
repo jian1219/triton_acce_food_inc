@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { CheckCircle2, LoaderCircle, Send, Trash2 } from 'lucide-react'
+import { CheckCircle2, LoaderCircle, Pencil, Send, Trash2 } from 'lucide-react'
+import ChangeShiftModal from '../Super_Admin/Change_Shift_Modal'
 import { useConfirm } from '../../lib/ConfirmationContext'
 import {
 	createTafiAdminFacialEnrollmentRequest,
@@ -59,7 +60,8 @@ function formatManilaTime(value) {
 	}).format(date)
 }
 
-export default function TafiAutomaticFacialAttendance({ sessionToken }) {
+// role: 'super_admin' in the Control Center, where shifts can be changed.
+export default function TafiAutomaticFacialAttendance({ sessionToken, role }) {
 	const confirm = useConfirm()
 	const [branches, setBranches] = useState([])
 	const [selectedBranchId, setSelectedBranchId] = useState('')
@@ -76,6 +78,10 @@ export default function TafiAutomaticFacialAttendance({ sessionToken }) {
 	const [deletingEmployeeCode, setDeletingEmployeeCode] = useState('')
 	const [errorMessage, setErrorMessage] = useState('')
 	const [attendanceError, setAttendanceError] = useState('')
+	const canChangeShift = role === 'super_admin'
+	const [changingShift, setChangingShift] = useState(null) // the employee's row
+	const [shiftMessage, setShiftMessage] = useState('')
+	const [refreshCount, setRefreshCount] = useState(0)
 	const [statusMessage, setStatusMessage] = useState('')
 
 	useEffect(() => {
@@ -188,7 +194,7 @@ export default function TafiAutomaticFacialAttendance({ sessionToken }) {
 			window.clearInterval(timerId)
 			window.removeEventListener('focus', refreshAttendance)
 		}
-	}, [attendanceDate, selectedBranchId, sessionToken])
+	}, [attendanceDate, selectedBranchId, sessionToken, refreshCount])
 
 	const selectedBranch = branches.find((branch) => branch.branch_id === selectedBranchId)
 	const selectedEmployee = employees.find(
@@ -266,6 +272,19 @@ export default function TafiAutomaticFacialAttendance({ sessionToken }) {
 
 	return (
 		<section className="branch-face-attendance">
+			{changingShift && (
+				<ChangeShiftModal
+					employee={{ branchId: selectedBranchId, code: changingShift.employee_code, name: changingShift.employee_name ?? changingShift.employee_code }}
+					date={attendanceDate}
+					dateLabel={`Today · ${selectedBranch?.branch_name ?? ''}`}
+					onClose={() => setChangingShift(null)}
+					onSaved={(message) => {
+						setChangingShift(null)
+						setShiftMessage(message)
+						setRefreshCount((count) => count + 1)
+					}}
+				/>
+			)}
 			<header className="branch-face-header">
 				<div>
 					<p className="branch-face-eyebrow">Employee management</p>
@@ -304,6 +323,7 @@ export default function TafiAutomaticFacialAttendance({ sessionToken }) {
 			<section className="branch-face-card branch-face-record-card">
 				<div className="branch-face-today-list">
 					<h4>Today’s attendance</h4>
+					{shiftMessage && <p className="branch-face-message success" role="status">{shiftMessage}</p>}
 					{attendanceError && (
 						<p className="branch-face-message error" role="alert">{attendanceError}</p>
 					)}
@@ -337,7 +357,22 @@ export default function TafiAutomaticFacialAttendance({ sessionToken }) {
 													<strong>{progress.employee_name ?? progress.employee_code}</strong>
 													<small>{progress.employee_code}</small>
 												</td>
-												<td>{progress.shift ?? '—'}</td>
+												<td>
+													{progress.shift ?? '—'}
+													{canChangeShift && (
+														<button
+															type="button"
+															className="mt-1.5 flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-brand-700 ring-1 ring-brand-200 hover:bg-brand-50"
+															aria-label={`Change shift of ${progress.employee_name ?? progress.employee_code}`}
+															onClick={() => {
+																setShiftMessage('')
+																setChangingShift(progress)
+															}}
+														>
+															<Pencil size={13} aria-hidden="true" /> Change
+														</button>
+													)}
+												</td>
 												<td>{formatManilaTime(progress.shift_1_in_at)}</td>
 												<td>{formatManilaTime(progress.shift_1_out_at)}</td>
 												<td>{formatManilaTime(progress.shift_2_in_at)}</td>

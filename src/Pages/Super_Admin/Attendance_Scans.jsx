@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Camera, ChevronLeft, ChevronRight, ImageOff, LoaderCircle, LogIn, LogOut, Search, Trash2, UserCog } from 'lucide-react'
+import { Camera, ChevronLeft, ChevronRight, ImageOff, LoaderCircle, LogIn, LogOut, Pencil, Search, Trash2, UserCog } from 'lucide-react'
 import { Alert, Badge, Button, Card, EmptyState, Input, Modal, Select, cx } from '../../components/ui'
 import { controlApi } from '../../lib/controlApi'
 import { useConfirm } from '../../lib/ConfirmationContext'
 import { LIVE, useLiveRefresh } from '../../lib/liveUpdates'
 import TimeOutModal from './Time_Out_Modal'
+import ChangeShiftModal from './Change_Shift_Modal'
 
 function manilaToday() {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
@@ -70,6 +71,7 @@ export default function AttendanceScans({ branches }) {
   const [deletingId, setDeletingId] = useState(null)
   const [notice, setNotice] = useState('')
   const [timingOut, setTimingOut] = useState(null) // the open time in
+  const [changingShift, setChangingShift] = useState(null) // { branchId, code, name }
   const confirm = useConfirm()
   useLiveRefresh([LIVE.faceScans], () => setReload((n) => n + 1))
 
@@ -187,16 +189,24 @@ export default function AttendanceScans({ branches }) {
                 <div className="flex gap-3 overflow-x-auto pb-1">
                   {employee.scans.map((scan) => <ScanCard key={scan.punch_id} scan={scan} onOpen={setOpen} onDelete={deleteScan} deleting={deletingId === scan.punch_id} />)}
                 </div>
+                <div className="flex shrink-0 gap-2 self-start md:ml-auto md:flex-col md:self-center">
+                <Button tone="subtle" icon={Pencil} aria-label={`Change shift of ${employee.name}`}
+                  onClick={() => { setNotice(''); setChangingShift({ branchId: employee.scans[0].branch_id, code: employee.code, name: employee.name }) }}>Change shift</Button>
                 {employee.scans.at(-1).punch_type === 'in' && (
-                  <Button tone="subtle" icon={LogOut} className="shrink-0 self-start md:ml-auto md:self-center" onClick={() => { setNotice(''); setTimingOut(employee.scans.at(-1)) }}
+                  <Button tone="subtle" icon={LogOut} onClick={() => { setNotice(''); setTimingOut(employee.scans.at(-1)) }}
                     aria-label={`Time out ${employee.name}`}>Time out</Button>
                 )}
+                </div>
               </li>
             ))}
           </ul>
         </Card>
       ))}
 
+      {changingShift && (
+        <ChangeShiftModal employee={changingShift} date={date} dateLabel={longDate(date)} onClose={() => setChangingShift(null)}
+          onSaved={(message) => { setNotice(message); setChangingShift(null); setReload((n) => n + 1) }} />
+      )}
       {timingOut && (
         <TimeOutModal scan={timingOut} date={date} dateLabel={longDate(date)} isToday={date === today} onClose={() => setTimingOut(null)}
           onSaved={({ status, time }) => {
