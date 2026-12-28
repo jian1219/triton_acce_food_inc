@@ -13,6 +13,8 @@ import BranchAppMe from '../Branch_Admin_App/Branch_App_Me'
 import { ChangePassword } from '../Branch_Admin_App/Branch_Admin_App'
 import { loadBranchRequests } from '../Branch_Admin_App/branchAppData'
 import { getBranchEmployees } from '../Branch_admin/branchEmployees'
+import { listBranchFacialAttendanceProgress } from '../../lib/supabase'
+import { isSingleShift } from '../../lib/attendanceShifts'
 import AnnouncementsPanel from '../../components/PhoneAnnouncements'
 import { LIVE } from '../../lib/liveUpdates'
 import PhoneMenu from '../../components/PhoneMenu'
@@ -46,6 +48,35 @@ function managerStep(myEmployeeId) {
     label: 'Approve',
     todoLabel: 'To approve',
     done: (isLeave) => (isLeave ? 'Leave approved. It now goes to the Owner.' : 'Cash advance approved.'),
+  }
+}
+
+const manilaToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(new Date())
+const scanTime = (value) => (value
+  ? new Date(value).toLocaleTimeString('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' })
+  : '')
+
+// Someone's day so far, from today's face scans, or the attendance entered by hand. A person who has
+// timed in counts as present right away; the attendance record itself waits for the time out.
+function dayOf(person, scans) {
+  const first = [scans?.shift_1_in_at, scans?.shift_1_out_at]
+  const second = [scans?.shift_2_in_at, scans?.shift_2_out_at]
+  const scanned = [...first, ...second].some(Boolean)
+  const late = Number(scans?.late_minutes ?? 0)
+  const status = scanned && person.todayStatus === 'Not marked' ? (late > 0 ? 'Present (Late)' : 'Present') : person.todayStatus
+  return {
+    ...person,
+    todayStatus: status,
+    marked: status !== 'Not marked',
+    scanned,
+    late,
+    shift: scans?.shift ?? '',
+    missedOut: Boolean(scans?.is_invalid),
+    // The second part of a split shift shows once it has begun, or the first part was skipped.
+    parts: [
+      ...(first.some(Boolean) || !second.some(Boolean) ? [first] : []),
+      ...(!isSingleShift(scans?.shift) && (second.some(Boolean) || first[1]) ? [second] : []),
+    ],
   }
 }
 
@@ -83,7 +114,7 @@ function StoreHome({ requests, team, employee, step, onNavigate }) {
       <PhoneFaceAttendance />
       <div className="grid grid-cols-2 gap-3">
         <Stat tone="amber" label="Requests to approve" value={requests.loading ? '…' : todo.length} hint={todo.length ? 'tap to review' : 'all caught up'} onClick={() => onNavigate('requests')} />
-        <Stat tone="dark" label="At work today" value={team.loading ? '…' : `${inToday}/${list.length}`} hint={counts.notMarked ? `${counts.notMarked} not marked yet` : 'tap to see your team'} onClick={() => onNavigate('team')} />
+        <Stat tone="dark" label="At work today" value={team.loading ? '…' : `${inToday}/${list.length}`} hint={counts.notMarked ? `${counts.notMarked} no time in yet` : 'tap to see your team'} onClick={() => onNavigate('team')} />
       </div>
 
       <Panel title="Waiting for you" action={todo.length > 0 && (
@@ -149,9 +180,37 @@ const TEAM_FILTERS = [
   { id: 'green', label: 'Present' },
   { id: 'amber', label: 'Late' },
   { id: 'red', label: 'Absent' },
-  { id: 'slate', label: 'Not marked' },
   { id: 'violet', label: 'Leave / off' },
 ]
+
+function ScanTimes({ person }) {
+  if (!person.scanned) {
+    // Absent, on leave or day off: the badge already says it.
+    const text = !person.marked ? 'No time in yet' : ['green', 'amber'].includes(statusTone(person.todayStatus)) ? 'Entered by hand, no scan times' : ''
+    return text ? <p className="pb-3 pl-13 text-sm text-slate-500">{text}</p> : <div className="pb-1" />
+  }
+  return (
+    <div className="space-y-1.5 pb-3 pl-13">
+      {person.parts.map(([timeIn, timeOut], index) => (
+        <dl key={index} className="grid grid-cols-2 gap-2 text-sm">
+          {[['In', timeIn], ['Out', timeOut]].map(([label, at]) => (
+            <div key={label} className={cx('flex items-baseline gap-2 rounded-xl px-3 py-1.5', at ? 'bg-brand-50' : 'bg-slate-50')}>
+              <dt className="text-slate-500">{label}</dt>
+              <dd className={cx('whitespace-nowrap font-semibold tabular-nums', at ? 'text-brand-800' : 'text-slate-400')}>{scanTime(at) || '–'}</dd>
+            </div>
+          ))}
+        </dl>
+      ))}
+      {(person.late > 0 || person.missedOut) && (
+        <p className="text-xs font-medium">
+          {person.late > 0 && <span className="text-amber-700">{person.late} min late</span>}
+          {person.late > 0 && person.missedOut && ' · '}
+          {person.missedOut && <span className="text-rose-700">Missed the time out</span>}
+        </p>
+      )}
+    </div>
+  )
+}
 
 function StoreTeam({ team }) {
   const [query, setQuery] = useState('')
@@ -197,7 +256,7 @@ function StoreTeam({ team }) {
               return (
                 <li key={person.id}>
                   <button type="button" onClick={() => setOpenId(open ? '' : person.id)} aria-expanded={open}
-                    className="flex w-full items-center gap-3 py-3 text-left">
+                    className="flex w-full items-center gap-3 pb-2 pt-3 text-left">
                     <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-slate-100 text-xs font-bold text-slate-600">
                       {person.name.split(/[\s,]+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase()}
                     </span>
@@ -205,10 +264,12 @@ function StoreTeam({ team }) {
                       <span className="block truncate text-sm font-semibold text-slate-900">{person.name}</span>
                       <span className="block truncate text-xs text-slate-500">{person.position || 'No position'} · {person.id}</span>
                     </span>
-                    <Badge tone={statusTone(person.todayStatus)} className="shrink-0">{person.todayStatus}</Badge>
+                    {person.marked && <Badge tone={statusTone(person.todayStatus)} className="shrink-0">{person.todayStatus}</Badge>}
                   </button>
+                  <ScanTimes person={person} />
                   {open && (
                     <dl className="mb-3 divide-y divide-slate-100 rounded-2xl bg-slate-50 px-3">
+                      {person.shift && <Row label="Shift today" value={person.shift} />}
                       <Row label="Status" value={person.employmentClassification} />
                       <Row label="Hired" value={person.hireDate ? formatDate(person.hireDate) : ''} />
                       <Row label="Phone" value={person.phone && (
@@ -272,10 +333,14 @@ export default function StoreManagerPhoneApp() {
   // Which employee is the signed-in Store Manager, so their own requests are not theirs to approve.
   const managers = useLoad(() => workflowApi.storeManagerEmployees(), [])
   const team = useLoad(async () => {
-    const { employees, error } = await getBranchEmployees(token)
-    if (error) throw new Error(error.message)
-    return employees
-  }, [token], { live: [LIVE.attendance] })
+    const [{ employees, error }, scans] = await Promise.all([
+      getBranchEmployees(token),
+      listBranchFacialAttendanceProgress(token, manilaToday()),
+    ])
+    if (error || scans.error) throw new Error((error || scans.error).message)
+    const byCode = new Map((scans.data ?? []).map((row) => [row.employee_code, row]))
+    return employees.map((person) => dayOf(person, byCode.get(person.id)))
+  }, [token], { live: [LIVE.attendance, LIVE.faceScans] })
   // The manager's own employee record ("Me" tab); an error means the account is not linked yet.
   const employee = useLoad(() => employeeApi.profile(), [])
   const photo = useLoad(async () => (employee.data ? employeeApi.photo() : null), [employee.data])
