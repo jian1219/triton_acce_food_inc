@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, Clock3, ExternalLink, LogOut, Menu, Search, Star, X } from 'lucide-react'
 import { BrandMark, cx } from './ui'
 import useHiddenPages from '../lib/useHiddenPages'
+import { HiddenSectionsProvider } from '../lib/hiddenSections'
 
 // Adds the Triton palette (see styles/workspace-theme.css) while a workspace is open,
 // including dialogs that render outside the page. A layout effect: the palette is on before the
@@ -114,6 +115,8 @@ function SideHeading({ icon: Icon, children, collapsed }) {
   - signOutInHeader: show the person and the Sign out button in the top bar instead of the sidebar footer
 */
 export default function WorkspaceShell({
+  // tafi_admin | accountant | branch_admin: the workspaces whose tabs and boxes can be hidden
+  workspace,
   workspaceLabel,
   contextTitle,
   contextSubtitle,
@@ -451,7 +454,9 @@ export default function WorkspaceShell({
 
         {/* signOutInHeader workspaces also leave room at the bottom so a corner badge covers nothing. */}
         <main className={cx('px-4 py-5 sm:px-6 lg:px-8 lg:py-7', signOutInHeader && 'pb-20 lg:pb-20')}>
-          <div className="ws-page tab-content">{children}</div>
+          <div className="ws-page tab-content">
+            <HiddenSectionsProvider workspace={workspace} hiddenNames={hiddenPages}>{children}</HiddenSectionsProvider>
+          </div>
         </main>
       </div>
     </div>

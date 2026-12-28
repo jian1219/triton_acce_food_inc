@@ -266,7 +266,7 @@ export default function AccountingDashboard({ sessionToken }) {
         : current.loading && !current.data ? <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="size-4 animate-spin" /> Loading the month…</p>
           : (
             <>
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <div data-part="accounting#totals" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <TargetTile total={now.total} previous={before.total} label={inProgress ? `Last month, 1–${dayLimit}` : 'Last month'} />
                 <Tile icon={TrendingUp} label="Sales" value={peso(now.total.net)}>
                   <p className="text-xs text-slate-500">Net sales · gross {peso(now.total.gross)}</p>
@@ -283,21 +283,21 @@ export default function AccountingDashboard({ sessionToken }) {
               </div>
 
               <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-                <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+                <section data-part="accounting#daily" className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
                   <h3 className="font-semibold text-slate-900">Daily sales vs target</h3>
                   <p className="mb-3 text-xs text-slate-500">All branches · gross sales per day</p>
                   {chartDays.some((d) => d.gross > 0 || d.target > 0)
                     ? <DailyChart days={chartDays} />
                     : <p className="text-sm text-slate-500">No sales recorded for this month yet.</p>}
                 </section>
-                <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+                <section data-part="accounting#target" className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
                   <h3 className="font-semibold text-slate-900">Target achieved by branch</h3>
                   <p className="mb-4 text-xs text-slate-500">Gross sales on target days ÷ target</p>
                   <BranchAchievement branches={now.branches} />
                 </section>
               </div>
 
-              <section className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+              <section data-part="accounting#branches" className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
                 <div className="flex items-center gap-2 px-5 pt-5">
                   <Wallet className="size-4 text-brand-700" aria-hidden="true" />
                   <h3 className="font-semibold text-slate-900">Branches · {monthTitle(month)}</h3>

@@ -44,6 +44,7 @@ function TafiDashboard() {
 
 	return (
 		<WorkspaceShell
+			workspace="tafi_admin"
 			workspaceLabel="TAFI Admin"
 			contextTitle="Triton Ace Food Inc."
 			contextSubtitle="Head office · all branches"

@@ -237,7 +237,7 @@ export default function BranchCRJReceiptsUpload({
       {error && <p className="branch-crj-receipts-alert" role="alert">{error}</p>}
       {message && <p className="branch-crj-receipts-success" role="status">{message}</p>}
 
-      <div className="branch-crj-upload-card">
+      <div data-part="crj-upload#add" className="branch-crj-upload-card">
         <div className="branch-crj-card-heading">
           <span className="branch-crj-heading-icon"><Upload size={19} aria-hidden="true" /></span>
           <div>
@@ -343,7 +343,7 @@ export default function BranchCRJReceiptsUpload({
         </div>
       )}
 
-      <div className="branch-crj-gallery">
+      <div data-part="crj-upload#history" className="branch-crj-gallery">
         <div className="branch-crj-gallery-heading">
           <div>
             <h4>Receipt image history</h4>

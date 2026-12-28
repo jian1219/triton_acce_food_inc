@@ -1,3 +1,4 @@
+import { useShownTab } from '../../lib/hiddenSections'
 import { useEffect, useState } from 'react'
 import {
 	listAccountantBranchInventoryMonthlyUsage,
@@ -12,7 +13,7 @@ const formatQuantity = (value) => Number(value).toLocaleString(undefined, {
 export default function AccountantInventoryLog({ sessionToken }) {
 	const [branches, setBranches] = useState([])
 	const [selectedBranchId, setSelectedBranchId] = useState('')
-	const [activeTab, setActiveTab] = useState('daily')
+	const [activeTab, setActiveTab] = useShownTab('accountant-usage-log', useState('daily'))
 	const [currentDate, setCurrentDate] = useState('')
 	const [selectedDate, setSelectedDate] = useState('')
 	const [selectedMonth, setSelectedMonth] = useState('')
@@ -167,6 +168,7 @@ export default function AccountantInventoryLog({ sessionToken }) {
 
 					<div className="accountant-inventory-tabs" role="tablist" aria-label="Branch inventory usage reports">
 						<button
+							data-part="accountant-usage-log#daily"
 							type="button"
 							id="accountant-daily-usage-tab"
 							className={`accountant-inventory-tab${activeTab === 'daily' ? ' active' : ''}`}
@@ -178,6 +180,7 @@ export default function AccountantInventoryLog({ sessionToken }) {
 							Branch Daily Usage History
 						</button>
 						<button
+							data-part="accountant-usage-log#monthly"
 							type="button"
 							id="accountant-monthly-usage-tab"
 							className={`accountant-inventory-tab${activeTab === 'monthly' ? ' active' : ''}`}

@@ -1,3 +1,4 @@
+import { useShownTab } from '../../lib/hiddenSections'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   BarChart3, BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, ClipboardList, Minus, Plus,
@@ -257,7 +258,7 @@ function MenuReference({ token }) {
 
 export default function BranchMenuSales({ branchAdmin, branchName }) {
   const token = branchAdmin?.session_token
-  const [tab, setTab] = useState('daily')
+  const [tab, setTab] = useShownTab('menu-sales', useState('daily'))
   const loadSummary = useCallback((start, end) => menuApi.branchSalesSummary(token, start, end), [token])
   const loadUsage = useCallback((start, end) => menuApi.branchUsageReport(token, start, end), [token])
 
@@ -271,7 +272,7 @@ export default function BranchMenuSales({ branchAdmin, branchName }) {
         </div>
         <div className="flex gap-1 rounded-xl bg-slate-100 p-1">
           {TABS.map(({ id, label, icon: Icon }) => (
-            <button key={id} type="button" onClick={() => setTab(id)}
+            <button data-part={`menu-sales#${id}`} key={id} type="button" onClick={() => setTab(id)}
               className={cx('inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition', tab === id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700')}>
               <Icon className="size-4" aria-hidden="true" /> <span className="hidden sm:inline">{label}</span>
             </button>

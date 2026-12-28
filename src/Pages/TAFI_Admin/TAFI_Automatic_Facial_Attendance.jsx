@@ -320,7 +320,7 @@ export default function TafiAutomaticFacialAttendance({ sessionToken, role }) {
 				<p className="branch-face-message success" role="status">{statusMessage}</p>
 			)}
 
-			<section className="branch-face-card branch-face-record-card">
+			<section data-part="tafi-faces#today" className="branch-face-card branch-face-record-card">
 				<div className="branch-face-today-list">
 					<h4>Today’s attendance</h4>
 					{shiftMessage && <p className="branch-face-message success" role="status">{shiftMessage}</p>}
@@ -405,7 +405,7 @@ export default function TafiAutomaticFacialAttendance({ sessionToken, role }) {
 				</div>
 			</section>
 
-			<section className="branch-face-card branch-face-enrollment-card">
+			<section data-part="tafi-faces#enroll" className="branch-face-card branch-face-enrollment-card">
 				<div className="branch-face-card-heading">
 					<div className="branch-face-card-icon"><CheckCircle2 size={19} /></div>
 					<div>

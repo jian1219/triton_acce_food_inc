@@ -1,3 +1,4 @@
+import { useShownTab } from '../../lib/hiddenSections'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useConfirm } from '../../lib/ConfirmationContext'
 import { Check, Download, History, Pencil, Trash2, X } from 'lucide-react'
@@ -78,10 +79,10 @@ export default function TafiStockInventory({ sessionToken, role }) {
 	const [stockInRecords, setStockInRecords] = useState([])
 	const [stockOutRecords, setStockOutRecords] = useState([])
 	const [summaryStockRecords, setSummaryStockRecords] = useState([])
-	const [activeTab, setActiveTab] = useState('overview')
+	const [activeTab, setActiveTab] = useShownTab('stock-inventory', useState('overview'))
 	const loadStockCardItems = useCallback(() => listTafiAdminStockCardItems(sessionToken), [sessionToken])
 	const loadStockCard = useCallback((stockNo) => listTafiAdminStockCard(sessionToken, stockNo), [sessionToken])
-	const [activeRecordTab, setActiveRecordTab] = useState('stockIn')
+	const [activeRecordTab, setActiveRecordTab] = useShownTab('stock-records', useState('stockIn'))
 	const [stockInMonth, setStockInMonth] = useState(getLocalMonthInputValue)
 	const [stockInDay, setStockInDay] = useState('')
 	const [stockOutMonth, setStockOutMonth] = useState(getLocalMonthInputValue)
@@ -567,6 +568,7 @@ export default function TafiStockInventory({ sessionToken, role }) {
 		<div className="tafi-admin-section accountant-inventory-section">
 			<div className="accountant-inventory-tabs" role="tablist" aria-label="Stock inventory">
 				<button
+					data-part="stock-inventory#overview"
 					type="button"
 					id="tafi-stock-overview-tab"
 					className={`accountant-inventory-tab${activeTab === 'overview' ? ' active' : ''}`}
@@ -578,6 +580,7 @@ export default function TafiStockInventory({ sessionToken, role }) {
 					Overview
 				</button>
 				<button
+					data-part="stock-inventory#stock"
 					type="button"
 					id="tafi-stock-inventory-tab"
 					className={`accountant-inventory-tab${activeTab === 'stock' ? ' active' : ''}`}
@@ -589,6 +592,7 @@ export default function TafiStockInventory({ sessionToken, role }) {
 					Stock on hand
 				</button>
 				<button
+					data-part="stock-inventory#batches"
 					type="button"
 					id="tafi-stock-batches-tab"
 					className={`accountant-inventory-tab${activeTab === 'batches' ? ' active' : ''}`}
@@ -600,6 +604,7 @@ export default function TafiStockInventory({ sessionToken, role }) {
 					Batches (FIFO)
 				</button>
 				<button
+					data-part="stock-inventory#stockCard"
 					type="button"
 					id="tafi-stock-card-tab"
 					className={`accountant-inventory-tab${activeTab === 'stockCard' ? ' active' : ''}`}
@@ -611,6 +616,7 @@ export default function TafiStockInventory({ sessionToken, role }) {
 					Stock Card
 				</button>
 				<button
+					data-part="stock-inventory#barcodes"
 					type="button"
 					id="tafi-barcode-inventory-tab"
 					className={`accountant-inventory-tab${activeTab === 'barcodes' ? ' active' : ''}`}
@@ -622,6 +628,7 @@ export default function TafiStockInventory({ sessionToken, role }) {
 					Barcodes
 				</button>
 				<button
+					data-part="stock-inventory#records"
 					type="button"
 					id="tafi-stock-records-tab"
 					className={`accountant-inventory-tab${activeTab === 'records' ? ' active' : ''}`}
@@ -633,6 +640,7 @@ export default function TafiStockInventory({ sessionToken, role }) {
 					Stock Records
 				</button>
 				<button
+					data-part="stock-inventory#barcodeGenerator"
 					type="button"
 					id="tafi-barcode-generator-tab"
 					className={`accountant-inventory-tab${activeTab === 'barcodeGenerator' ? ' active' : ''}`}
@@ -1110,6 +1118,7 @@ export default function TafiStockInventory({ sessionToken, role }) {
 			>
 				<div className="accountant-inventory-tabs tafi-stock-record-tabs" role="tablist" aria-label="Stock records">
 					<button
+						data-part="stock-records#stockIn"
 						type="button"
 						id="tafi-stock-in-records-tab"
 						className={`accountant-inventory-tab${activeRecordTab === 'stockIn' ? ' active' : ''}`}
@@ -1121,6 +1130,7 @@ export default function TafiStockInventory({ sessionToken, role }) {
 						Stock In Records
 					</button>
 					<button
+						data-part="stock-records#stockOut"
 						type="button"
 						id="tafi-stock-out-records-tab"
 						className={`accountant-inventory-tab${activeRecordTab === 'stockOut' ? ' active' : ''}`}
@@ -1132,6 +1142,7 @@ export default function TafiStockInventory({ sessionToken, role }) {
 						Stock Out Records
 					</button>
 					<button
+						data-part="stock-records#summary"
 						type="button"
 						id="tafi-stock-summary-records-tab"
 						className={`accountant-inventory-tab${activeRecordTab === 'summary' ? ' active' : ''}`}

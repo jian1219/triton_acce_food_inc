@@ -260,7 +260,7 @@ export default function TafiOverviewReport({
           </div>
 
           {report.insights.length > 0 && (
-            <section className="finance-card finance-insights" aria-labelledby="finance-insights-heading">
+            <section className="finance-card finance-insights" data-part="finance-report#insights" aria-labelledby="finance-insights-heading">
               <header className="finance-card-header">
                 <Lightbulb size={18} aria-hidden="true" />
                 <h3 id="finance-insights-heading">Highlights</h3>
@@ -279,7 +279,7 @@ export default function TafiOverviewReport({
             </section>
           )}
 
-          <section className="finance-card" aria-labelledby="finance-branch-heading">
+          <section className="finance-card" data-part="finance-report#branches" aria-labelledby="finance-branch-heading">
             <header className="finance-card-header">
               <h3 id="finance-branch-heading">Branch comparison</h3>
               <span>{currentLabel} vs {previousLabel}</span>
@@ -342,7 +342,7 @@ export default function TafiOverviewReport({
           </section>
 
           <div className="finance-two-column">
-            <section className="finance-card" aria-labelledby="finance-expense-branch-heading">
+            <section className="finance-card" data-part="finance-report#expense-by-branch" aria-labelledby="finance-expense-branch-heading">
               <header className="finance-card-header">
                 <h3 id="finance-expense-branch-heading">Expenses by branch</h3>
                 <span>Month vs month</span>
@@ -355,7 +355,7 @@ export default function TafiOverviewReport({
                 goodWhenUp={false}
               />
             </section>
-            <section className="finance-card" aria-labelledby="finance-sales-branch-heading">
+            <section className="finance-card" data-part="finance-report#sales-by-branch" aria-labelledby="finance-sales-branch-heading">
               <header className="finance-card-header">
                 <h3 id="finance-sales-branch-heading">Net sales by branch</h3>
                 <span>Month vs month</span>
@@ -369,7 +369,7 @@ export default function TafiOverviewReport({
             </section>
           </div>
 
-          <section className="finance-card" aria-labelledby="finance-category-heading">
+          <section className="finance-card" data-part="finance-report#categories" aria-labelledby="finance-category-heading">
             <header className="finance-card-header">
               <h3 id="finance-category-heading">Where the money went</h3>
               <span>Expense categories · all branches</span>
@@ -386,7 +386,7 @@ export default function TafiOverviewReport({
             />
           </section>
 
-          <section className="finance-card" aria-labelledby="finance-accounts-heading">
+          <section className="finance-card" data-part="finance-report#accounts" aria-labelledby="finance-accounts-heading">
             <header className="finance-card-header">
               <h3 id="finance-accounts-heading">Expense accounts</h3>
               <label className="finance-inline-select">

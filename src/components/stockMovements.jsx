@@ -1,3 +1,4 @@
+import { useShownTab } from '../lib/hiddenSections'
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowDownToLine, ArrowUpFromLine, Boxes, Building2, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Download, Flame, List, PackageSearch, RefreshCw, TrendingDown } from 'lucide-react'
 import { FinanceBranchHero } from './financeWorkspace'
@@ -120,7 +121,7 @@ export function StockMovementsReport({ eyebrow, title = 'Branch Stock Records', 
   const currentMonth = today.slice(0, 7)
   const [monthKey, setMonthKey] = useState(currentMonth)
   const [branchChoice, setBranchChoice] = useState(ALL)
-  const [view, setView] = useState('daily')
+  const [view, setView] = useShownTab('movements', useState('daily'))
   const [selectedDay, setSelectedDay] = useState('')
   const [reloadCount, setReloadCount] = useState(0)
   const [isExporting, setIsExporting] = useState(false)
@@ -286,7 +287,7 @@ export function StockMovementsReport({ eyebrow, title = 'Branch Stock Records', 
 
       <div className="tuna-view-tabs" role="tablist">
         {views.map(({ id, label, icon: Icon }) => (
-          <button key={id} type="button" role="tab" aria-selected={view === id} className={view === id ? 'active' : ''} onClick={() => setView(id)}>
+          <button data-part={`movements#${id}`} key={id} type="button" role="tab" aria-selected={view === id} className={view === id ? 'active' : ''} onClick={() => setView(id)}>
             <Icon size={15} aria-hidden="true" /> {label}
           </button>
         ))}

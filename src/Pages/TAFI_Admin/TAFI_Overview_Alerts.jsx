@@ -51,7 +51,7 @@ function AlertCard({ id, tone, icon: Icon, eyebrow, title, count, countLabel, de
   const effectiveTone = !isLoading && !error && count === 0 ? 'clear' : tone
 
   return (
-    <article id={id} className={`tafi-alert-card tafi-alert-${effectiveTone}`} aria-labelledby={`${id}-title`}>
+    <article id={id} data-part={`alerts#${id}`} className={`tafi-alert-card tafi-alert-${effectiveTone}`} aria-labelledby={`${id}-title`}>
       <header className="tafi-alert-card-header">
         <span className="tafi-alert-card-icon"><Icon size={20} aria-hidden="true" /></span>
         <div className="tafi-alert-card-heading">
@@ -222,6 +222,7 @@ export default function TafiOverviewAlerts({ sessionToken, onNavigate }) {
           {summary.map((item) => (
             <button
               key={item.id}
+              data-part={`alerts#${item.id}`}
               type="button"
               className={`tafi-alerts-chip tafi-alerts-chip-${!state.isLoading && !item.error && item.count === 0 ? 'clear' : item.tone}`}
               onClick={() => scrollTo(item.id)}

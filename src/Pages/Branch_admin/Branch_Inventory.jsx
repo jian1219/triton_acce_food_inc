@@ -1,3 +1,4 @@
+import { useShownTab } from '../../lib/hiddenSections'
 import { useEffect, useMemo, useState } from 'react'
 import { useConfirm } from '../../lib/ConfirmationContext'
 import { PackagePlus, Plus, Trash2 } from 'lucide-react'
@@ -41,14 +42,14 @@ export default function BranchInventory({ branchName = 'Branch', branchAdmin }) 
 	const confirm = useConfirm()
 	const sessionToken = branchAdmin?.session_token
 	const [inventoryItems, setInventoryItems] = useState([])
-	const [activeInventorySection, setActiveInventorySection] = useState('main')
+	const [activeInventorySection, setActiveInventorySection] = useShownTab('branch-inventory', useState('main'))
 	const [searchTerm, setSearchTerm] = useState('')
 	const [categoryFilter, setCategoryFilter] = useState('')
 	const [selectedInventoryItemId, setSelectedInventoryItemId] = useState(null)
 	const [refInventoryItems, setRefInventoryItems] = useState([])
 	const [refHistoryItems, setRefHistoryItems] = useState([])
 	const [showRefHistory, setShowRefHistory] = useState(false)
-	const [activeRefHistoryType, setActiveRefHistoryType] = useState('out')
+	const [activeRefHistoryType, setActiveRefHistoryType] = useShownTab('ref-history', useState('out'))
 	const [refStockOutHistoryDay, setRefStockOutHistoryDay] = useState(getManilaDateKey)
 	const [refStockOutHistoryMonth, setRefStockOutHistoryMonth] = useState(
 		() => getManilaDateKey().slice(0, 7)
@@ -523,6 +524,7 @@ export default function BranchInventory({ branchName = 'Branch', branchAdmin }) 
 
 			<div className="accountant-inventory-tabs" role="tablist" aria-label="Branch inventory sections">
 				<button
+					data-part="branch-inventory#main"
 					type="button"
 					id="branch-main-inventory-tab"
 					role="tab"
@@ -534,6 +536,7 @@ export default function BranchInventory({ branchName = 'Branch', branchAdmin }) 
 					Main Inventory
 				</button>
 				<button
+					data-part="branch-inventory#ref"
 					type="button"
 					id="branch-ref-inventory-tab"
 					role="tab"
@@ -949,6 +952,7 @@ export default function BranchInventory({ branchName = 'Branch', branchAdmin }) 
 							</div>
 							<div className="accountant-inventory-tabs" role="tablist" aria-label="Ref stock history type">
 								<button
+									data-part="ref-history#in"
 									type="button"
 									role="tab"
 									aria-selected={activeRefHistoryType === 'in'}
@@ -959,6 +963,7 @@ export default function BranchInventory({ branchName = 'Branch', branchAdmin }) 
 									Stock In
 								</button>
 								<button
+									data-part="ref-history#out"
 									type="button"
 									role="tab"
 									aria-selected={activeRefHistoryType === 'out'}

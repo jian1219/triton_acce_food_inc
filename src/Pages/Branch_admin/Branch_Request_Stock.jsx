@@ -1,3 +1,4 @@
+import { useShownTab } from '../../lib/hiddenSections'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useConfirm } from '../../lib/ConfirmationContext'
 import { ChevronDown, Download, Plus, Trash2 } from 'lucide-react'
@@ -351,7 +352,7 @@ export default function BranchRequestStock({ branchName = 'Branch', branchAdmin 
 	const [draftSaveError, setDraftSaveError] = useState('')
 	const [isReviewingRequest, setIsReviewingRequest] = useState(false)
 	const [showRequestValidation, setShowRequestValidation] = useState(false)
-	const [activeTab, setActiveTab] = useState('request')
+	const [activeTab, setActiveTab] = useShownTab('request-stock', useState('request'))
 	const [selectedRequestMonth, setSelectedRequestMonth] = useState('')
 	const [isLoading, setIsLoading] = useState(Boolean(sessionToken))
 	const [isSubmitting, setIsSubmitting] = useState(false)
@@ -702,6 +703,7 @@ export default function BranchRequestStock({ branchName = 'Branch', branchAdmin 
 		<section className="accountant-inventory-section">
 			<div className="accountant-inventory-tabs" role="tablist" aria-label="Branch stock requests">
 				<button
+					data-part="request-stock#request"
 					type="button"
 					id="branch-stock-request-tab"
 					className={`accountant-inventory-tab${activeTab === 'request' ? ' active' : ''}`}
@@ -713,6 +715,7 @@ export default function BranchRequestStock({ branchName = 'Branch', branchAdmin 
 					Request Stock
 				</button>
 				<button
+					data-part="request-stock#my-requests"
 					type="button"
 					id="branch-stock-my-requests-tab"
 					className={`accountant-inventory-tab${activeTab === 'my-requests' ? ' active' : ''}`}
@@ -724,6 +727,7 @@ export default function BranchRequestStock({ branchName = 'Branch', branchAdmin 
 					My Request Stock
 				</button>
 				<button
+					data-part="request-stock#receive"
 					type="button"
 					id="branch-stock-receive-tab"
 					className={`accountant-inventory-tab${activeTab === 'receive' ? ' active' : ''}`}
@@ -735,6 +739,7 @@ export default function BranchRequestStock({ branchName = 'Branch', branchAdmin 
 					Receive Deliveries ({deliveriesToCount.length})
 				</button>
 				<button
+					data-part="request-stock#records"
 					type="button"
 					id="branch-stock-records-tab"
 					className={`accountant-inventory-tab${activeTab === 'records' ? ' active' : ''}`}

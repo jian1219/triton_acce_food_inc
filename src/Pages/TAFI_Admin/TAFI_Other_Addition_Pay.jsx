@@ -1,3 +1,4 @@
+import { useShownTab } from '../../lib/hiddenSections'
 import { useEffect, useMemo, useState } from 'react'
 import { useConfirm } from '../../lib/ConfirmationContext'
 import { Pencil, Trash2 } from 'lucide-react'
@@ -70,7 +71,7 @@ export default function TafiOtherAdditionPay({ sessionToken }) {
 	const [holidayDrafts, setHolidayDrafts] = useState({})
 	const [selectedMonth, setSelectedMonth] = useState(currentMonth)
 	const [weekIndex, setWeekIndex] = useState(0)
-	const [activeType, setActiveType] = useState(additionTypes[0].key)
+	const [activeType, setActiveType] = useShownTab('tafi-additions', useState(additionTypes[0].key))
 	const [holidayDate, setHolidayDate] = useState(() => getPayrollWeeks(currentMonth)[0]?.startDate ?? '')
 	const [directoryStatus, setDirectoryStatus] = useState('loading')
 	const [loadStatus, setLoadStatus] = useState('loading')
@@ -534,6 +535,7 @@ export default function TafiOtherAdditionPay({ sessionToken }) {
 			<div className="other-deduction-tabs" role="tablist" aria-label="Payroll addition type">
 				{additionTypes.map((type) => (
 					<button
+						data-part={`tafi-additions#${type.key}`}
 						key={type.key}
 						type="button"
 						role="tab"

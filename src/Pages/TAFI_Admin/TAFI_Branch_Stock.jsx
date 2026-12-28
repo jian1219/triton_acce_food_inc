@@ -1,3 +1,4 @@
+import { useShownTab } from '../../lib/hiddenSections'
 import { lazy, Suspense } from 'react'
 import { Boxes, ClipboardList, Package } from 'lucide-react'
 import { cx } from '../../components/ui'
@@ -16,7 +17,7 @@ const tabs = [
 const tabIds = tabs.map((tab) => tab.id)
 
 export default function TafiBranchStock({ sessionToken }) {
-	const [activeTab, setActiveTab] = useSessionStorageState('tafi-admin-branch-stock-tab', 'inventory', tabIds)
+	const [activeTab, setActiveTab] = useShownTab('branch-stock', useSessionStorageState('tafi-admin-branch-stock-tab', 'inventory', tabIds))
 	const ActivePage = (tabs.find((tab) => tab.id === activeTab) ?? tabs[0]).component
 
 	return (
@@ -24,6 +25,7 @@ export default function TafiBranchStock({ sessionToken }) {
 			<div className="flex flex-wrap gap-2" role="tablist" aria-label="Branch stock">
 				{tabs.map(({ id, label, icon: Icon }) => (
 					<button
+						data-part={`branch-stock#${id}`}
 						key={id}
 						type="button"
 						role="tab"

@@ -309,7 +309,7 @@ function TargetAchievement({
             : 'In progress'
 
   return (
-    <section className="branch-analytics-target-card" aria-labelledby="branch-analytics-target-heading">
+    <section data-part="branch-analytics#target" className="branch-analytics-target-card" aria-labelledby="branch-analytics-target-heading">
       <header className="branch-analytics-target-header">
         <span className="branch-analytics-target-icon">
           <Target size={20} aria-hidden="true" />
@@ -527,7 +527,7 @@ function SalesExpenseSection({ months, monthlySales, monthlyExpenses, salesMix, 
   ]
 
   return (
-    <section className="space-y-4 rounded-2xl bg-slate-50/60 p-0">
+    <section data-part="branch-analytics#sales-expense" className="space-y-4 rounded-2xl bg-slate-50/60 p-0">
       <div className="flex flex-wrap items-end justify-between gap-3 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
         <div className="flex items-center gap-3">
           <span className="grid size-10 place-items-center rounded-xl bg-brand-50 text-brand-700"><Receipt className="size-5" aria-hidden="true" /></span>

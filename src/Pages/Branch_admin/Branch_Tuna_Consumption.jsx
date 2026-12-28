@@ -306,7 +306,7 @@ export default function BranchTunaConsumption({ branchAdmin, branchName, readOnl
       </div>
 
       {activeWeek && (
-        <div className="tuna-card">
+        <div data-part="branch-tuna#week" className="tuna-card">
           <div className="tuna-card-head">
             <div>
               <h3>{activeWeek.label} · {activeWeek.range}</h3>
@@ -317,7 +317,7 @@ export default function BranchTunaConsumption({ branchAdmin, branchName, readOnl
         </div>
       )}
 
-      <div className="tuna-card">
+      <div data-part="branch-tuna#month" className="tuna-card">
         <div className="tuna-card-head">
           <div>
             <h3>{monthLabel(monthKey)} summary</h3>

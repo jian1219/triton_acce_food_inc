@@ -231,6 +231,7 @@ export default function BranchAdminDashboard() {
 
   return (
     <WorkspaceShell
+      workspace="branch_admin"
       workspaceLabel="Branch Admin"
       contextTitle={branchName}
       contextSubtitle={branchAdmin?.branch_location}

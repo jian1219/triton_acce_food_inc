@@ -1,3 +1,4 @@
+import { useShownTab } from '../../lib/hiddenSections'
 import { useEffect, useMemo, useState } from 'react'
 import {
   listBranchAttendance,
@@ -62,7 +63,7 @@ const statusToDatabase = Object.fromEntries(
 )
 
 export default function BranchAttendanceMonitoring({ branchName = 'Bansasi Branch', branchAdmin }) {
-  const [activeTab, setActiveTab] = useState('daily')
+  const [activeTab, setActiveTab] = useShownTab('branch-attendance', useState('daily'))
   const [selectedWeekIndex, setSelectedWeekIndex] = useState(0)
   const [attendanceDateKey] = useState(() => getLocalDateKey(new Date()))
   const [dailyAttendanceDateKey, setDailyAttendanceDateKey] = useState(attendanceDateKey)
@@ -528,6 +529,7 @@ export default function BranchAttendanceMonitoring({ branchName = 'Bansasi Branc
       {isLoading && <p className="payroll-contribution-message" role="status">Loading employees and attendance…</p>}
       <div className="attendance-monitoring-tabs">
         <button
+          data-part="branch-attendance#daily"
           type="button"
           className={activeTab === 'daily' ? 'monitoring-tab active' : 'monitoring-tab'}
           onClick={() => setActiveTab('daily')}
@@ -535,6 +537,7 @@ export default function BranchAttendanceMonitoring({ branchName = 'Bansasi Branc
           Daily Attendance
         </button>
         <button
+          data-part="branch-attendance#weekly"
           type="button"
           className={activeTab === 'weekly' ? 'monitoring-tab active' : 'monitoring-tab'}
           onClick={() => setActiveTab('weekly')}
@@ -542,6 +545,7 @@ export default function BranchAttendanceMonitoring({ branchName = 'Bansasi Branc
           Weekly Records
         </button>
         <button
+          data-part="branch-attendance#monthly"
           type="button"
           className={activeTab === 'monthly' ? 'monitoring-tab active' : 'monitoring-tab'}
           onClick={() => setActiveTab('monthly')}

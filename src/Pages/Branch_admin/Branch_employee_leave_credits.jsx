@@ -1,3 +1,4 @@
+import { useShownTab } from '../../lib/hiddenSections'
 import { useEffect, useMemo, useState } from 'react'
 import { isLegacyLeave, leaveStatus } from '../../lib/workflowApi'
 import { Download } from 'lucide-react'
@@ -107,7 +108,7 @@ const loadLeaveData = async (sessionToken) => {
 
 export default function BranchEmployeeLeaveCredits({ branchName = 'Bansasi Branch', branchAdmin }) {
 	const sessionToken = branchAdmin?.session_token
-	const [activeTab, setActiveTab] = useState('credits')
+	const [activeTab, setActiveTab] = useShownTab('branch-leave', useState('credits'))
 	const [employees, setEmployees] = useState([])
 	const [requests, setRequests] = useState([])
 	const [isLoading, setIsLoading] = useState(Boolean(sessionToken))
@@ -313,6 +314,7 @@ export default function BranchEmployeeLeaveCredits({ branchName = 'Bansasi Branc
 
 			<div className="attendance-monitoring-tabs leave-credit-tabs" role="tablist" aria-label="Leave credit sections">
 				<button
+					data-part="branch-leave#credits"
 					type="button"
 					role="tab"
 					aria-selected={activeTab === 'credits'}
@@ -322,6 +324,7 @@ export default function BranchEmployeeLeaveCredits({ branchName = 'Bansasi Branc
 					Earned Credits
 				</button>
 				<button
+					data-part="branch-leave#requests"
 					type="button"
 					role="tab"
 					aria-selected={activeTab === 'requests'}
@@ -331,6 +334,7 @@ export default function BranchEmployeeLeaveCredits({ branchName = 'Bansasi Branc
 					Filed Leave Request
 				</button>
 				<button
+					data-part="branch-leave#records"
 					type="button"
 					role="tab"
 					aria-selected={activeTab === 'records'}

@@ -1,3 +1,4 @@
+import { useShownTab } from '../../lib/hiddenSections'
 import { useEffect, useMemo, useState } from 'react'
 import {
 	getTafiAdminContributionSchedule,
@@ -34,7 +35,7 @@ const formatDate = (dateKey) => new Date(`${dateKey}T12:00:00`).toLocaleDateStri
 })
 
 export default function TafiEmployeeContributions({ sessionToken }) {
-	const [activeTab, setActiveTab] = useState('amounts')
+	const [activeTab, setActiveTab] = useShownTab('contributions', useState('amounts'))
 	const [branches, setBranches] = useState([])
 	const [employees, setEmployees] = useState([])
 	const [selectedBranchId, setSelectedBranchId] = useState('')
@@ -316,6 +317,7 @@ export default function TafiEmployeeContributions({ sessionToken }) {
 
 			<div className="attendance-monitoring-tabs leave-credit-tabs" role="tablist" aria-label="Mandatory contribution sections">
 				<button
+					data-part="contributions#amounts"
 					type="button"
 					role="tab"
 					aria-selected={activeTab === 'amounts'}
@@ -325,6 +327,7 @@ export default function TafiEmployeeContributions({ sessionToken }) {
 					Employee Amounts
 				</button>
 				<button
+					data-part="contributions#schedule"
 					type="button"
 					role="tab"
 					aria-selected={activeTab === 'schedule'}

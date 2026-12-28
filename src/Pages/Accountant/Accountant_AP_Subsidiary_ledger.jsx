@@ -1,3 +1,4 @@
+import { useShownTab } from '../../lib/hiddenSections'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Banknote, Building2, ReceiptText, Contact, FileText, Landmark, Pencil, Smartphone, StickyNote, Trash2, X } from 'lucide-react'
 import { useConfirm } from '../../lib/ConfirmationContext'
@@ -334,7 +335,7 @@ export default function AccountantAPSubsidiaryLedger({
   const [supplierError, setSupplierError] = useState('')
   const [message, setMessage] = useState('')
   const [supplierMessage, setSupplierMessage] = useState('')
-  const [activeSection, setActiveSection] = useState('ap_listing')
+  const [activeSection, setActiveSection] = useShownTab('ap-ledger', useState('ap_listing'))
   // All months by default: the listing is grouped by month with a total under each.
   const [selectedMonth, setSelectedMonth] = useState('')
 
@@ -703,6 +704,7 @@ export default function AccountantAPSubsidiaryLedger({
 
       <div className="accountant-inventory-tabs" role="tablist" aria-label="AP Subsidiary Ledger sections">
         <button
+          data-part="ap-ledger#ap_listing"
           type="button"
           id="ap-ledger-list-tab"
           className={`accountant-inventory-tab${activeSection === 'ap_listing' ? ' active' : ''}`}
@@ -714,6 +716,7 @@ export default function AccountantAPSubsidiaryLedger({
           AP Listing
         </button>
         {!readOnly && <button
+          data-part="ap-ledger#supplier_masterlist"
           type="button"
           id="ap-ledger-suppliers-tab"
           className={`accountant-inventory-tab${activeSection === 'supplier_masterlist' ? ' active' : ''}`}

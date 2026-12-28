@@ -1,3 +1,4 @@
+import { useShownTab } from '../../lib/hiddenSections'
 import { useEffect, useState } from 'react'
 import { listBranchDailySummaryCRJ } from '../../lib/supabase'
 
@@ -40,7 +41,7 @@ const getManilaMonthKey = () => {
 export default function BranchAdminSummaryCRJ({ branchName = 'Branch', branchAdmin, api }) {
   const sessionToken = branchAdmin?.session_token
   const listSummaries = api?.listBranchDailySummaryCRJ ?? listBranchDailySummaryCRJ
-  const [activeSection, setActiveSection] = useState('daily')
+  const [activeSection, setActiveSection] = useShownTab('crj-summary', useState('daily'))
   const [summaries, setSummaries] = useState([])
   const [selectedMonth, setSelectedMonth] = useState(getManilaMonthKey)
   const [selectedSummaryId, setSelectedSummaryId] = useState('')
@@ -90,6 +91,7 @@ export default function BranchAdminSummaryCRJ({ branchName = 'Branch', branchAdm
 
       <div className="accountant-inventory-tabs" role="tablist" aria-label="Cash Receipts Journal summary sections">
         <button
+          data-part="crj-summary#daily"
           type="button"
           id="branch-crj-daily-summary-tab"
           className={`accountant-inventory-tab${activeSection === 'daily' ? ' active' : ''}`}
@@ -101,6 +103,7 @@ export default function BranchAdminSummaryCRJ({ branchName = 'Branch', branchAdm
           Daily Summary
         </button>
         <button
+          data-part="crj-summary#monthly"
           type="button"
           id="branch-crj-monthly-summary-tab"
           className={`accountant-inventory-tab${activeSection === 'monthly' ? ' active' : ''}`}

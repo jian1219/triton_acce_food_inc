@@ -1,3 +1,4 @@
+import { useShownTab } from '../../lib/hiddenSections'
 import { useEffect, useMemo, useState } from 'react'
 import { isLegacyLeave, leaveStatus } from '../../lib/workflowApi'
 import { Check, Download, Eye, Pencil, X } from 'lucide-react'
@@ -109,7 +110,7 @@ const getTenure = (hireDate) => {
 export default function TafiLeaveCredits({ sessionToken }) {
 	const [branches, setBranches] = useState([])
 	const [selectedBranchId, setSelectedBranchId] = useState('')
-	const [activeTab, setActiveTab] = useState('credits')
+	const [activeTab, setActiveTab] = useShownTab('tafi-leave', useState('credits'))
 	const [employees, setEmployees] = useState([])
 	const [requests, setRequests] = useState([])
 	const [recordsEmployeeCode, setRecordsEmployeeCode] = useState('')
@@ -580,6 +581,7 @@ export default function TafiLeaveCredits({ sessionToken }) {
 
 			<div className="attendance-monitoring-tabs leave-credit-tabs" role="tablist" aria-label="Leave credit sections">
 				<button
+					data-part="tafi-leave#credits"
 					type="button"
 					role="tab"
 					aria-selected={activeTab === 'credits'}
@@ -589,6 +591,7 @@ export default function TafiLeaveCredits({ sessionToken }) {
 					Earned Credits
 				</button>
 				<button
+					data-part="tafi-leave#requests"
 					type="button"
 					role="tab"
 					aria-selected={activeTab === 'requests'}
@@ -598,6 +601,7 @@ export default function TafiLeaveCredits({ sessionToken }) {
 					Filed Leave Request
 				</button>
 				<button
+					data-part="tafi-leave#records"
 					type="button"
 					role="tab"
 					aria-selected={activeTab === 'records'}
@@ -607,6 +611,7 @@ export default function TafiLeaveCredits({ sessionToken }) {
 					Filed Leaves Records
 				</button>
 				<button
+					data-part="tafi-leave#employeeHistory"
 					type="button"
 					role="tab"
 					aria-selected={activeTab === 'employeeHistory'}

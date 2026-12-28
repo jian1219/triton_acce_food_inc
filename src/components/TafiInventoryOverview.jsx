@@ -241,7 +241,7 @@ export default function TafiInventoryOverview({ sessionToken, stockItems = [], o
       {error && <p className="accountant-inventory-error" role="alert">{error}</p>}
 
       {/* 1. At a glance */}
-      <section aria-label="Inventory at a glance" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <section data-part="stock-overview#glance" aria-label="Inventory at a glance" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Tile icon={PackageCheck} label="Items on hand" value={qty(totals.onHand)}
           note={`${totals.itemsInStock} of ${totals.items} items in stock`} />
         <Tile icon={Wallet} label="Stock value" value={peso(totals.value)}
@@ -256,7 +256,7 @@ export default function TafiInventoryOverview({ sessionToken, stockItems = [], o
       </section>
 
       {/* 2. Receiving calendar */}
-      <section aria-labelledby="tafi-receiving-calendar" className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+      <section data-part="stock-overview#calendar" aria-labelledby="tafi-receiving-calendar" className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 id="tafi-receiving-calendar" className="text-lg font-semibold text-slate-900">Receiving calendar</h2>
@@ -385,7 +385,7 @@ export default function TafiInventoryOverview({ sessionToken, stockItems = [], o
       </section>
 
       {/* 3. All items combined */}
-      <section aria-labelledby="tafi-combined-items" className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+      <section data-part="stock-overview#items" aria-labelledby="tafi-combined-items" className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 id="tafi-combined-items" className="text-lg font-semibold text-slate-900">All items (combined)</h2>

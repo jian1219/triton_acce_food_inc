@@ -60,6 +60,7 @@ export default function BranchOverview({ branchAdmin, onNavigate }) {
 
           {missingDays !== null && (
             <button
+              data-part="branch-overview#daily"
               type="button"
               onClick={scrollToDailyCheck}
               className={
@@ -87,7 +88,7 @@ export default function BranchOverview({ branchAdmin, onNavigate }) {
         </div>
 
         {onNavigate && (
-          <div className="relative mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div data-part="branch-overview#shortcuts" className="relative mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {shortcuts.map(({ name, label, text, icon: Icon }) => (
               <button
                 key={name}

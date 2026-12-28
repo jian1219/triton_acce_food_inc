@@ -1,3 +1,4 @@
+import { useShownTab } from '../../lib/hiddenSections'
 import { useEffect, useMemo, useState } from 'react'
 import { useConfirm } from '../../lib/ConfirmationContext'
 import { Bike, Pencil, Plus, Smartphone, Trash2 } from 'lucide-react'
@@ -117,7 +118,7 @@ export default function BranchTransactions({
 }) {
   const confirm = useConfirm()
   const sessionToken = branchAdmin?.session_token
-  const [activeSection, setActiveSection] = useState('gcash')
+  const [activeSection, setActiveSection] = useShownTab('transactions', useState('gcash'))
   const [transactions, setTransactions] = useState({ gcash: [], foodPanda: [] })
   const [forms, setForms] = useState({
     gcash: createEmptyGcash(),
@@ -378,6 +379,7 @@ export default function BranchTransactions({
         aria-label="Branch transaction types"
       >
         <button
+          data-part="transactions#gcash"
           type="button"
           id="branch-transactions-gcash-tab"
           className={`accountant-inventory-tab${activeSection === 'gcash' ? ' active' : ''}`}
@@ -389,6 +391,7 @@ export default function BranchTransactions({
           GCash
         </button>
         <button
+          data-part="transactions#foodPanda"
           type="button"
           id="branch-transactions-food-panda-tab"
           className={`accountant-inventory-tab${activeSection === 'foodPanda' ? ' active' : ''}`}

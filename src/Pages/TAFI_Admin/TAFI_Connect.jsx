@@ -1,3 +1,4 @@
+import { useShownTab } from '../../lib/hiddenSections'
 import { lazy, Suspense, useState } from 'react'
 import { Compass, FileText, Megaphone, MessageCircle } from 'lucide-react'
 
@@ -14,13 +15,14 @@ const sections = [
 ]
 
 export default function TafiConnect({ sessionToken }) {
-	const [activeSection, setActiveSection] = useState('discovery')
+	const [activeSection, setActiveSection] = useShownTab('tafi-connect', useState('discovery'))
 
 	return (
 		<div className="tafi-connect-workspace">
 			<div className="tafi-connect-section-tabs" role="group" aria-label="TAFI Connect sections">
 				{sections.map(({ id, label, icon: Icon }) => (
 					<button
+						data-part={`tafi-connect#${id}`}
 						key={id}
 						type="button"
 						className={`tafi-connect-section-tab${activeSection === id ? ' active' : ''}`}

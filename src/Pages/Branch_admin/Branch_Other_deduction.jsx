@@ -1,3 +1,4 @@
+import { useShownTab } from '../../lib/hiddenSections'
 import { useCallback, useEffect, useState } from 'react'
 import { Pencil, Trash2 } from 'lucide-react'
 import { useConfirm } from '../../lib/ConfirmationContext'
@@ -100,7 +101,7 @@ export default function BranchOtherDeduction({
   const [otherDescription, setOtherDescription] = useState('')
   const [otherAmount, setOtherAmount] = useState('')
   const [editingOtherDeduction, setEditingOtherDeduction] = useState(null)
-  const [activeTab, setActiveTab] = useState('hdmf')
+  const [activeTab, setActiveTab] = useShownTab('deductions', useState('hdmf'))
   const [status, setStatus] = useState('loading')
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
@@ -468,6 +469,7 @@ export default function BranchOtherDeduction({
 
       <div className="other-deduction-tabs" role="tablist" aria-label="Other deduction types">
         <button
+          data-part="deductions#hdmf"
           type="button"
           role="tab"
           aria-selected={activeTab === 'hdmf'}
@@ -477,6 +479,7 @@ export default function BranchOtherDeduction({
           HDMF Loan
         </button>
         <button
+          data-part="deductions#undertime"
           type="button"
           role="tab"
           aria-selected={activeTab === 'undertime'}
@@ -486,6 +489,7 @@ export default function BranchOtherDeduction({
           Undertime Deduction
         </button>
         <button
+          data-part="deductions#others"
           type="button"
           role="tab"
           aria-selected={activeTab === 'others'}

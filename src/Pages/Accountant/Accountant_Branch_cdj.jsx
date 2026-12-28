@@ -1,3 +1,4 @@
+import { useShownTab } from '../../lib/hiddenSections'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { Pencil, Plus, ReceiptText, Trash2 } from 'lucide-react'
 import { ExpenseSnapshot, FinanceBranchHero } from '../../components/financeWorkspace'
@@ -142,7 +143,7 @@ export default function AccountantBranchCDJ({
   const [selectedSummaryMonth, setSelectedSummaryMonth] = useState(() => getManilaDateKey().slice(0, 7))
   const [selectedAccountTitle, setSelectedAccountTitle] = useState('')
   const [selectedSummaryDate, setSelectedSummaryDate] = useState('')
-  const [activeSection, setActiveSection] = useState('journal')
+  const [activeSection, setActiveSection] = useShownTab('branch-cdj', useState('journal'))
   const [isLoadingBranches, setIsLoadingBranches] = useState(true)
   const [isLoadingEntries, setIsLoadingEntries] = useState(false)
   const [isLoadingDailySummaries, setIsLoadingDailySummaries] = useState(false)
@@ -479,6 +480,7 @@ export default function AccountantBranchCDJ({
         <>
           <div className="accountant-inventory-tabs" role="tablist" aria-label="Cash Disbursement sections">
             <button
+              data-part="branch-cdj#journal"
               type="button"
               id="accountant-cdj-journal-tab"
               className={`accountant-inventory-tab${activeSection === 'journal' ? ' active' : ''}`}
@@ -490,6 +492,7 @@ export default function AccountantBranchCDJ({
               Journal Entries
             </button>
             <button
+              data-part="branch-cdj#daily-summary"
               type="button"
               id="accountant-cdj-summary-tab"
               className={`accountant-inventory-tab${activeSection === 'daily-summary' ? ' active' : ''}`}
@@ -501,6 +504,7 @@ export default function AccountantBranchCDJ({
               Daily Summary
             </button>
             <button
+              data-part="branch-cdj#monthly-summary"
               type="button"
               id="accountant-cdj-monthly-summary-tab"
               className={`accountant-inventory-tab${activeSection === 'monthly-summary' ? ' active' : ''}`}

@@ -1,3 +1,4 @@
+import { useShownTab } from '../../lib/hiddenSections'
 import { useEffect, useMemo, useState } from 'react'
 import { Building2, CalendarDays, ChevronLeft, ChevronRight, Download, Fish, ListChecks, Plus, RefreshCw, Save, Scale, Tags, Wallet } from 'lucide-react'
 import { FinanceBranchHero } from '../../components/financeWorkspace'
@@ -109,7 +110,7 @@ export default function TafiTunaConsumption({ sessionToken, listBranches = listT
   const [monthKey, setMonthKey] = useState(currentMonth)
   const [branchChoice, setBranchChoice] = useState('')
   const [detailWeekNo, setDetailWeekNo] = useState(null)
-  const [view, setView] = useState('branches')
+  const [view, setView] = useShownTab('tuna', useState('branches'))
   const [reloadCount, setReloadCount] = useState(0)
   const [isExporting, setIsExporting] = useState(false)
   const [result, setResult] = useState({ key: '', branches: [], products: [], rows: [], error: '' })
@@ -252,7 +253,7 @@ export default function TafiTunaConsumption({ sessionToken, listBranches = listT
 
       <div className="tuna-view-tabs" role="tablist">
         {views.map(({ id, label, icon: Icon }) => (
-          <button key={id} type="button" role="tab" aria-selected={view === id} className={view === id ? 'active' : ''} onClick={() => setView(id)}>
+          <button data-part={`tuna#${id}`} key={id} type="button" role="tab" aria-selected={view === id} className={view === id ? 'active' : ''} onClick={() => setView(id)}>
             <Icon size={15} aria-hidden="true" /> {label}
           </button>
         ))}

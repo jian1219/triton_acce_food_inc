@@ -1,3 +1,4 @@
+import { useShownTab } from '../lib/hiddenSections'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Check, CircleDollarSign, Download, FileText, Inbox, RefreshCw, Search, X,
@@ -311,7 +312,7 @@ export default function RequestsBoard({ role, kinds = ['cash_advance', 'leave'],
   const showBranch = ['tafi_admin', 'owner', 'super_admin'].includes(role)
   const wantCashAdvance = kinds.includes('cash_advance')
   const wantLeave = kinds.includes('leave')
-  const [kind, setKind] = useState('action')
+  const [kind, setKind] = useShownTab('requests', useState('action'))
   const [statusFilter, setStatusFilter] = useState('all')
   const [branchId, setBranchId] = useState('')
   const [search, setSearch] = useState('')
@@ -413,6 +414,7 @@ export default function RequestsBoard({ role, kinds = ['cash_advance', 'leave'],
       <div className="flex flex-wrap gap-2" role="tablist">
         {tabs.map((tab) => (
           <button
+            data-part={`requests#${tab.id}`}
             key={tab.id}
             type="button"
             role="tab"

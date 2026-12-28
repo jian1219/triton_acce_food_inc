@@ -1,3 +1,4 @@
+import { useShownTab } from '../../lib/hiddenSections'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
 	listAccountantTafiStockInventory,
@@ -47,9 +48,9 @@ function formatPrice(value) {
 }
 
 export default function AccountantBarcode({ sessionToken }) {
-	const [activeTab, setActiveTab] = useState('overview')
+	const [activeTab, setActiveTab] = useShownTab('accountant-barcode', useState('overview'))
 	const [tafiStockItems, setTafiStockItems] = useState([])
-	const [activeRecordTab, setActiveRecordTab] = useState('stockIn')
+	const [activeRecordTab, setActiveRecordTab] = useShownTab('accountant-stock-records', useState('stockIn'))
 	const [barcodeItems, setBarcodeItems] = useState([])
 	const [barcodeSearch, setBarcodeSearch] = useState('')
 	const [isBarcodeLoading, setIsBarcodeLoading] = useState(true)
@@ -308,6 +309,7 @@ export default function AccountantBarcode({ sessionToken }) {
 		<div className="tafi-admin-section accountant-inventory-section">
 			<div className="accountant-inventory-tabs" role="tablist" aria-label="TAFI barcode and stock records">
 				<button
+					data-part="accountant-barcode#overview"
 					type="button"
 					id="accountant-tafi-overview-tab"
 					className={`accountant-inventory-tab${activeTab === 'overview' ? ' active' : ''}`}
@@ -319,6 +321,7 @@ export default function AccountantBarcode({ sessionToken }) {
 					Overview
 				</button>
 				<button
+					data-part="accountant-barcode#prices"
 					type="button"
 					id="accountant-tafi-prices-tab"
 					className={`accountant-inventory-tab${activeTab === 'prices' ? ' active' : ''}`}
@@ -330,6 +333,7 @@ export default function AccountantBarcode({ sessionToken }) {
 					Batches (FIFO)
 				</button>
 				<button
+					data-part="accountant-barcode#barcodes"
 					type="button"
 					id="accountant-tafi-barcode-tab"
 					className={`accountant-inventory-tab${activeTab === 'barcodes' ? ' active' : ''}`}
@@ -341,6 +345,7 @@ export default function AccountantBarcode({ sessionToken }) {
 					Barcoded Stocks
 				</button>
 				<button
+					data-part="accountant-barcode#records"
 					type="button"
 					id="accountant-tafi-stock-records-tab"
 					className={`accountant-inventory-tab${activeTab === 'records' ? ' active' : ''}`}
@@ -352,6 +357,7 @@ export default function AccountantBarcode({ sessionToken }) {
 					Stock Records
 				</button>
 				<button
+					data-part="accountant-barcode#stock-card"
 					type="button"
 					id="accountant-tafi-inventory-stock-card-tab"
 					className={`accountant-inventory-tab${activeTab === 'stock-card' ? ' active' : ''}`}
@@ -472,6 +478,7 @@ export default function AccountantBarcode({ sessionToken }) {
 			>
 				<div className="accountant-inventory-tabs tafi-stock-record-tabs" role="tablist" aria-label="Stock record type">
 					<button
+						data-part="accountant-stock-records#stockIn"
 						type="button"
 						id="accountant-tafi-stock-in-tab"
 						className={`accountant-inventory-tab${activeRecordTab === 'stockIn' ? ' active' : ''}`}
@@ -483,6 +490,7 @@ export default function AccountantBarcode({ sessionToken }) {
 						Stock In Records
 					</button>
 					<button
+						data-part="accountant-stock-records#stockOut"
 						type="button"
 						id="accountant-tafi-stock-out-tab"
 						className={`accountant-inventory-tab${activeRecordTab === 'stockOut' ? ' active' : ''}`}
@@ -494,6 +502,7 @@ export default function AccountantBarcode({ sessionToken }) {
 						Stock Out Records
 					</button>
 					<button
+						data-part="accountant-stock-records#summary"
 						type="button"
 						id="accountant-tafi-stock-summary-tab"
 						className={`accountant-inventory-tab${activeRecordTab === 'summary' ? ' active' : ''}`}

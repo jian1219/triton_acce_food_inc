@@ -166,7 +166,7 @@ export default function TafiConnectDiscovery({ sessionToken }) {
 			</header>
 
 			<div className="tafi-connect-discovery-grid">
-				<section className="tafi-connect-discovery-card tafi-connect-discovery-about" aria-labelledby="tafi-about-heading">
+				<section data-part="connect-discovery#about" className="tafi-connect-discovery-card tafi-connect-discovery-about" aria-labelledby="tafi-about-heading">
 					<div className="tafi-connect-discovery-card-heading">
 						<span className="tafi-connect-discovery-icon">
 							<Building2 size={21} aria-hidden="true" />
@@ -185,7 +185,7 @@ export default function TafiConnectDiscovery({ sessionToken }) {
 					</div>
 				</section>
 
-				<section className="tafi-connect-discovery-card tafi-connect-discovery-board" aria-labelledby="tafi-board-heading">
+				<section data-part="connect-discovery#board" className="tafi-connect-discovery-card tafi-connect-discovery-board" aria-labelledby="tafi-board-heading">
 					<div className="tafi-connect-discovery-section-toolbar">
 						<div className="tafi-connect-discovery-card-heading">
 							<span className="tafi-connect-discovery-icon is-purple">

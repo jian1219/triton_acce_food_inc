@@ -1,35 +1,98 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Building2, Calculator, Eye, EyeOff, PanelLeft, Store } from 'lucide-react'
+import { Building2, Calculator, ChevronDown, Eye, EyeOff, PanelLeft, Store } from 'lucide-react'
 import { Alert, Badge, Button, Card, cx } from '../../components/ui'
 import { controlApi } from '../../lib/controlApi'
+import { WORKSPACE_SECTIONS } from '../../lib/workspaceSections'
 
 // Super Admin > Workspace pages: hide sidebar pages from the TAFI Admin, Accountant and Branch Admin
 // workspaces (for example pages that wait for hardware), and show them again later. Hiding only
 // takes the page out of the sidebar and page search; no data is touched. Migration 20261223100000.
+// A page can also stay while some of its tabs and boxes are hidden (lib/workspaceSections.js).
 
 // Each workspace's sidebar, read from its dashboard so this list always matches what they see.
 const WORKSPACES = [
-  { id: 'tafi_admin', label: 'TAFI Admin', icon: Building2, load: () => import('../TAFI_Admin/TAFI_Dashboard') },
-  { id: 'accountant', label: 'Accountant', icon: Calculator, load: () => import('../Accountant/Accountant_Dashboard') },
-  { id: 'branch_admin', label: 'Branch Admin', icon: Store, load: () => import('../Branch_admin/Branch_admin_dashboard') },
+  { id: 'tafi_admin', label: 'TAFI Admin', overview: 'overview', icon: Building2, load: () => import('../TAFI_Admin/TAFI_Dashboard') },
+  { id: 'accountant', label: 'Accountant', overview: 'overview', icon: Calculator, load: () => import('../Accountant/Accountant_Dashboard') },
+  { id: 'branch_admin', label: 'Branch Admin', overview: 'Overview', icon: Store, load: () => import('../Branch_admin/Branch_admin_dashboard') },
 ]
 
-function PageRow({ item, hidden, busy, onToggle }) {
+function ShowBox({ checked, disabled, onChange, label }) {
   return (
-    <li className="flex items-center gap-3 px-4 py-2.5">
-      <span className={cx('min-w-0 flex-1 text-sm', hidden ? 'text-slate-400 line-through' : 'text-slate-800')}>{item.label}</span>
-      {hidden ? <Badge tone="slate">Hidden</Badge> : <Badge tone="green">Shown</Badge>}
-      <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
-        <input
-          type="checkbox"
-          className="size-4 accent-slate-900"
-          checked={!hidden}
-          disabled={busy}
-          onChange={() => onToggle([item.name], !hidden)}
-          aria-label={`Show ${item.label} in the sidebar`}
-        />
-        Show
-      </label>
+    <label className={cx('flex shrink-0 items-center gap-2 text-sm font-medium', disabled ? 'text-slate-400' : 'text-slate-700')}>
+      <input type="checkbox" className="size-4 accent-slate-900" checked={checked} disabled={disabled} onChange={onChange} aria-label={label} />
+      Show
+    </label>
+  )
+}
+
+// The tabs, or the boxes, of one page. One tab always stays, or the page would open empty.
+function SectionBlock({ entry, hiddenNames, busy, onToggle }) {
+  const shownCount = entry.items.filter((item) => !hiddenNames.has(item.key)).length
+  return (
+    <div>
+      <p className="px-3 pb-1 pt-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">{entry.title}</p>
+      <ul>
+        {entry.items.map((item) => {
+          const hidden = hiddenNames.has(item.key)
+          const isLastTab = entry.kind === 'tabs' && !hidden && shownCount === 1
+          return (
+            <li key={item.key} className="flex items-center gap-3 px-3 py-1.5">
+              <span className={cx('min-w-0 flex-1 text-sm', hidden ? 'text-slate-400 line-through' : 'text-slate-800')}>
+                {item.label}
+                {isLastTab && <span className="block text-xs text-slate-500">One tab must stay.</span>}
+              </span>
+              {hidden && <Badge tone="slate">Hidden</Badge>}
+              <ShowBox
+                checked={!hidden}
+                disabled={busy || isLastTab}
+                onChange={() => onToggle([item.key], !hidden)}
+                label={`Show ${item.label} (${entry.title})`}
+              />
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
+function PageRow({ item, blocks = [], hiddenNames, busy, onToggle, fixed = false }) {
+  const [open, setOpen] = useState(false)
+  const hidden = hiddenNames.has(item.name)
+  // Boxes of a hidden tab are not listed: they are gone with it.
+  const listed = blocks.filter((entry) => !entry.under || !hiddenNames.has(entry.under))
+  const hiddenInside = listed.flatMap((entry) => entry.items).filter((entry) => hiddenNames.has(entry.key)).length
+  return (
+    <li className="px-4 py-2.5">
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <span className={cx('block text-sm', hidden ? 'text-slate-400 line-through' : 'text-slate-800')}>{item.label}</span>
+          {blocks.length > 0 && !hidden && (
+            <button
+              type="button"
+              onClick={() => setOpen((value) => !value)}
+              aria-expanded={open}
+              aria-label={`Tabs and parts of ${item.label}`}
+              className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-amber-700 hover:underline"
+            >
+              Tabs and parts
+              {hiddenInside > 0 && <span className="text-slate-500">· {hiddenInside} hidden</span>}
+              <ChevronDown className={cx('size-3.5 transition', open && 'rotate-180')} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+        {hidden ? <Badge tone="slate">Hidden</Badge> : <Badge tone="green">Shown</Badge>}
+        {fixed
+          ? <span className="shrink-0 text-sm text-slate-500">Always stays</span>
+          : <ShowBox checked={!hidden} disabled={busy} onChange={() => onToggle([item.name], !hidden)} label={`Show ${item.label} in the sidebar`} />}
+      </div>
+      {open && !hidden && (
+        <div className="mt-2 rounded-xl bg-slate-50 pb-2 ring-1 ring-slate-200/70">
+          {listed.map((entry) => (
+            <SectionBlock key={entry.id} entry={entry} hiddenNames={hiddenNames} busy={busy} onToggle={onToggle} />
+          ))}
+        </div>
+      )}
     </li>
   )
 }
@@ -66,7 +129,8 @@ export default function WorkspacePages() {
 
   const groups = navigation[workspace]
   const hiddenHere = useMemo(() => hidden?.[workspace] ?? new Set(), [hidden, workspace])
-  const label = WORKSPACES.find((w) => w.id === workspace).label
+  const { label, overview } = WORKSPACES.find((w) => w.id === workspace)
+  const sectionsOf = WORKSPACE_SECTIONS[workspace]
   const pageCount = groups?.reduce((sum, g) => sum + g.items.length, 0) ?? 0
 
   const toggle = async (names, hide) => {
@@ -80,10 +144,14 @@ export default function WorkspacePages() {
         names.forEach((name) => (hide ? next.add(name) : next.delete(name)))
         return { ...current, [workspace]: next }
       })
-      const what = names.length === 1
-        ? groups.flatMap((g) => g.items).find((i) => i.name === names[0])?.label ?? names[0]
-        : `${names.length} pages`
-      setNotice(`${label}: ${what} ${hide ? 'hidden from' : 'shown in'} the sidebar. It changes the next time they open or reload the workspace.`)
+      const pages = [{ name: overview, label: 'Overview' }, ...groups.flatMap((g) => g.items)]
+      const pageLabel = (name) => pages.find((i) => i.name === name)?.label ?? name
+      const section = Object.entries(sectionsOf).flatMap(([page, blocks]) => blocks.flatMap((entry) => entry.items.map((i) => ({ ...i, page }))))
+        .filter((i) => i.key === names[0])
+      const what = section.length
+        ? `${section[0].label} ${hide ? 'hidden in' : 'shown in'} ${section.map((i) => pageLabel(i.page)).join(', ')}`
+        : `${names.length === 1 ? pageLabel(names[0]) : `${names.length} pages`} ${hide ? 'hidden from' : 'shown in'} the sidebar`
+      setNotice(`${label}: ${what}. It changes the next time they open or reload the workspace.`)
     } catch (err) {
       setError(err.message)
       load()
@@ -98,7 +166,8 @@ export default function WorkspacePages() {
         <p className="flex items-center gap-2 font-semibold text-slate-900"><PanelLeft className="size-5 text-amber-500" /> Workspace pages</p>
         <p className="mt-1 text-sm text-slate-500">
           Hide sidebar pages that are not useful yet, for example pages that need hardware you are still waiting for, and turn
-          them back on later. A hidden page is only taken out of the sidebar and page search. Nothing is deleted. The Overview always stays.
+          them back on later. To keep a page but hide only a tab or a box in it, open its <strong>Tabs and parts</strong>.
+          Nothing is deleted. The Overview always stays.
         </p>
         <div className="mt-4 inline-flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Workspace">
           {WORKSPACES.map(({ id, label: name, icon: Icon }) => (
@@ -129,6 +198,11 @@ export default function WorkspacePages() {
           <p className="text-sm text-slate-600">
             {label}: {pageCount - [...hiddenHere].filter((n) => groups.some((g) => g.items.some((i) => i.name === n))).length} of {pageCount} pages shown
           </p>
+          <Card>
+            <ul>
+              <PageRow key={workspace} item={{ name: overview, label: 'Overview' }} blocks={sectionsOf[overview]} hiddenNames={hiddenHere} busy={busy} onToggle={toggle} fixed />
+            </ul>
+          </Card>
           {groups.map((g) => {
             const names = g.items.map((i) => i.name)
             const hiddenCount = names.filter((n) => hiddenHere.has(n)).length
@@ -136,7 +210,7 @@ export default function WorkspacePages() {
             return (
               <Card key={g.id}>
                 <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-4 py-3">
-                  <p className="min-w-0 flex-1 font-semibold text-slate-900">
+                  <p className="min-w-40 flex-1 font-semibold text-slate-900">
                     {g.label}
                     <span className="ml-2 text-xs font-normal text-slate-500">{names.length - hiddenCount} of {names.length} shown</span>
                   </p>
@@ -154,7 +228,7 @@ export default function WorkspacePages() {
                     )}
                     <ul className="divide-y divide-slate-100">
                       {section.items.map((item) => (
-                        <PageRow key={item.name} item={item} hidden={hiddenHere.has(item.name)} busy={busy} onToggle={toggle} />
+                        <PageRow key={`${workspace}:${item.name}`} item={item} blocks={sectionsOf[item.name]} hiddenNames={hiddenHere} busy={busy} onToggle={toggle} />
                       ))}
                     </ul>
                   </div>

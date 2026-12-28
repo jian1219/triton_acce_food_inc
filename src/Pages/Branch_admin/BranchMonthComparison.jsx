@@ -54,7 +54,7 @@ export default function BranchMonthComparison({ sales, expenses, isLoading, erro
   rising.forEach((a) => checks.push({ tone: 'bad', text: `${a.title} went up by ${formatPesoCents(a.change)}.` }))
 
   return (
-    <section className="finance-card finance-branch-compare" aria-labelledby="branch-month-compare-heading">
+    <section data-part="branch-analytics#compare" className="finance-card finance-branch-compare" aria-labelledby="branch-month-compare-heading">
       <header className="finance-card-header finance-card-header-wrap">
         <CalendarRange size={18} aria-hidden="true" />
         <div className="finance-card-title">

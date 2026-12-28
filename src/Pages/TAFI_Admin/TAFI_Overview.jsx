@@ -1,3 +1,4 @@
+import { useShownTab } from '../../lib/hiddenSections'
 import { useState } from 'react'
 import { BarChart3, BellRing, ChevronRight, FileSpreadsheet } from 'lucide-react'
 import TafiOverviewAnalytics from './TAFI_Overview_Analytics'
@@ -11,7 +12,7 @@ const overviewSections = [
 ]
 
 export default function TafiOverview({ sessionToken, onNavigate }) {
-  const [activeSection, setActiveSection] = useState('report')
+  const [activeSection, setActiveSection] = useShownTab('tafi-overview', useState('report'))
 
   return (
     <div className="branch-overview-layout">
@@ -40,6 +41,7 @@ export default function TafiOverview({ sessionToken, onNavigate }) {
         <nav className="branch-overview-section-nav" aria-label="Overview sections">
           {overviewSections.map(({ id, label, hint, icon: Icon }) => (
             <button
+              data-part={`tafi-overview#${id}`}
               key={id}
               type="button"
               className={`branch-overview-section-button${activeSection === id ? ' active' : ''}`}

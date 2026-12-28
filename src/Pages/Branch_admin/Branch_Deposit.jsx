@@ -1,3 +1,4 @@
+import { useShownTab } from '../../lib/hiddenSections'
 import { useEffect, useMemo, useState } from 'react'
 import { Pencil } from 'lucide-react'
 import {
@@ -74,9 +75,9 @@ export default function BranchDeposit({
   const [form, setForm] = useState(createEmptyDeposit)
   const [editingDepositId, setEditingDepositId] = useState('')
   const [selectedDepositId, setSelectedDepositId] = useState('')
-  const [activeSection, setActiveSection] = useState(
+  const [activeSection, setActiveSection] = useShownTab('deposit', useState(
     canManageDeposits ? 'entry' : 'records'
-  )
+  ))
   const [selectedMonth, setSelectedMonth] = useState(() => getManilaDateKey().slice(0, 7))
   const [status, setStatus] = useState('loading')
   const [error, setError] = useState('')
@@ -229,6 +230,7 @@ export default function BranchDeposit({
       <div className="accountant-inventory-tabs crj-page-tabs" role="tablist" aria-label="Deposit sections">
         {canManageDeposits && (
           <button
+            data-part="deposit#entry"
             type="button"
             id="deposit-entry-tab"
             className={`accountant-inventory-tab${activeSection === 'entry' ? ' active' : ''}`}
@@ -241,6 +243,7 @@ export default function BranchDeposit({
           </button>
         )}
         <button
+          data-part="deposit#records"
           type="button"
           id="deposit-records-tab"
           className={`accountant-inventory-tab${activeSection === 'records' ? ' active' : ''}`}

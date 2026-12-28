@@ -1,3 +1,4 @@
+import { useShownTab } from '../../lib/hiddenSections'
 import { useEffect, useMemo, useState } from 'react'
 import { useConfirm } from '../../lib/ConfirmationContext'
 import {
@@ -126,7 +127,7 @@ function formatSubmittedAt(timestamp) {
 export default function TafiEmployeeAttendance({ sessionToken, readOnly = false }) {
 	const confirm = useConfirm()
 	const [attendanceDateKey] = useState(() => getLocalDateKey(new Date()))
-	const [activeTab, setActiveTab] = useState(readOnly ? 'weekly' : 'daily')
+	const [activeTab, setActiveTab] = useShownTab('tafi-attendance', useState(readOnly ? 'weekly' : 'daily'))
 	const [branches, setBranches] = useState([])
 	const [directoryEmployees, setDirectoryEmployees] = useState([])
 	const [selectedBranchId, setSelectedBranchId] = useState('')
@@ -895,6 +896,7 @@ export default function TafiEmployeeAttendance({ sessionToken, readOnly = false 
 			<div className="attendance-monitoring-tabs">
 				{!readOnly && (
 					<button
+						data-part="tafi-attendance#daily"
 						type="button"
 						className={activeTab === 'daily' ? 'monitoring-tab active' : 'monitoring-tab'}
 						onClick={() => setActiveTab('daily')}
@@ -903,6 +905,7 @@ export default function TafiEmployeeAttendance({ sessionToken, readOnly = false 
 					</button>
 				)}
 				<button
+					data-part="tafi-attendance#weekly"
 					type="button"
 					className={activeTab === 'weekly' ? 'monitoring-tab active' : 'monitoring-tab'}
 					onClick={() => setActiveTab('weekly')}
@@ -910,6 +913,7 @@ export default function TafiEmployeeAttendance({ sessionToken, readOnly = false 
 					Weekly Records
 				</button>
 				<button
+					data-part="tafi-attendance#monthly"
 					type="button"
 					className={activeTab === 'monthly' ? 'monitoring-tab active' : 'monitoring-tab'}
 					onClick={() => setActiveTab('monthly')}
@@ -919,6 +923,7 @@ export default function TafiEmployeeAttendance({ sessionToken, readOnly = false 
 				{!readOnly && (
 					<>
 						<button
+							data-part="tafi-attendance#history"
 							type="button"
 							className={activeTab === 'history' ? 'monitoring-tab active' : 'monitoring-tab'}
 							onClick={() => setActiveTab('history')}
@@ -926,6 +931,7 @@ export default function TafiEmployeeAttendance({ sessionToken, readOnly = false 
 							Submitted History
 						</button>
 						<button
+							data-part="tafi-attendance#access"
 							type="button"
 							className={activeTab === 'access' ? 'monitoring-tab active' : 'monitoring-tab'}
 							onClick={() => setActiveTab('access')}

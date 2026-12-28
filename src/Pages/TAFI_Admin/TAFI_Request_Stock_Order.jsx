@@ -1,3 +1,4 @@
+import { useShownTab } from '../../lib/hiddenSections'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Download, Eye, FilePlus2, Hash, Pencil, Plus, Printer, RefreshCw, Trash2, X } from 'lucide-react'
 import FormModal from '../../components/FormModal'
@@ -227,7 +228,7 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 	const [requests, setRequests] = useState([])
 	const [branchFilter, setBranchFilter] = useState('')
 	const [selectedMonth, setSelectedMonth] = useState('')
-	const [activeTab, setActiveTab] = useState('calendar')
+	const [activeTab, setActiveTab] = useShownTab('stock-requests', useState('calendar'))
 	const [isLoading, setIsLoading] = useState(true)
 	const [preparationId, setPreparationId] = useState('')
 	const [preparationItems, setPreparationItems] = useState([])
@@ -1449,6 +1450,7 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 			)}
 			<div className="accountant-inventory-tabs" role="tablist" aria-label="Stock orders">
 				<button
+					data-part="stock-requests#calendar"
 					type="button"
 					id="tafi-stock-calendar-tab"
 					className={`accountant-inventory-tab${activeTab === 'calendar' ? ' active' : ''}`}
@@ -1460,6 +1462,7 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 					Overview
 				</button>
 				<button
+					data-part="stock-requests#requests"
 					type="button"
 					id="tafi-stock-requests-tab"
 					className={`accountant-inventory-tab${activeTab === 'requests' ? ' active' : ''}`}
@@ -1471,6 +1474,7 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 					Stock Requests
 				</button>
 				<button
+					data-part="stock-requests#review"
 					type="button"
 					id="tafi-stock-review-tab"
 					className={`accountant-inventory-tab${activeTab === 'review' ? ' active' : ''}`}
@@ -1482,6 +1486,7 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 					Review Requests ({reviewLineCount})
 				</button>
 				<button
+					data-part="stock-requests#deliver"
 					type="button"
 					id="tafi-stock-deliver-tab"
 					className={`accountant-inventory-tab${activeTab === 'deliver' ? ' active' : ''}`}
@@ -1493,6 +1498,7 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 					Purchase Order Request Form ({approvedRequests.length})
 				</button>
 				<button
+					data-part="stock-requests#transform"
 					type="button"
 					id="tafi-stock-transform-tab"
 					className={`accountant-inventory-tab${activeTab === 'transform' ? ' active' : ''}`}
@@ -1504,6 +1510,7 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 					Inventory Transfer Form
 				</button>
 				<button
+					data-part="stock-requests#missing"
 					type="button"
 					id="tafi-stock-missing-tab"
 					className={`accountant-inventory-tab${activeTab === 'missing' ? ' active' : ''}`}

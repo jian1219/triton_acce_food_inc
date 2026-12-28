@@ -247,6 +247,7 @@ export default function BranchMissingDailyInputs({
 	return (
 		<section
 			id="branch-daily-check"
+			data-part="branch-overview#daily"
 			className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
 			aria-labelledby="branch-missing-daily-inputs-heading"
 		>

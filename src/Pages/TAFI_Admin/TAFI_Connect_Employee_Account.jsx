@@ -1,3 +1,4 @@
+import { useShownTab } from '../../lib/hiddenSections'
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, Banknote, CalendarDays, FileWarning, Search, Users, X } from 'lucide-react'
 import { useConfirm } from '../../lib/ConfirmationContext'
@@ -44,7 +45,7 @@ export default function TafiConnectEmployeeAccount({ sessionToken }) {
 	const [isLoading, setIsLoading] = useState(true)
 	const [error, setError] = useState('')
 	const [selectedAccountId, setSelectedAccountId] = useState(null)
-	const [activeSection, setActiveSection] = useState('account')
+	const [activeSection, setActiveSection] = useShownTab('employee-accounts', useState('account'))
 	const [cashAdvanceRequests, setCashAdvanceRequests] = useState([])
 	const [isLoadingCashAdvance, setIsLoadingCashAdvance] = useState(false)
 	const [cashAdvanceError, setCashAdvanceError] = useState('')
@@ -271,6 +272,7 @@ export default function TafiConnectEmployeeAccount({ sessionToken }) {
 					<div className="tafi-connect-account-tabs" role="tablist" aria-label="Employee account sections">
 						{accountSections.map(({ id, label, icon: Icon }) => (
 							<button
+								data-part={`employee-accounts#${id}`}
 								key={id}
 								type="button"
 								role="tab"

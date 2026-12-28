@@ -1,3 +1,4 @@
+import { useShownTab } from '../../lib/hiddenSections'
 import { useEffect, useState } from 'react'
 import {
 	listTafiAdminBranches,
@@ -13,7 +14,7 @@ const formatQuantity = (value) => Number(value).toLocaleString(undefined, {
 export default function TafiInventoryLog({ sessionToken }) {
 	const [branches, setBranches] = useState([])
 	const [selectedBranchId, setSelectedBranchId] = useState('')
-	const [activeTab, setActiveTab] = useState('daily')
+	const [activeTab, setActiveTab] = useShownTab('tafi-usage-log', useState('daily'))
 	const [currentDate, setCurrentDate] = useState('')
 	const [selectedDate, setSelectedDate] = useState('')
 	const [selectedMonth, setSelectedMonth] = useState('')
@@ -181,6 +182,7 @@ export default function TafiInventoryLog({ sessionToken }) {
 
 					<div className="accountant-inventory-tabs" role="tablist" aria-label="Branch inventory usage reports">
 						<button
+							data-part="tafi-usage-log#daily"
 							type="button"
 							id="tafi-daily-usage-tab"
 							className={`accountant-inventory-tab${activeTab === 'daily' ? ' active' : ''}`}
@@ -192,6 +194,7 @@ export default function TafiInventoryLog({ sessionToken }) {
 							Daily Usage History
 						</button>
 						<button
+							data-part="tafi-usage-log#monthly"
 							type="button"
 							id="tafi-monthly-usage-tab"
 							className={`accountant-inventory-tab${activeTab === 'monthly' ? ' active' : ''}`}
@@ -203,6 +206,7 @@ export default function TafiInventoryLog({ sessionToken }) {
 							Monthly Usage
 						</button>
 						<button
+							data-part="tafi-usage-log#form"
 							type="button"
 							id="tafi-usage-form-tab"
 							className={`accountant-inventory-tab${activeTab === 'form' ? ' active' : ''}`}

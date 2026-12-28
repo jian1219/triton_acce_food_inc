@@ -1,3 +1,4 @@
+import { useShownTab } from '../../lib/hiddenSections'
 import { getWorkspaceProfile } from '../../lib/session'
 import { lazy, Suspense, useState } from 'react'
 import { Navigate } from 'react-router-dom'
@@ -85,6 +86,31 @@ export const navigationGroups = [
 const pageIds = [overviewPage.id, ...navigationGroups.flatMap((g) => g.items.map((item) => item.id))]
 const salesPageIds = navigationGroups.find((g) => g.id === 'sales').items.map((item) => item.id)
 
+function AccountantOverview({ sessionToken }) {
+	const [overviewTab, setOverviewTab] = useShownTab('accountant-overview', useState('dashboard'))
+	return (
+		<div className="space-y-4">
+			<div className="inline-flex rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-200/70" role="tablist" aria-label="Overview">
+				{[['dashboard', 'Accounting dashboard'], ['analytics', 'Branch analytics']].map(([id, label]) => (
+					<button key={id} data-part={`accountant-overview#${id}`} type="button" role="tab" aria-selected={overviewTab === id} onClick={() => setOverviewTab(id)}
+						className={overviewTab === id ? 'rounded-lg bg-brand-800 px-4 py-2 text-sm font-semibold text-white' : 'rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50'}>
+						{label}
+					</button>
+				))}
+			</div>
+			{overviewTab === 'dashboard' ? <AccountingDashboard sessionToken={sessionToken} /> : (
+				<TafiOverviewAnalytics
+					sessionToken={sessionToken}
+					roleLabel="Accountant"
+					hideTafiHeadOffice
+					listBranches={listAccountantInventoryBranches}
+					listExpenseEntries={listAccountantBranchCDJEntries}
+				/>
+			)}
+		</div>
+	)
+}
+
 export default function AccountantDashboard() {
 	const { signOut } = useAuth()
 	const [accountant] = useState(() => getWorkspaceProfile())
@@ -96,34 +122,13 @@ export default function AccountantDashboard() {
 		pageIds
 	)
 	const [selectedSalesBranchId, setSelectedSalesBranchId] = useState('')
-	const [overviewTab, setOverviewTab] = useState('dashboard')
 
 	if (!isSessionActive) return <Navigate to="/login" replace />
 
 	const renderPage = () => {
 		switch (activePage) {
 			case 'overview':
-				return (
-					<div className="space-y-4">
-						<div className="inline-flex rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-200/70" role="tablist" aria-label="Overview">
-							{[['dashboard', 'Accounting dashboard'], ['analytics', 'Branch analytics']].map(([id, label]) => (
-								<button key={id} type="button" role="tab" aria-selected={overviewTab === id} onClick={() => setOverviewTab(id)}
-									className={overviewTab === id ? 'rounded-lg bg-brand-800 px-4 py-2 text-sm font-semibold text-white' : 'rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50'}>
-									{label}
-								</button>
-							))}
-						</div>
-						{overviewTab === 'dashboard' ? <AccountingDashboard sessionToken={sessionToken} /> : (
-							<TafiOverviewAnalytics
-								sessionToken={sessionToken}
-								roleLabel="Accountant"
-								hideTafiHeadOffice
-								listBranches={listAccountantInventoryBranches}
-								listExpenseEntries={listAccountantBranchCDJEntries}
-							/>
-						)}
-					</div>
-				)
+				return <AccountantOverview sessionToken={sessionToken} />
 			case 'inventory': return <AccountantInventoryInformation sessionToken={sessionToken} />
 			case 'inventory-log': return <AccountantInventoryLog sessionToken={sessionToken} />
 			case 'hoitf-records': return <AccountantHoitfRecords sessionToken={sessionToken} />
@@ -153,6 +158,7 @@ export default function AccountantDashboard() {
 
 	return (
 		<WorkspaceShell
+			workspace="accountant"
 			workspaceLabel="Accountant"
 			contextTitle="Triton Ace Food Inc."
 			contextSubtitle="Finance · all branches"

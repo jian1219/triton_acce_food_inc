@@ -1,3 +1,4 @@
+import { useShownTab } from '../../lib/hiddenSections'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useConfirm } from '../../lib/ConfirmationContext'
 import { Pencil, Trash2, X } from 'lucide-react'
@@ -272,9 +273,9 @@ export default function BranchCashReceiptsJournal({
   const [editingEntryId, setEditingEntryId] = useState('')
   const [selectedEntryId, setSelectedEntryId] = useState('')
   const [selectedTargetId, setSelectedTargetId] = useState('')
-  const [activePageSection, setActivePageSection] = useState(
+  const [activePageSection, setActivePageSection] = useShownTab('crj', useState(
     canManageEntries ? 'entry' : 'journal'
-  )
+  ))
   const [activeSection, setActiveSection] = useState(entryFormSections[0].id)
   const [status, setStatus] = useState('loading')
   const [error, setError] = useState('')
@@ -578,6 +579,7 @@ export default function BranchCashReceiptsJournal({
       >
         {canManageEntries && (
           <button
+            data-part="crj#entry"
             type="button"
             id="cash-receipt-entry-tab"
             className={`accountant-inventory-tab${activePageSection === 'entry' ? ' active' : ''}`}
@@ -590,6 +592,7 @@ export default function BranchCashReceiptsJournal({
           </button>
         )}
         <button
+          data-part="crj#journal"
           type="button"
           id="cash-receipts-journal-entries-tab"
           className={`accountant-inventory-tab${activePageSection === 'journal' ? ' active' : ''}`}
@@ -601,6 +604,7 @@ export default function BranchCashReceiptsJournal({
           Journal Entries
         </button>
         <button
+          data-part="crj#targets"
           type="button"
           id="cash-receipts-targets-tab"
           className={`accountant-inventory-tab${activePageSection === 'targets' ? ' active' : ''}`}

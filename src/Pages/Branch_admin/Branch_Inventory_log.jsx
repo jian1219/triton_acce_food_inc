@@ -1,3 +1,4 @@
+import { useShownTab } from '../../lib/hiddenSections'
 import { useEffect, useState } from 'react'
 import { ClipboardCheck } from 'lucide-react'
 import {
@@ -14,7 +15,7 @@ const formatQuantity = (value) => Number(value).toLocaleString(undefined, {
 
 export default function BranchInventoryLog({ branchName = 'Branch', branchAdmin }) {
 	const sessionToken = branchAdmin?.session_token
-	const [activeTab, setActiveTab] = useState('daily')
+	const [activeTab, setActiveTab] = useShownTab('branch-usage-log', useState('daily'))
 	const [selectedMonth, setSelectedMonth] = useState('')
 	const [inventoryItems, setInventoryItems] = useState([])
 	const [usageInputs, setUsageInputs] = useState({})
@@ -272,6 +273,7 @@ export default function BranchInventoryLog({ branchName = 'Branch', branchAdmin 
 
 			<div className="accountant-inventory-tabs" role="tablist" aria-label="Branch inventory log">
 				<button
+					data-part="branch-usage-log#daily"
 					type="button"
 					id="daily-inventory-use-tab"
 					className={`accountant-inventory-tab${activeTab === 'daily' ? ' active' : ''}`}
@@ -283,6 +285,7 @@ export default function BranchInventoryLog({ branchName = 'Branch', branchAdmin 
 					Daily Inventory Use
 				</button>
 				<button
+					data-part="branch-usage-log#history"
 					type="button"
 					id="daily-usage-history-tab"
 					className={`accountant-inventory-tab${activeTab === 'history' ? ' active' : ''}`}
@@ -294,6 +297,7 @@ export default function BranchInventoryLog({ branchName = 'Branch', branchAdmin 
 					Daily Usage History
 				</button>
 				<button
+					data-part="branch-usage-log#monthly"
 					type="button"
 					id="monthly-usage-tab"
 					className={`accountant-inventory-tab${activeTab === 'monthly' ? ' active' : ''}`}

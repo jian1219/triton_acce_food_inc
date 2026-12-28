@@ -1,3 +1,4 @@
+import { useShownTab } from '../../lib/hiddenSections'
 import { useEffect, useMemo, useState } from 'react'
 import { Download, History, PackagePlus, Pencil, Plus, X } from 'lucide-react'
 import FormModal from '../../components/FormModal'
@@ -28,7 +29,7 @@ const formatHistoryDate = (value) => {
 }
 
 export default function AccountantInventoryInformation({ sessionToken }) {
-	const [activeTab, setActiveTab] = useState('inventory-info')
+	const [activeTab, setActiveTab] = useShownTab('accountant-inventory', useState('inventory-info'))
 	const [branchStockBranch, setBranchStockBranch] = useState('')
 	const [branchStockCategory, setBranchStockCategory] = useState('')
 	const [tafiStockCategory, setTafiStockCategory] = useState('')
@@ -311,6 +312,7 @@ export default function AccountantInventoryInformation({ sessionToken }) {
 					{ id: 'branch-stock', label: 'Branch Inventory' }
 				].map((tab) => (
 					<button
+						data-part={`accountant-inventory#${tab.id}`}
 						key={tab.id}
 						type="button"
 						id={`${tab.id}-tab`}

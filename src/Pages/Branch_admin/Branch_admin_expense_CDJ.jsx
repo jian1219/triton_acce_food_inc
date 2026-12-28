@@ -1,3 +1,4 @@
+import { useShownTab } from '../../lib/hiddenSections'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useConfirm } from '../../lib/ConfirmationContext'
 import { Pencil, Plus, ReceiptText, Trash2 } from 'lucide-react'
@@ -125,7 +126,7 @@ export default function BranchAdminExpenseCDJ({ branchName = 'Branch', branchAdm
   const [editingEntryId, setEditingEntryId] = useState('')
   const [selectedMonth, setSelectedMonth] = useState(() => getManilaDateKey().slice(0, 7))
   const [selectedAccountTitle, setSelectedAccountTitle] = useState('')
-  const [activeSection, setActiveSection] = useState('journal')
+  const [activeSection, setActiveSection] = useShownTab('branch-expense', useState('journal'))
   const total = amountFields.reduce((sum, { name }) => sum + (Number(form[name]) || 0), 0)
   const monthEntries = useMemo(
     () => entries.filter((entry) => entry.date.startsWith(selectedMonth)),
@@ -477,6 +478,7 @@ export default function BranchAdminExpenseCDJ({ branchName = 'Branch', branchAdm
 
       <div className="branch-cdj-section-tabs" role="tablist" aria-label="Cash Disbursement Journal sections">
         <button
+          data-part="branch-expense#journal"
           id="branch-cdj-journal-tab"
           className={`branch-cdj-section-tab${activeSection === 'journal' ? ' active' : ''}`}
           type="button"
@@ -488,6 +490,7 @@ export default function BranchAdminExpenseCDJ({ branchName = 'Branch', branchAdm
           Journal entries
         </button>
         <button
+          data-part="branch-expense#summary"
           id="branch-cdj-summary-tab"
           className={`branch-cdj-section-tab${activeSection === 'summary' ? ' active' : ''}`}
           type="button"

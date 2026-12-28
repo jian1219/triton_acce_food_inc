@@ -25,6 +25,7 @@ import { BranchSection, TafiSection, TafiSideNav, isBranchSection, isTafiSection
 import ManagerFaceEnroll from './Manager_Face_Enroll'
 import PhoneFrame from './Super_Admin_Phone_Frame'
 import WorkspacePages from './Workspace_Pages'
+import { readableSection } from '../../lib/workspaceSections'
 import InventoryEditor from './Inventory_Editor'
 
 const ROLE_META = {
@@ -95,7 +96,7 @@ const AUDIT_LABEL = {
   sign_in: 'Signed in', sign_out: 'Signed out', account_created: 'Account created', account_updated: 'Account updated',
   account_disabled: 'Account disabled', account_enabled: 'Account enabled', password_reset: 'Password reset',
   password_changed: 'Password changed', sessions_revoked: 'Signed out everywhere', branch_created: 'Branch created',
-  branch_updated: 'Branch updated', workspace_page_hidden: 'Workspace page hidden', workspace_page_shown: 'Workspace page shown', account_deleted: 'Account deleted',
+  branch_updated: 'Branch updated', workspace_page_hidden: 'Hidden in workspace', workspace_page_shown: 'Shown again in workspace', account_deleted: 'Account deleted',
   facial_punch_deleted: 'Attendance scan deleted', employee_timed_out: 'Employee timed out by Super Admin', day_shift_changed: 'Shift of a day changed', branch_stock_requested: 'Stock requested for a branch', branch_delivery_confirmed: 'Delivery confirmed for a branch', delivery_date_changed: 'Delivery date changed', stock_received_date_changed: 'Stock received date changed', face_enrollment_requested: 'Face enrollment sent to tablet',
   face_enrollment_cancelled: 'Face enrollment cancelled', face_enrollment_deleted: 'Face enrollment deleted',
   login_code_created: 'QR sign-in code made', login_code_used: 'Signed in with QR code', login_code_revoked: 'QR sign-in code cancelled', face_enrolled_by_phone: 'Face enrolled with the phone app', camera_photo_deleted: 'Camera photo deleted', tablet_unlocked_by_qr: 'Attendance tablet unlocked by QR', phone_face_attendance: 'Face attendance from phone', phone_face_attendance_set: 'Phone attendance hours changed', attendance_shift_added: 'Shift added', attendance_shift_changed: 'Shift times changed', attendance_shift_removed: 'Shift removed', attendance_shifts_copied: 'Shifts copied to all branches', assigned_shift_changed: 'Assigned shift changed', assigned_shifts_unlocked: 'Assigned shifts unlocked', assigned_shifts_locked: 'Assigned shifts locked', assigned_shifts_unlock_denied: 'Shift unlock not approved', attendance_scan_rules_changed: 'Scan time rules changed', manager_face_enroll_set: 'Manager face enrollment turned on/off',
@@ -588,7 +589,7 @@ function Overview({ overview, accounts, audit, onNavigate }) {
             <ul className="divide-y divide-slate-100">
               {audit.slice(0, 8).map((entry) => (
                 <li key={entry.id} className="px-5 py-3">
-                  <p className="text-sm text-slate-900"><span className="font-medium">{AUDIT_LABEL[entry.action] ?? entry.action}</span>{entry.target_label && <span className="text-slate-500"> · {entry.target_label}</span>}</p>
+                  <p className="text-sm text-slate-900"><span className="font-medium">{AUDIT_LABEL[entry.action] ?? entry.action}</span>{entry.target_label && <span className="text-slate-500"> · {readableSection(entry.target_label)}</span>}</p>
                   <p className="text-xs text-slate-500">{entry.actor_email ?? 'System'} · {timeAgo(entry.created_at)}</p>
                 </li>
               ))}
@@ -1015,7 +1016,7 @@ export default function ControlCenter({ phoneApp = false }) {
                   <span className="w-44 shrink-0 text-xs text-slate-500 tabular-nums">{formatDateTime(entry.created_at)}</span>
                   <span className="flex-1 text-sm text-slate-900">
                     <span className="font-medium">{AUDIT_LABEL[entry.action] ?? entry.action}</span>
-                    {entry.target_label && <span className="text-slate-500"> · {entry.target_label}</span>}
+                    {entry.target_label && <span className="text-slate-500"> · {readableSection(entry.target_label)}</span>}
                     {entry.details?.role && <span className="ml-2"><RoleBadge role={entry.details.role} /></span>}
                   </span>
                   <span className="text-xs text-slate-500">by {entry.actor_email ?? 'System'}</span>

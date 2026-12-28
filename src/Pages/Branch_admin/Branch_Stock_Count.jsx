@@ -381,7 +381,7 @@ export function BranchStockCountNotice({ sessionToken, onNavigate }) {
 	const first = openForms[0]
 
 	return (
-		<section className="flex flex-col gap-4 rounded-2xl border-2 border-teal-600 bg-teal-50 p-5 sm:flex-row sm:items-center" aria-label="Stock count request from TAFI">
+		<section data-part="branch-overview#count" className="flex flex-col gap-4 rounded-2xl border-2 border-teal-600 bg-teal-50 p-5 sm:flex-row sm:items-center" aria-label="Stock count request from TAFI">
 			<span className="grid size-12 shrink-0 place-items-center rounded-xl bg-teal-700 text-white">
 				<ClipboardCheck className="size-6" aria-hidden="true" />
 			</span>
