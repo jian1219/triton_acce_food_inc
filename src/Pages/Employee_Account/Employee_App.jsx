@@ -93,7 +93,7 @@ function EmployeeShell() {
   const today = new Date().toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric' })
 
   return (
-    <div className="min-h-screen bg-slate-100 pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
+    <div className="min-h-screen bg-slate-100 pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
       <header className="sticky top-0 z-30 bg-brand-800 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-white">
         <div className="mx-auto flex max-w-xl items-center gap-3">
           {current.id === 'home' ? (
@@ -114,9 +114,9 @@ function EmployeeShell() {
 
       <main className="mx-auto max-w-xl px-4 pt-4">{page}</main>
 
-      {/* Bottom tab bar, within thumb reach; it clears the phone's home indicator. */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)]" aria-label="Employee app">
-        <div className="mx-auto grid max-w-xl grid-cols-5">
+      {/* Bottom tab bar, the same as in the Store Manager app; it clears the phone's home indicator. */}
+      <nav className="fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]" aria-label="Employee app">
+        <div className="mx-auto grid max-w-xl grid-cols-5 gap-1 rounded-3xl bg-white/95 p-1.5 shadow-[0_-4px_24px_rgba(15,23,42,0.12)] ring-1 ring-slate-200/70 backdrop-blur">
           {TABS.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
@@ -124,11 +124,11 @@ function EmployeeShell() {
               onClick={() => navigate(id)}
               aria-current={current.id === id ? 'page' : undefined}
               className={cx(
-                'flex min-h-16 flex-col items-center justify-center gap-1 text-xs transition-colors',
-                current.id === id ? 'font-semibold text-brand-700' : 'font-medium text-slate-500',
+                'flex flex-col items-center gap-1 rounded-2xl py-2 text-[11px] font-medium transition',
+                current.id === id ? 'bg-gold-100 text-gold-700' : 'text-slate-500 hover:bg-slate-50',
               )}
             >
-              <Icon className="size-6" strokeWidth={current.id === id ? 2.25 : 1.75} aria-hidden="true" />
+              <Icon className="size-5" aria-hidden="true" />
               {label}
             </button>
           ))}
