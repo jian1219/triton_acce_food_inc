@@ -361,7 +361,8 @@ export function QrGate({ role, children }) {
   if (code) return <QrSignIn role={role} code={code} onDone={() => setCode(null)} />
   return (
     <>
-      <InstallAppBanner role={role} />
+      {/* The Employee app has its own install sheet, after any sign-in (InstallApp.jsx). */}
+      {role !== 'employee' && <InstallAppBanner role={role} />}
       {children(setCode)}
     </>
   )

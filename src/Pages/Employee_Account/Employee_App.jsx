@@ -13,6 +13,7 @@ import { useLoad } from './employeeUi'
 import PhoneMenu from '../../components/PhoneMenu'
 import CameraButton from '../../components/WatermarkCamera'
 import { QrGate, ScanQrButton } from '../../components/QrSignIn'
+import { InstallAppSheet } from '../../components/InstallApp'
 
 const TABS = [
   { id: 'home', label: 'Home', icon: Home, title: 'Home' },
@@ -104,6 +105,7 @@ function EmployeeShell() {
       </nav>
 
       <main className="mx-auto -mt-4 max-w-xl px-4">{page}</main>
+      <InstallAppSheet />
     </div>
   )
 }

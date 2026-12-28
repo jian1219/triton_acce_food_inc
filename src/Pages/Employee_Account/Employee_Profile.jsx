@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { KeyRound, LogOut, Smartphone } from 'lucide-react'
+import { KeyRound, LogOut } from 'lucide-react'
 import { Alert, Button, Field, PasswordInput } from '../../components/ui'
 import { supabase } from '../../lib/client'
 import { formatDate, peso } from '../../lib/workflowApi'
-import { isNativeApp } from '../../lib/nativeApp'
+import { isInstalledApp } from '../../lib/nativeApp'
+import { InstallAppPanel } from '../../components/InstallApp'
 import { Panel, Row } from './employeeUi'
 import EmployeeAttendance from './Employee_Attendance'
 import PhoneNotifications from '../../components/PhoneNotifications'
@@ -88,17 +89,7 @@ export default function EmployeeProfile({ profile, onSignOut, notifications = fa
         <p className="mt-2 text-xs text-slate-500">Something wrong? Ask your Branch Admin to update your record.</p>
       </Panel>
 
-      {!isNativeApp() && (
-        <Panel title="Install the app">
-          <p className="flex gap-3 text-sm text-slate-600">
-            <Smartphone className="mt-0.5 size-5 shrink-0 text-gold-600" />
-            <span>
-              Android (Chrome): menu ⋮ → <strong>Install app</strong> or <strong>Add to Home screen</strong>.<br />
-              iPhone (Safari): Share → <strong>Add to Home Screen</strong>.
-            </span>
-          </p>
-        </Panel>
-      )}
+      {!isInstalledApp() && <Panel title="Install the app"><InstallAppPanel /></Panel>}
 
       {notifications && <Panel title="Phone notifications"><PhoneNotifications /></Panel>}
       <Panel title="My signature"><MySignature /></Panel>
