@@ -2,12 +2,12 @@ import { useCallback, useEffect, useState } from 'react'
 import { Download, ExternalLink, MoreVertical, PlusSquare, Share, Smartphone } from 'lucide-react'
 import { isInstalledApp } from '../lib/nativeApp'
 
-// Installing the Employee web app on a phone. Browsers never let a website install itself: the
+// Installing a web app (Employee, Super Admin) on a phone. Browsers never let a website install itself: the
 // person always confirms once. So right after a sign-in (password or QR) the browser's own install
 // question opens by itself when the browser allows it; otherwise a sheet shows one Install button,
 // or the steps for this browser. src/main.jsx keeps the browser's install offer.
 
-const LATER_KEY = 'triton-employee-install-later'
+const EMPLOYEE_LATER_KEY = 'triton-employee-install-later'
 const LATER_MS = 24 * 60 * 60 * 1000
 // Chrome makes its install offer only after about 30 seconds of use. No offer by then: show steps.
 const NO_OFFER_MS = 35_000
@@ -20,15 +20,15 @@ const isInsideOtherApp = () => /FBAN|FBAV|FB_IAB|Messenger|Instagram|Line\/|TikT
 // Opens this page in Chrome itself (Android only).
 const chromeLink = () => `intent://${window.location.host}${window.location.pathname}#Intent;scheme=https;package=com.android.chrome;end`
 
-const saidLater = () => {
-  try { return Date.now() - Number(window.localStorage.getItem(LATER_KEY) || 0) < LATER_MS } catch { return false }
+const saidLater = (key) => {
+  try { return Date.now() - Number(window.localStorage.getItem(key) || 0) < LATER_MS } catch { return false }
 }
-const rememberLater = () => {
-  try { window.localStorage.setItem(LATER_KEY, String(Date.now())) } catch { /* private window: ask again next time */ }
+const rememberLater = (key) => {
+  try { window.localStorage.setItem(key, String(Date.now())) } catch { /* private window: ask again next time */ }
 }
 
 // Chrome on Android can tell whether this app is already on the phone (related_applications in
-// public/employee.webmanifest).
+// the app's manifest in public/).
 const alreadyInstalled = async () => {
   try { return (await navigator.getInstalledRelatedApps?.())?.length > 0 } catch { return false }
 }
@@ -106,12 +106,12 @@ function InstallSteps({ offer, onInstall }) {
 }
 
 // After a sign-in, in a phone's browser. "Not now" hides it for a day.
-export function InstallAppSheet() {
+export function InstallAppSheet({ name = 'Triton Employee', laterKey = EMPLOYEE_LATER_KEY }) {
   const { offer, install } = useInstallOffer()
   const [open, setOpen] = useState(false)
   const wanted = !isInstalledApp() && (isAndroid() || isIos())
 
-  const later = useCallback(() => { rememberLater(); setOpen(false) }, [])
+  const later = useCallback(() => { rememberLater(laterKey); setOpen(false) }, [laterKey])
   const run = useCallback(async () => {
     const result = await install()
     if (result === 'blocked') setOpen(true)
@@ -119,7 +119,7 @@ export function InstallAppSheet() {
   }, [install, later])
 
   useEffect(() => {
-    if (!wanted || saidLater()) return undefined
+    if (!wanted || saidLater(laterKey)) return undefined
     // The tap on "Sign in" still counts for a few seconds: ask right away, without another tap.
     if (offer) {
       if (navigator.userActivation?.isActive) run()
@@ -129,10 +129,10 @@ export function InstallAppSheet() {
     let cancelled = false
     const noOfferComing = isIos() || isInsideOtherApp()
     const timer = window.setTimeout(async () => {
-      if (!(await alreadyInstalled()) && !cancelled && !saidLater()) setOpen(true)
+      if (!(await alreadyInstalled()) && !cancelled && !saidLater(laterKey)) setOpen(true)
     }, noOfferComing ? 0 : NO_OFFER_MS)
     return () => { cancelled = true; window.clearTimeout(timer) }
-  }, [wanted, offer, run])
+  }, [wanted, offer, run, laterKey])
 
   useEffect(() => {
     const close = () => setOpen(false)
@@ -148,7 +148,7 @@ export function InstallAppSheet() {
         <div className="mb-5 flex items-center gap-4">
           <img src="/tafi-attendance-icon-192.png" alt="" className="size-14 shrink-0 rounded-2xl ring-1 ring-slate-200" />
           <div>
-            <h2 id="install-title" className="text-lg font-semibold text-slate-900">Install Triton Employee</h2>
+            <h2 id="install-title" className="text-lg font-semibold text-slate-900">Install {name}</h2>
             <p className="text-sm text-slate-500">Open it from your home screen, like any other app.</p>
           </div>
         </div>

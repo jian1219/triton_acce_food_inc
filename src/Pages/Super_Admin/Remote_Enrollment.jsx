@@ -220,7 +220,7 @@ export default function RemoteEnrollment({ branches }) {
         <Card>
           <ul className="divide-y divide-slate-100">
             {list.map((employee) => (
-              <li key={employee.employee_code} className="flex items-center gap-3 px-5 py-3">
+              <li key={employee.employee_code} className="flex flex-wrap items-center gap-3 sm:flex-nowrap px-5 py-3">
                 {employee.photo_1 || employee.photo_2 ? (
                   <div className="flex gap-1.5">
                     <PhotoThumb src={employee.photo_1} label={`${employee.employee_name} · look 1`}
@@ -234,12 +234,12 @@ export default function RemoteEnrollment({ branches }) {
                     {employee.profile_count ? <Check className="size-5" /> : <ScanFace className="size-5" />}
                   </span>
                 )}
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium text-slate-900">{employee.employee_name}</p>
+                <div className="min-w-[11rem] flex-1 sm:min-w-0">
+                  <p className="break-words font-medium text-slate-900">{employee.employee_name}</p>
                   <p className="truncate text-xs text-slate-500">{employee.employee_position || 'Employee'} · {employee.employee_code}</p>
                   <p className={cx('text-[11px] font-semibold', employee.profile_count ? 'text-emerald-600' : 'text-amber-600')}>{lookText(employee.profile_count)}</p>
                 </div>
-                <Button icon={Send} className="text-xs" disabled={!online || Boolean(openRequest)}
+                <Button icon={Send} className="ml-auto text-xs" disabled={!online || Boolean(openRequest)}
                   title={!online ? 'The tablet is offline' : openRequest ? 'Another request is open' : 'Send to the tablet'}
                   onClick={() => openSend(employee)}>
                   {employee.profile_count ? 'Enroll again' : 'Enroll'}

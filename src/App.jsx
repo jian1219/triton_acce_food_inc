@@ -19,6 +19,7 @@ const load = {
   employee: () => import('./Pages/Employee_Account/Employee_App'),
   branchApp: () => import('./Pages/Branch_Admin_App/Branch_Admin_App'),
   tafiApp: () => import('./Pages/TAFI_Admin_App/TAFI_Admin_App'),
+  superAdminApp: () => import('./Pages/Super_Admin/Super_Admin_App'),
 }
 const ControlCenter = lazy(load.control)
 const TafiDashboard = lazy(load.tafi)
@@ -31,6 +32,7 @@ const StoreManagerDashboard = lazy(load.storeManager)
 const EmployeeApp = lazy(load.employee)
 const BranchAdminApp = lazy(load.branchApp)
 const TafiAdminApp = lazy(load.tafiApp)
+const SuperAdminApp = lazy(load.superAdminApp)
 
 // The page being opened starts downloading now, before React draws anything, so a refresh
 // reaches it sooner (the lazy() above then gets the same, already loading, module).
@@ -38,7 +40,7 @@ const loadForPath = {
   '/control': load.control, '/tafi-dashboard': load.tafi, '/branch-admin-dashboard': load.branchAdmin,
   '/accountant-dashboard': load.accountant, '/guest-dashboard': load.guest, '/attendance': load.attendance,
   '/scanner': load.scanner, '/store-manager': load.storeManager, '/employee': load.employee,
-  '/branch-app': load.branchApp, '/tafi-app': load.tafiApp,
+  '/branch-app': load.branchApp, '/tafi-app': load.tafiApp, '/admin-app': load.superAdminApp,
 }
 // eslint-disable-next-line react-refresh/only-export-components
 export const routeReady = (loadForPath[window.location.pathname.replace(/\/+$/, '')]?.() ?? Promise.resolve()).catch(() => {})
@@ -76,6 +78,7 @@ function App() {
               <Route path="/employee" element={<EmployeeApp />} />
               <Route path="/branch-app" element={<BranchAdminApp />} />
               <Route path="/tafi-app" element={<TafiAdminApp />} />
+              <Route path="/admin-app" element={<SuperAdminApp />} />
               {/* The separate Face Enroll app is now the "Faces" tab of the TAFI Admin app. */}
               <Route path="/enroll" element={<FacesTabRedirect />} />
 

@@ -144,7 +144,7 @@ export default function EnrolledFaces({ branches }) {
             {state.rows.length ? 'Change the search or filters.' : 'Enroll faces on a branch tablet or with the TAFI Admin phone app.'}
           </EmptyState>
         ) : (
-          <ul className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
             {people.map((person) => {
               const cover = person.looks.find((l) => l.photo)?.photo
               return (

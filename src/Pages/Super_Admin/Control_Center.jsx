@@ -22,6 +22,7 @@ import ShiftSchedules from './Shift_Schedules'
 import { ShiftUnlockNotice } from './Shift_Lock'
 import { BranchSection, TafiSection, TafiSideNav, isBranchSection, isTafiSection, tafiSideTitle } from './Tafi_Side'
 import ManagerFaceEnroll from './Manager_Face_Enroll'
+import PhoneFrame from './Super_Admin_Phone_Frame'
 import WorkspacePages from './Workspace_Pages'
 import InventoryEditor from './Inventory_Editor'
 
@@ -527,7 +528,7 @@ function ConfirmModal({ request, onClose }) {
 
 function StatCard({ icon: Icon, label, value, sub }) {
   return (
-    <Card className="p-5">
+    <Card className="p-4 sm:p-5">
       <div className="flex items-center justify-between">
         <p className="text-sm font-medium text-slate-500">{label}</p>
         <span className="grid size-9 place-items-center rounded-xl bg-slate-900 text-amber-400"><Icon className="size-4" aria-hidden="true" /></span>
@@ -546,7 +547,7 @@ function Overview({ overview, accounts, audit, onNavigate }) {
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard icon={Users} label="People" value={people} sub={`${disabled} disabled account${disabled === 1 ? '' : 's'}`} />
         <StatCard icon={Store} label="Branches" value={overview?.branches} />
         <StatCard icon={MonitorSmartphone} label="Devices" value={devices} sub="Tablets and scanner phones" />
@@ -565,7 +566,7 @@ function Overview({ overview, accounts, audit, onNavigate }) {
               const pct = stats.total ? Math.round((stats.active / stats.total) * 100) : 0
               return (
                 <li key={role} className="flex items-center gap-4 px-5 py-3">
-                  <div className="w-44"><RoleBadge role={role} /></div>
+                  <div className="w-36 sm:w-44"><RoleBadge role={role} /></div>
                   <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
                     <div className="h-full rounded-full bg-emerald-500" style={{ width: `${pct}%` }} />
                   </div>
@@ -611,56 +612,88 @@ function MyInfoStatus({ account, linkedEmployee, onEdit }) {
   )
 }
 
+function AccountActions({ account, self, onEdit, onReset, onToggle, onRevoke, onDelete }) {
+  return (
+    <div className="flex justify-end gap-1">
+      <Button tone="ghost" className="px-2" icon={Pencil} title="Edit" aria-label={`Edit ${account.full_name}`} onClick={() => onEdit(account)} />
+      <Button tone="ghost" className="px-2" icon={KeyRound} title="Reset password" aria-label={`Reset password for ${account.full_name}`} onClick={() => onReset(account)} />
+      <Button tone="ghost" className="px-2" icon={LogOut} title="Sign out everywhere" aria-label={`Sign out ${account.full_name} everywhere`} onClick={() => onRevoke(account)} />
+      {!self && (
+        <Button tone="ghost" className={cx('px-2', account.is_active ? 'text-rose-600 hover:bg-rose-50 hover:text-rose-700' : 'text-emerald-600 hover:bg-emerald-50')}
+          icon={Power} title={account.is_active ? 'Disable' : 'Enable'} aria-label={`${account.is_active ? 'Disable' : 'Enable'} ${account.full_name}`} onClick={() => onToggle(account)} />
+      )}
+      {!self && (
+        <Button tone="ghost" className="px-2 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+          icon={Trash2} title="Delete account" aria-label={`Delete ${account.full_name}`} onClick={() => onDelete(account)} />
+      )}
+    </div>
+  )
+}
+
 function AccountsTable({ accounts, currentUserId, onEdit, onReset, onToggle, onRevoke, onDelete, showBranch = true, employeeByUser = {} }) {
+  const handlers = { onEdit, onReset, onToggle, onRevoke, onDelete }
   if (accounts.length === 0) return <EmptyState icon={Users} title="No accounts here yet" />
   return (
-    <div className="overflow-x-auto">
-      <table className="min-w-full text-sm">
-        <thead>
-          <tr className="border-b border-slate-100 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
-            <th className="px-5 py-3">Name</th>
-            <th className="px-5 py-3">Role</th>
-            {showBranch && <th className="px-5 py-3">Branch</th>}
-            <th className="px-5 py-3">Status</th>
-            <th className="px-5 py-3">Last seen</th>
-            <th className="px-5 py-3 text-right">Actions</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100">
-          {accounts.map((a) => {
-            const self = a.auth_user_id === currentUserId
-            return (
-              <tr key={a.auth_user_id} className={cx('hover:bg-slate-50/70', !a.is_active && 'opacity-60')}>
-                <td className="px-5 py-3">
-                  <p className="font-medium text-slate-900">{a.full_name}{self && <span className="ml-2 text-xs text-slate-400">(you)</span>}</p>
-                  <p className="text-xs text-slate-500">{a.email}</p>
-                  <MyInfoStatus account={a} linkedEmployee={employeeByUser[a.auth_user_id]} onEdit={onEdit} />
-                </td>
-                <td className="px-5 py-3"><RoleBadge role={a.role} /></td>
-                {showBranch && <td className="px-5 py-3 text-slate-600">{a.branch_name ?? <span className="text-slate-400">All branches</span>}</td>}
-                <td className="px-5 py-3"><StatusDot active={a.is_active} />{Number(a.active_sessions) > 0 && <span className="ml-2 text-xs text-slate-400">· online</span>}</td>
-                <td className="px-5 py-3 text-slate-600" title={formatDateTime(a.last_seen_at)}>{timeAgo(a.last_seen_at)}</td>
-                <td className="px-5 py-3">
-                  <div className="flex justify-end gap-1">
-                    <Button tone="ghost" className="px-2" icon={Pencil} title="Edit" aria-label={`Edit ${a.full_name}`} onClick={() => onEdit(a)} />
-                    <Button tone="ghost" className="px-2" icon={KeyRound} title="Reset password" aria-label={`Reset password for ${a.full_name}`} onClick={() => onReset(a)} />
-                    <Button tone="ghost" className="px-2" icon={LogOut} title="Sign out everywhere" aria-label={`Sign out ${a.full_name} everywhere`} onClick={() => onRevoke(a)} />
-                    {!self && (
-                      <Button tone="ghost" className={cx('px-2', a.is_active ? 'text-rose-600 hover:bg-rose-50 hover:text-rose-700' : 'text-emerald-600 hover:bg-emerald-50')}
-                        icon={Power} title={a.is_active ? 'Disable' : 'Enable'} aria-label={`${a.is_active ? 'Disable' : 'Enable'} ${a.full_name}`} onClick={() => onToggle(a)} />
-                    )}
-                    {!self && (
-                      <Button tone="ghost" className="px-2 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
-                        icon={Trash2} title="Delete account" aria-label={`Delete ${a.full_name}`} onClick={() => onDelete(a)} />
-                    )}
-                  </div>
-                </td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
-    </div>
+    <>
+      {/* Phones: a card for each account. */}
+      <ul className="divide-y divide-slate-100 md:hidden">
+        {accounts.map((a) => {
+          const self = a.auth_user_id === currentUserId
+          return (
+            <li key={a.auth_user_id} className={cx('space-y-2 px-4 py-3.5', !a.is_active && 'opacity-60')}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="break-words text-sm font-semibold text-slate-900">{a.full_name}{self && <span className="ml-2 text-xs text-slate-400">(you)</span>}</p>
+                  <p className="break-all text-xs text-slate-500">{a.email}</p>
+                </div>
+                <span className="shrink-0"><RoleBadge role={a.role} /></span>
+              </div>
+              <p className="text-xs text-slate-500">{showBranch && `${a.branch_name ?? 'All branches'} · `}Last seen {timeAgo(a.last_seen_at)}</p>
+              <MyInfoStatus account={a} linkedEmployee={employeeByUser[a.auth_user_id]} onEdit={onEdit} />
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm"><StatusDot active={a.is_active} /></span>
+                <AccountActions account={a} self={self} {...handlers} />
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+      <div className="hidden overflow-x-auto md:block">
+        <table className="min-w-full text-sm">
+          <thead>
+            <tr className="border-b border-slate-100 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
+              <th className="px-5 py-3">Name</th>
+              <th className="px-5 py-3">Role</th>
+              {showBranch && <th className="px-5 py-3">Branch</th>}
+              <th className="px-5 py-3">Status</th>
+              <th className="px-5 py-3">Last seen</th>
+              <th className="px-5 py-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {accounts.map((a) => {
+              const self = a.auth_user_id === currentUserId
+              return (
+                <tr key={a.auth_user_id} className={cx('hover:bg-slate-50/70', !a.is_active && 'opacity-60')}>
+                  <td className="px-5 py-3">
+                    <p className="font-medium text-slate-900">{a.full_name}{self && <span className="ml-2 text-xs text-slate-400">(you)</span>}</p>
+                    <p className="text-xs text-slate-500">{a.email}</p>
+                    <MyInfoStatus account={a} linkedEmployee={employeeByUser[a.auth_user_id]} onEdit={onEdit} />
+                  </td>
+                  <td className="px-5 py-3"><RoleBadge role={a.role} /></td>
+                  {showBranch && <td className="px-5 py-3 text-slate-600">{a.branch_name ?? <span className="text-slate-400">All branches</span>}</td>}
+                  <td className="px-5 py-3"><StatusDot active={a.is_active} />{Number(a.active_sessions) > 0 && <span className="ml-2 text-xs text-slate-400">· online</span>}</td>
+                  <td className="px-5 py-3 text-slate-600" title={formatDateTime(a.last_seen_at)}>{timeAgo(a.last_seen_at)}</td>
+                  <td className="px-5 py-3">
+                    <AccountActions account={a} self={self} {...handlers} />
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </>
   )
 }
 
@@ -668,11 +701,20 @@ function AccountsTable({ accounts, currentUserId, onEdit, onReset, onToggle, onR
 // Page
 // ---------------------------------------------------------------------------------------------
 
+// The phone app (/admin-app) has these groups only.
+const PHONE_GROUPS = NAV_GROUPS.filter((group) => group.id !== 'branches')
+const PHONE_SECTIONS = PHONE_GROUPS.flatMap((group) => group.items.map((item) => item.id))
+
 const isWideScreen = () => window.matchMedia('(min-width: 1280px)').matches
 
-export default function ControlCenter() {
+// phoneApp: the Super Admin app, the same pages in a phone layout (Super_Admin_App.jsx).
+export default function ControlCenter({ phoneApp = false }) {
   const { workspace, signOut } = useAuth()
-  const [section, setSection] = useState(() => window.sessionStorage.getItem('triton-control-section') || 'overview')
+  const sectionKey = phoneApp ? 'triton-admin-app-section' : 'triton-control-section'
+  const [section, setSection] = useState(() => {
+    const saved = window.sessionStorage.getItem(sectionKey) || 'overview'
+    return phoneApp && !PHONE_SECTIONS.includes(saved) ? 'overview' : saved
+  })
   const [navOpen, setNavOpen] = useState(false)
   // The right menu: remembered on wide screens; on smaller ones it covers the page, so it starts closed.
   const [tafiOpen, setTafiOpen] = useState(() => isWideScreen() && window.localStorage.getItem('triton-control-tafi-open') === '1')
@@ -725,7 +767,7 @@ export default function ControlCenter() {
   }, [])
 
   useEffect(() => { load() }, [load])
-  useEffect(() => { window.sessionStorage.setItem('triton-control-section', section) }, [section])
+  useEffect(() => { window.sessionStorage.setItem(sectionKey, section) }, [sectionKey, section])
   useEffect(() => {
     if (!notice) return undefined
     const timer = window.setTimeout(() => setNotice(''), 4000)
@@ -804,6 +846,230 @@ export default function ControlCenter() {
   const onBranchPage = isBranchSection(section)
   const onSidePage = onTafiPage || onBranchPage
   const title = NAV.find((n) => n.id === section)?.label ?? tafiSideTitle(section)
+
+  const openSection = (id) => {
+    setSection(id)
+    window.scrollTo({ top: 0 })
+  }
+
+  // The open page.
+  const pageBody = (
+    <>
+      {section !== 'shifts' && <ShiftUnlockNotice onOpen={() => openSection('shifts')} />}
+
+      {section === 'overview' && (
+        <Overview overview={data.overview} accounts={data.accounts} audit={data.audit} onNavigate={openSection} />
+      )}
+
+      {section === 'accounts' && (
+        <Card>
+          <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+              <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, email or branch" className="pl-10" />
+            </div>
+            <div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1">
+              {['all', ...PEOPLE_ROLES].map((r) => (
+                <button key={r} type="button" onClick={() => setRoleFilter(r)}
+                  className={cx('rounded-lg px-3 py-1.5 text-xs font-medium transition', roleFilter === r ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700')}>
+                  {r === 'all' ? 'All' : ROLE_LABEL[r]}
+                </button>
+              ))}
+            </div>
+          </div>
+          <AccountsTable accounts={people} currentUserId={currentUserId} employeeByUser={employeeByUser} {...actions} />
+        </Card>
+      )}
+
+      {section === 'branches' && (
+        data.branches.length === 0 ? (
+          <Card><EmptyState icon={Store} title="No branches yet">Add your first branch, then create its Branch Admin and devices.</EmptyState></Card>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {data.branches.map((b) => (
+              <Card key={b.branch_id} className="p-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="font-semibold text-slate-900">{b.branch_name}</p>
+                    <p className="text-sm text-slate-500">{b.branch_location || 'No location set'}</p>
+                  </div>
+                  <Button tone="ghost" className="px-2" icon={Pencil} aria-label={`Edit ${b.branch_name}`} onClick={() => setBranchModal({ branch: b })} />
+                </div>
+                <div className="mt-4 flex gap-2">
+                  <Badge tone={Number(b.admins) ? 'green' : 'red'}>{b.admins} admin{Number(b.admins) === 1 ? '' : 's'}</Badge>
+                  <Badge tone="blue">{b.devices} device{Number(b.devices) === 1 ? '' : 's'}</Badge>
+                </div>
+                <BranchTeam team={teamByBranch[b.branch_id]} onEdit={actions.onEdit} />
+
+                <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+                  <Button tone="subtle" icon={Store} className="text-xs" onClick={() => setAccountModal({ mode: 'create', presetRole: 'branch_admin', presetBranchId: b.branch_id })}>Add admin</Button>
+                  <Button tone="subtle" icon={BadgeCheck} className="text-xs" onClick={() => setAccountModal({ mode: 'create', presetRole: 'store_manager', presetBranchId: b.branch_id })}>Add store manager</Button>
+                  <Button tone="subtle" icon={ScanFace} className="text-xs" onClick={() => setAccountModal({ mode: 'create', presetRole: 'attendance_device', presetBranchId: b.branch_id })}>Add tablet</Button>
+                  <Button tone="subtle" icon={ScanBarcode} className="text-xs" onClick={() => setAccountModal({ mode: 'create', presetRole: 'scanner_device', presetBranchId: b.branch_id })}>Add phone</Button>
+                </div>
+              </Card>
+            ))}
+          </div>
+        )
+      )}
+
+      {section === 'devices' && (
+        <>
+          <div className="grid gap-4 md:grid-cols-2">
+            {[
+              { role: 'attendance_device', icon: ScanFace, title: 'Face attendance tablets', link: '/attendance', text: 'Open this link on the branch tablet and sign in with the tablet account.' },
+              { role: 'scanner_device', icon: ScanBarcode, title: 'Stock scanner phones', link: '/scanner', text: 'Open this link on the phone and sign in with the scanner account.' },
+            ].map(({ role, icon: Icon, title: cardTitle, link, text }) => (
+              <Card key={role} className="flex items-start gap-4 p-5">
+                <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-slate-900 text-amber-400"><Icon className="size-5" /></span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold text-slate-900">{cardTitle}</p>
+                  <p className="mt-0.5 text-sm text-slate-500">{text}</p>
+                  <p className="mt-2 truncate font-mono text-xs text-slate-700">{window.location.origin}{link}</p>
+                </div>
+                <Button icon={Plus} onClick={() => setAccountModal({ mode: 'create', presetRole: role })}>Add</Button>
+              </Card>
+            ))}
+          </div>
+          <Card>
+            <AccountsTable accounts={devices} currentUserId={currentUserId} {...actions} />
+          </Card>
+        </>
+      )}
+
+      {section === 'scans' && <AttendanceScans branches={data.branches} />}
+      {section === 'phone-attendance' && <PhoneAttendance />}
+      {section === 'shifts' && <ShiftSchedules />}
+      {section === 'faces' && <EnrolledFaces branches={data.branches} />}
+      {section === 'photos' && <CameraPhotos branches={data.branches} />}
+      {section === 'enroll' && <RemoteEnrollment branches={data.branches} />}
+      {section === 'manager-enroll' && <ManagerFaceEnroll />}
+      {section === 'workspace-pages' && <WorkspacePages />}
+      {section === 'inventory-editor' && <InventoryEditor />}
+      {onBranchPage && <BranchSection key={tafiRefresh} />}
+      {onTafiPage && <TafiSection key={tafiRefresh} section={section} onSelect={openTafiPage} />}
+      {section === 'qr' && <LoginQrCodes accounts={data.accounts} employees={data.employees} branches={data.branches} />}
+
+      {section === 'sessions' && (
+        <Card>
+          {data.sessions.length === 0 ? <EmptyState icon={Activity} title="Nobody is signed in to a workspace right now" /> : (
+            <>
+              <ul className="divide-y divide-slate-100 md:hidden">
+                {data.sessions.map((s) => (
+                  <li key={s.session_token} className="space-y-1.5 px-4 py-3.5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="break-words text-sm font-semibold text-slate-900">{s.full_name}</p>
+                        <p className="break-all text-xs text-slate-500">{s.email}</p>
+                      </div>
+                      <span className="shrink-0"><RoleBadge role={s.role} /></span>
+                    </div>
+                    <p className="text-xs text-slate-500">{describeDevice(s.user_agent)}{s.scope !== 'full' && ` · ${s.scope} only`} · started {timeAgo(s.created_at)}</p>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs text-slate-500">Ends {formatDateTime(s.expires_at)}</p>
+                      <Button tone="ghost" className="px-2 text-rose-600 hover:bg-rose-50" icon={LogOut}
+                        onClick={() => actions.onRevoke({ auth_user_id: s.auth_user_id, full_name: s.full_name })}>Sign out</Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <div className="hidden overflow-x-auto md:block">
+                <table className="min-w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-100 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
+                      <th className="px-5 py-3">Who</th><th className="px-5 py-3">Role</th><th className="px-5 py-3">Device</th>
+                      <th className="px-5 py-3">Started</th><th className="px-5 py-3">Ends</th><th className="px-5 py-3 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {data.sessions.map((s) => (
+                      <tr key={s.session_token} className="hover:bg-slate-50/70">
+                        <td className="px-5 py-3"><p className="font-medium text-slate-900">{s.full_name}</p><p className="text-xs text-slate-500">{s.email}</p></td>
+                        <td className="px-5 py-3"><RoleBadge role={s.role} />{s.scope !== 'full' && <Badge tone="amber" className="ml-1">{s.scope} only</Badge>}</td>
+                        <td className="px-5 py-3 text-slate-600">{describeDevice(s.user_agent)}</td>
+                        <td className="px-5 py-3 text-slate-600">{timeAgo(s.created_at)}</td>
+                        <td className="px-5 py-3 text-slate-600">{formatDateTime(s.expires_at)}</td>
+                        <td className="px-5 py-3 text-right">
+                          <Button tone="ghost" className="text-rose-600 hover:bg-rose-50" icon={LogOut}
+                            onClick={() => actions.onRevoke({ auth_user_id: s.auth_user_id, full_name: s.full_name })}>Sign out</Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </Card>
+      )}
+
+      {section === 'audit' && (
+        <Card>
+          {data.audit.length === 0 ? <EmptyState icon={History} title="No activity recorded yet" /> : (
+            <ul className="divide-y divide-slate-100">
+              {data.audit.map((entry) => (
+                <li key={entry.id} className="flex flex-col gap-1 px-5 py-3 sm:flex-row sm:items-center sm:gap-4">
+                  <span className="w-44 shrink-0 text-xs text-slate-500 tabular-nums">{formatDateTime(entry.created_at)}</span>
+                  <span className="flex-1 text-sm text-slate-900">
+                    <span className="font-medium">{AUDIT_LABEL[entry.action] ?? entry.action}</span>
+                    {entry.target_label && <span className="text-slate-500"> · {entry.target_label}</span>}
+                    {entry.details?.role && <span className="ml-2"><RoleBadge role={entry.details.role} /></span>}
+                  </span>
+                  <span className="text-xs text-slate-500">by {entry.actor_email ?? 'System'}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
+    </>
+  )
+
+  const dialogs = (
+    <>
+      <BulkEmployeeAccounts
+        open={bulkOpen}
+        branches={data.branches}
+        existingEmails={data.accounts.map((a) => a.email).filter(Boolean)}
+        onClose={() => setBulkOpen(false)}
+        onDone={onSaved}
+      />
+
+      <AccountModal
+        open={Boolean(accountModal)}
+        mode={accountModal?.mode}
+        account={accountModal?.account}
+        presetRole={accountModal?.presetRole}
+        presetBranchId={accountModal?.presetBranchId}
+        branches={data.branches}
+        onClose={() => setAccountModal(null)}
+        onSaved={onSaved}
+      />
+      {resetFor && <ResetPasswordModal key={resetFor.auth_user_id} account={resetFor} onClose={() => setResetFor(null)} onSaved={onSaved} />}
+      <BranchModal open={Boolean(branchModal)} branch={branchModal?.branch} onClose={() => setBranchModal(null)} onSaved={onSaved} />
+      <ConfirmModal request={confirm} onClose={() => setConfirm(null)} />
+    </>
+  )
+
+  if (phoneApp) {
+    return (
+      <>
+        <PhoneFrame groups={PHONE_GROUPS} section={section} onSelect={openSection} title={title} workspace={workspace}
+          onSignOut={signOut} onRefresh={load} loading={loading} notice={notice}
+          actions={section === 'accounts' && (
+            <>
+              <Button icon={Plus} onClick={() => setAccountModal({ mode: 'create' })}>Add person</Button>
+              <Button tone="subtle" icon={IdCard} onClick={() => setAccountModal({ mode: 'create', presetRole: 'employee' })}>Add employee</Button>
+              <Button tone="subtle" icon={Users} onClick={() => setBulkOpen(true)}>Add many employees</Button>
+            </>
+          )}>
+          <Alert>{loadError}</Alert>
+          {pageBody}
+        </PhoneFrame>
+        {dialogs}
+      </>
+    )
+  }
 
   return (
     <div className="min-h-screen bg-slate-100/70">
@@ -910,176 +1176,11 @@ export default function ControlCenter() {
         <main className={cx('min-w-0 space-y-5 px-5 py-6', !onSidePage && 'lg:px-8')}>
           <Alert>{loadError}</Alert>
           <Alert tone="green">{notice}</Alert>
-          {section !== 'shifts' && <ShiftUnlockNotice onOpen={() => setSection('shifts')} />}
-
-          {section === 'overview' && (
-            <Overview overview={data.overview} accounts={data.accounts} audit={data.audit} onNavigate={setSection} />
-          )}
-
-          {section === 'accounts' && (
-            <Card>
-              <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center">
-                <div className="relative flex-1">
-                  <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-                  <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, email or branch" className="pl-10" />
-                </div>
-                <div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1">
-                  {['all', ...PEOPLE_ROLES].map((r) => (
-                    <button key={r} type="button" onClick={() => setRoleFilter(r)}
-                      className={cx('rounded-lg px-3 py-1.5 text-xs font-medium transition', roleFilter === r ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700')}>
-                      {r === 'all' ? 'All' : ROLE_LABEL[r]}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <AccountsTable accounts={people} currentUserId={currentUserId} employeeByUser={employeeByUser} {...actions} />
-            </Card>
-          )}
-
-          {section === 'branches' && (
-            data.branches.length === 0 ? (
-              <Card><EmptyState icon={Store} title="No branches yet">Add your first branch, then create its Branch Admin and devices.</EmptyState></Card>
-            ) : (
-              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {data.branches.map((b) => (
-                  <Card key={b.branch_id} className="p-5">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <p className="font-semibold text-slate-900">{b.branch_name}</p>
-                        <p className="text-sm text-slate-500">{b.branch_location || 'No location set'}</p>
-                      </div>
-                      <Button tone="ghost" className="px-2" icon={Pencil} aria-label={`Edit ${b.branch_name}`} onClick={() => setBranchModal({ branch: b })} />
-                    </div>
-                    <div className="mt-4 flex gap-2">
-                      <Badge tone={Number(b.admins) ? 'green' : 'red'}>{b.admins} admin{Number(b.admins) === 1 ? '' : 's'}</Badge>
-                      <Badge tone="blue">{b.devices} device{Number(b.devices) === 1 ? '' : 's'}</Badge>
-                    </div>
-                    <BranchTeam team={teamByBranch[b.branch_id]} onEdit={actions.onEdit} />
-
-                    <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
-                      <Button tone="subtle" icon={Store} className="text-xs" onClick={() => setAccountModal({ mode: 'create', presetRole: 'branch_admin', presetBranchId: b.branch_id })}>Add admin</Button>
-                      <Button tone="subtle" icon={BadgeCheck} className="text-xs" onClick={() => setAccountModal({ mode: 'create', presetRole: 'store_manager', presetBranchId: b.branch_id })}>Add store manager</Button>
-                      <Button tone="subtle" icon={ScanFace} className="text-xs" onClick={() => setAccountModal({ mode: 'create', presetRole: 'attendance_device', presetBranchId: b.branch_id })}>Add tablet</Button>
-                      <Button tone="subtle" icon={ScanBarcode} className="text-xs" onClick={() => setAccountModal({ mode: 'create', presetRole: 'scanner_device', presetBranchId: b.branch_id })}>Add phone</Button>
-                    </div>
-                  </Card>
-                ))}
-              </div>
-            )
-          )}
-
-          {section === 'devices' && (
-            <>
-              <div className="grid gap-4 md:grid-cols-2">
-                {[
-                  { role: 'attendance_device', icon: ScanFace, title: 'Face attendance tablets', link: '/attendance', text: 'Open this link on the branch tablet and sign in with the tablet account.' },
-                  { role: 'scanner_device', icon: ScanBarcode, title: 'Stock scanner phones', link: '/scanner', text: 'Open this link on the phone and sign in with the scanner account.' },
-                ].map(({ role, icon: Icon, title: cardTitle, link, text }) => (
-                  <Card key={role} className="flex items-start gap-4 p-5">
-                    <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-slate-900 text-amber-400"><Icon className="size-5" /></span>
-                    <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-slate-900">{cardTitle}</p>
-                      <p className="mt-0.5 text-sm text-slate-500">{text}</p>
-                      <p className="mt-2 truncate font-mono text-xs text-slate-700">{window.location.origin}{link}</p>
-                    </div>
-                    <Button icon={Plus} onClick={() => setAccountModal({ mode: 'create', presetRole: role })}>Add</Button>
-                  </Card>
-                ))}
-              </div>
-              <Card>
-                <AccountsTable accounts={devices} currentUserId={currentUserId} {...actions} />
-              </Card>
-            </>
-          )}
-
-          {section === 'scans' && <AttendanceScans branches={data.branches} />}
-          {section === 'phone-attendance' && <PhoneAttendance />}
-          {section === 'shifts' && <ShiftSchedules />}
-          {section === 'faces' && <EnrolledFaces branches={data.branches} />}
-          {section === 'photos' && <CameraPhotos branches={data.branches} />}
-          {section === 'enroll' && <RemoteEnrollment branches={data.branches} />}
-          {section === 'manager-enroll' && <ManagerFaceEnroll />}
-          {section === 'workspace-pages' && <WorkspacePages />}
-          {section === 'inventory-editor' && <InventoryEditor />}
-          {onBranchPage && <BranchSection key={tafiRefresh} />}
-          {onTafiPage && <TafiSection key={tafiRefresh} section={section} onSelect={openTafiPage} />}
-          {section === 'qr' && <LoginQrCodes accounts={data.accounts} employees={data.employees} branches={data.branches} />}
-
-          {section === 'sessions' && (
-            <Card>
-              {data.sessions.length === 0 ? <EmptyState icon={Activity} title="Nobody is signed in to a workspace right now" /> : (
-                <div className="overflow-x-auto">
-                  <table className="min-w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-slate-100 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
-                        <th className="px-5 py-3">Who</th><th className="px-5 py-3">Role</th><th className="px-5 py-3">Device</th>
-                        <th className="px-5 py-3">Started</th><th className="px-5 py-3">Ends</th><th className="px-5 py-3 text-right">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {data.sessions.map((s) => (
-                        <tr key={s.session_token} className="hover:bg-slate-50/70">
-                          <td className="px-5 py-3"><p className="font-medium text-slate-900">{s.full_name}</p><p className="text-xs text-slate-500">{s.email}</p></td>
-                          <td className="px-5 py-3"><RoleBadge role={s.role} />{s.scope !== 'full' && <Badge tone="amber" className="ml-1">{s.scope} only</Badge>}</td>
-                          <td className="px-5 py-3 text-slate-600">{describeDevice(s.user_agent)}</td>
-                          <td className="px-5 py-3 text-slate-600">{timeAgo(s.created_at)}</td>
-                          <td className="px-5 py-3 text-slate-600">{formatDateTime(s.expires_at)}</td>
-                          <td className="px-5 py-3 text-right">
-                            <Button tone="ghost" className="text-rose-600 hover:bg-rose-50" icon={LogOut}
-                              onClick={() => actions.onRevoke({ auth_user_id: s.auth_user_id, full_name: s.full_name })}>Sign out</Button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </Card>
-          )}
-
-          {section === 'audit' && (
-            <Card>
-              {data.audit.length === 0 ? <EmptyState icon={History} title="No activity recorded yet" /> : (
-                <ul className="divide-y divide-slate-100">
-                  {data.audit.map((entry) => (
-                    <li key={entry.id} className="flex flex-col gap-1 px-5 py-3 sm:flex-row sm:items-center sm:gap-4">
-                      <span className="w-44 shrink-0 text-xs text-slate-500 tabular-nums">{formatDateTime(entry.created_at)}</span>
-                      <span className="flex-1 text-sm text-slate-900">
-                        <span className="font-medium">{AUDIT_LABEL[entry.action] ?? entry.action}</span>
-                        {entry.target_label && <span className="text-slate-500"> · {entry.target_label}</span>}
-                        {entry.details?.role && <span className="ml-2"><RoleBadge role={entry.details.role} /></span>}
-                      </span>
-                      <span className="text-xs text-slate-500">by {entry.actor_email ?? 'System'}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-          )}
+          {pageBody}
         </main>
       </div>
 
-      <BulkEmployeeAccounts
-        open={bulkOpen}
-        branches={data.branches}
-        existingEmails={data.accounts.map((a) => a.email).filter(Boolean)}
-        onClose={() => setBulkOpen(false)}
-        onDone={onSaved}
-      />
-
-      <AccountModal
-        open={Boolean(accountModal)}
-        mode={accountModal?.mode}
-        account={accountModal?.account}
-        presetRole={accountModal?.presetRole}
-        presetBranchId={accountModal?.presetBranchId}
-        branches={data.branches}
-        onClose={() => setAccountModal(null)}
-        onSaved={onSaved}
-      />
-      {resetFor && <ResetPasswordModal key={resetFor.auth_user_id} account={resetFor} onClose={() => setResetFor(null)} onSaved={onSaved} />}
-      <BranchModal open={Boolean(branchModal)} branch={branchModal?.branch} onClose={() => setBranchModal(null)} onSaved={onSaved} />
-      <ConfirmModal request={confirm} onClose={() => setConfirm(null)} />
+      {dialogs}
     </div>
   )
 }
