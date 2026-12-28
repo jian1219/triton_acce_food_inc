@@ -240,7 +240,7 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 	const [transformBranchFilter, setTransformBranchFilter] = useState('')
 	const [transformSelectedMonth, setTransformSelectedMonth] = useState('')
 	const [selectedMonth, setSelectedMonth] = useState('')
-	const [activeTab, setActiveTab] = useState('requests')
+	const [activeTab, setActiveTab] = useState('calendar')
 	const [isLoading, setIsLoading] = useState(true)
 	const [preparationId, setPreparationId] = useState('')
 	const [preparationItems, setPreparationItems] = useState([])
@@ -1520,6 +1520,17 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 			<div className="accountant-inventory-tabs" role="tablist" aria-label="Stock orders">
 				<button
 					type="button"
+					id="tafi-stock-calendar-tab"
+					className={`accountant-inventory-tab${activeTab === 'calendar' ? ' active' : ''}`}
+					role="tab"
+					aria-selected={activeTab === 'calendar'}
+					aria-controls="tafi-stock-calendar-panel"
+					onClick={() => setActiveTab('calendar')}
+				>
+					Overview
+				</button>
+				<button
+					type="button"
 					id="tafi-stock-requests-tab"
 					className={`accountant-inventory-tab${activeTab === 'requests' ? ' active' : ''}`}
 					role="tab"
@@ -1572,17 +1583,6 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 					onClick={() => setActiveTab('missing')}
 				>
 					Missing Items ({openDiscrepancies.length})
-				</button>
-				<button
-					type="button"
-					id="tafi-stock-calendar-tab"
-					className={`accountant-inventory-tab${activeTab === 'calendar' ? ' active' : ''}`}
-					role="tab"
-					aria-selected={activeTab === 'calendar'}
-					aria-controls="tafi-stock-calendar-panel"
-					onClick={() => setActiveTab('calendar')}
-				>
-					Delivery Calendar
 				</button>
 			</div>
 
@@ -1756,7 +1756,37 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 				aria-labelledby="tafi-stock-calendar-tab"
 				hidden={activeTab !== 'calendar'}
 			>
-				{activeTab === 'calendar' && <TafiDeliveryCalendar sessionToken={sessionToken} />}
+				{activeTab === 'calendar' && (
+					<>
+						<div className="accountant-inventory-list-heading">
+							<div>
+								<h2>Overview</h2>
+								<p>What is waiting now, and what was delivered to each branch by day.</p>
+							</div>
+							{directHoitfButton}
+						</div>
+						{errorMessage && <p className="accountant-inventory-error" role="alert">{errorMessage}</p>}
+						<div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+							{[
+								['review', 'Items to review', reviewLineCount],
+								['deliver', 'Approved items to prepare', approvedRequests.length],
+								['deliver', 'Orders being prepared', preparingDeliveryBatches.length],
+								['missing', 'Missing items reported', openDiscrepancies.length]
+							].map(([tab, label, count]) => (
+								<button
+									key={label}
+									type="button"
+									onClick={() => setActiveTab(tab)}
+									className={`rounded-xl p-4 text-left ring-1 transition ${count > 0 && !isLoading ? 'bg-gold-50 ring-gold-300 hover:bg-gold-100' : 'bg-white ring-slate-200 hover:bg-slate-50'}`}
+								>
+									<span className="block text-2xl font-semibold tabular-nums text-slate-900">{isLoading ? '…' : count}</span>
+									<span className="mt-0.5 block text-sm text-slate-600">{label}</span>
+								</button>
+							))}
+						</div>
+						<TafiDeliveryCalendar sessionToken={sessionToken} />
+					</>
+				)}
 			</div>
 
 			<div

@@ -4,7 +4,7 @@ import { groupDeliveryRecords } from '../../lib/stockFlow'
 import { withoutHeadOffice } from '../../lib/branches'
 import DeliveryCalendar from '../../components/DeliveryCalendar'
 
-// TAFI Admin > Branch Stock Requests > Delivery Calendar: which items were delivered to which branch, by day.
+// TAFI Admin > Branch Stock Requests > Overview: which items were delivered to which branch, by day.
 export default function TafiDeliveryCalendar({ sessionToken }) {
 	const [rows, setRows] = useState([])
 	const [isLoading, setIsLoading] = useState(Boolean(sessionToken))

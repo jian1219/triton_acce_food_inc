@@ -18,7 +18,7 @@ const longDay = (key) => {
   return new Date(y, m - 1, d).toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
 }
 const monthLabel = (y, m) => new Date(y, m, 1).toLocaleDateString('en-PH', { month: 'long', year: 'numeric' })
-const pluralWord = (n, word) => (Number(n) === 1 ? word : word.endsWith('y') ? `${word.slice(0, -1)}ies` : word.endsWith('ch') ? `${word}es` : `${word}s`)
+const pluralWord = (n, word) => (Number(n) === 1 ? word : /[^aeiou]y$/.test(word) ? `${word.slice(0, -1)}ies` : word.endsWith('ch') ? `${word}es` : `${word}s`)
 const plural = (n, word) => `${formatQuantity(n)} ${pluralWord(n, word)}`
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const SHADES = [
