@@ -42,7 +42,7 @@ export default function EmployeeHome({ profile, onNavigate }) {
 
   return (
     <div className="space-y-4">
-      <AnnouncementsPanel preview={1} />
+      <AnnouncementsPanel />
       <PhoneFaceAttendance />
       <div className="grid grid-cols-2 gap-3">
         <Stat tone="amber" label="Cash advance" value={loans.loading ? '…' : peso(balance)} hint="balance to pay" onClick={() => onNavigate('cash')} />
