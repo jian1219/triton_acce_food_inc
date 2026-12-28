@@ -19,6 +19,7 @@ import BulkEmployeeAccounts from './Bulk_Employee_Accounts'
 import LoginQrCodes from './Login_QR_Codes'
 import PhoneAttendance from './Phone_Attendance'
 import ShiftSchedules from './Shift_Schedules'
+import AssignShifts from './Assign_Shifts'
 import { ShiftUnlockNotice } from './Shift_Lock'
 import { BranchSection, TafiSection, TafiSideNav, isBranchSection, isTafiSection, tafiSideTitle } from './Tafi_Side'
 import ManagerFaceEnroll from './Manager_Face_Enroll'
@@ -67,6 +68,7 @@ const NAV_GROUPS = [
     items: [
       { id: 'scans', label: 'Attendance scans', icon: Camera },
       { id: 'phone-attendance', label: 'Phone attendance', icon: Smartphone },
+      { id: 'assign-shifts', label: 'Assign shift', icon: UserCheck },
       { id: 'shifts', label: 'Shift schedules', icon: Clock3 },
     ],
   },
@@ -939,6 +941,7 @@ export default function ControlCenter({ phoneApp = false }) {
 
       {section === 'scans' && <AttendanceScans branches={data.branches} />}
       {section === 'phone-attendance' && <PhoneAttendance />}
+      {section === 'assign-shifts' && <AssignShifts />}
       {section === 'shifts' && <ShiftSchedules />}
       {section === 'faces' && <EnrolledFaces branches={data.branches} />}
       {section === 'photos' && <CameraPhotos branches={data.branches} />}
