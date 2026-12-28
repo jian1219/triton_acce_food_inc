@@ -70,7 +70,7 @@ function hasBarcodeUnitPrice(item) {
 }
 
 
-export default function TafiStockInventory({ sessionToken }) {
+export default function TafiStockInventory({ sessionToken, role }) {
   const confirm = useConfirm()
 	const [stockItems, setStockItems] = useState([])
 	const [manualStockHistory, setManualStockHistory] = useState([])
@@ -1450,7 +1450,7 @@ export default function TafiStockInventory({ sessionToken }) {
 				hidden={activeTab !== 'overview'}
 			>
 				{activeTab === 'overview' && (
-					<TafiInventoryOverview sessionToken={sessionToken} stockItems={stockItems} onOpenTab={setActiveTab} />
+					<TafiInventoryOverview sessionToken={sessionToken} stockItems={stockItems} onOpenTab={setActiveTab} canEditDate={role === 'super_admin'} />
 				)}
 			</div>
 			<div

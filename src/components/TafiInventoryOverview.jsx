@@ -1,6 +1,9 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, PackageCheck, PackagePlus, Wallet } from 'lucide-react'
+import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { AlertTriangle, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, PackageCheck, PackagePlus, Pencil, Wallet } from 'lucide-react'
 import { listAccountantStockBatches, listTafiAdminStockBatches } from '../lib/supabase'
+
+const StockReceivedDateModal = lazy(() => import('../Pages/Super_Admin/Stock_Received_Date_Modal'))
 
 /*
   TAFI Admin > TAFI Stock Inventory > Overview.
@@ -47,8 +50,9 @@ const FILTERS = [
   { id: 'multi', label: 'Several barcodes' },
 ]
 
+// canEditDate: Super Admin only, a button to correct the day a batch came in.
 // role "tafi" (TAFI Admin) or "accountant"; onOpenTab opens Batches (FIFO), where the TAFI Admin receives stock and the Accountant sets prices.
-export default function TafiInventoryOverview({ sessionToken, stockItems = [], onOpenTab, role = 'tafi' }) {
+export default function TafiInventoryOverview({ sessionToken, stockItems = [], onOpenTab, role = 'tafi', canEditDate = false }) {
   const isAccountant = role === 'accountant'
   const [batches, setBatches] = useState([])
   const [loading, setLoading] = useState(true)
@@ -58,6 +62,8 @@ export default function TafiInventoryOverview({ sessionToken, stockItems = [], o
     return { y, m: m - 1 }
   })
   const [selectedDay, setSelectedDay] = useState(todayKey)
+  const [editing, setEditing] = useState(null)
+  const [notice, setNotice] = useState('')
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('all')
   const [expanded, setExpanded] = useState(() => new Set())
@@ -211,11 +217,27 @@ export default function TafiInventoryOverview({ sessionToken, stockItems = [], o
     return next
   })
 
+  const onDateSaved = ({ date, message }) => {
+    const [y, m] = date.split('-').map(Number)
+    setEditing(null)
+    setNotice(message)
+    setMonth({ y, m: m - 1 })
+    setSelectedDay(date)
+    load()
+  }
+
   const selected = days.get(selectedDay)
   const today = todayKey()
 
   return (
     <div className="space-y-6">
+      {editing && createPortal(
+        <Suspense fallback={null}>
+          <StockReceivedDateModal batch={editing} onClose={() => setEditing(null)} onSaved={onDateSaved}
+            sameDay={(days.get(dayKeyOf(editing.received_at))?.batches ?? []).filter((b) => b.source !== 'opening')} />
+        </Suspense>,
+        document.body,
+      )}
       {error && <p className="accountant-inventory-error" role="alert">{error}</p>}
 
       {/* 1. At a glance */}
@@ -252,6 +274,7 @@ export default function TafiInventoryOverview({ sessionToken, stockItems = [], o
           </div>
         </div>
 
+        {notice && <p className="accountant-inventory-notice" role="status">{notice}</p>}
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div>
             <div className="grid grid-cols-7 gap-1.5 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -342,6 +365,16 @@ export default function TafiInventoryOverview({ sessionToken, stockItems = [], o
                         {b.reference && <span>DR {b.reference}</span>}
                         <span>{qty(b.quantity_remaining)} left</span>
                       </div>
+                      {canEditDate && b.source !== 'opening' && (
+                        <button
+                          type="button"
+                          onClick={() => { setNotice(''); setEditing(b) }}
+                          aria-label={`Change date of ${b.item_description} ${b.batch_no}`}
+                          className="mt-2 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-brand-700 ring-1 ring-brand-200 hover:bg-brand-50"
+                        >
+                          <Pencil size={13} aria-hidden="true" /> Change date
+                        </button>
+                      )}
                     </li>
                   ))}
                 </ul>
