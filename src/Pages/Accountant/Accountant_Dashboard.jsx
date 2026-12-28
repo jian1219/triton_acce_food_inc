@@ -1,7 +1,7 @@
 import { getWorkspaceProfile } from '../../lib/session'
 import { lazy, Suspense, useState } from 'react'
 import { Navigate } from 'react-router-dom'
-import { Barcode, Boxes, CalendarRange, ClipboardList, Fish, Images, Landmark, LayoutDashboard, Package, Receipt, ReceiptText, ShoppingCart, Wallet } from 'lucide-react'
+import { Barcode, Boxes, CalendarRange, ClipboardList, FileText, Fish, Images, Landmark, LayoutDashboard, Package, Receipt, ReceiptText, ShoppingCart, Wallet } from 'lucide-react'
 import {
 	listAccountantBranchCDJEntries,
 	createAccountantBranchCDJEntry,
@@ -22,6 +22,7 @@ import AccountantBranchCDJ from './Accountant_Branch_cdj'
 import AccountantRefundReplacement from './Accountant_Refund_Replacement'
 import AccountantAPSubsidiaryLedger from './Accountant_AP_Subsidiary_ledger'
 import TafiOverviewAnalytics from '../TAFI_Admin/TAFI_Overview_Analytics'
+const AccountantHoitfRecords = lazy(() => import('./Accountant_Hoitf_Records'))
 const AccountantSales = lazy(() => import('./Accountant_Sales'))
 const TafiTunaConsumption = lazy(() => import('../TAFI_Admin/TAFI_Tuna_Consumption'))
 const TafiRoyaltyFeeBilling = lazy(() => import('../TAFI_Admin/TAFI_Royalty_Fee_Billing'))
@@ -43,6 +44,7 @@ export const navigationGroups = [
 		] },
 		{ id: 'branch-operations', label: 'Branch Operations', items: [
 			page('inventory-log', 'Branch Usage Log', ClipboardList),
+			page('hoitf-records', 'HOITF Records', FileText),
 			page('inventory-transform', 'Inventory Transfer Form Records', ClipboardList)
 		] },
 		{ id: 'stock-records', label: 'Stock Records', items: [
@@ -124,6 +126,7 @@ export default function AccountantDashboard() {
 				)
 			case 'inventory': return <AccountantInventoryInformation sessionToken={sessionToken} />
 			case 'inventory-log': return <AccountantInventoryLog sessionToken={sessionToken} />
+			case 'hoitf-records': return <AccountantHoitfRecords sessionToken={sessionToken} />
 			case 'inventory-transform': return <AccountantInventoryTransferForm sessionToken={sessionToken} />
 			case 'barcode': return <AccountantBarcode sessionToken={sessionToken} />
 			case 'branch-stock-records': return <AccountantBranchStockRecords sessionToken={sessionToken} />
