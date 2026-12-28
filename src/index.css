@@ -45,6 +45,11 @@
   --color-gold-900: #44351a;
 }
 
+/* Tailwind writes gradients as "to top in oklab". Browsers from before 2023 drop the whole gradient,
+   which left white text with no dark background. Plain directions work everywhere. */
+.bg-gradient-to-t { --tw-gradient-position: to top; }
+.bg-gradient-to-br { --tw-gradient-position: to bottom right; }
+
 /* Word files shown in the phone apps' file viewer (FileViewer.jsx). */
 .doc-view { font-size: 0.875rem; line-height: 1.6; overflow-wrap: anywhere; }
 .doc-view > * + * { margin-top: 0.75em; }

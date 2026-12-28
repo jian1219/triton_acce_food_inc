@@ -19,22 +19,22 @@ export function Panel({ title, action, children, className }) {
 
 export function Stat({ label, value, hint, tone = 'slate', onClick }) {
   const tones = {
-    amber: 'from-gold-400 to-gold-500 text-brand-950',
-    dark: 'from-brand-700 to-brand-900 text-white',
-    green: 'from-emerald-500 to-emerald-600 text-white',
-    violet: 'from-violet-500 to-violet-600 text-white',
-    slate: 'from-white to-white text-slate-900 ring-1 ring-slate-200',
+    amber: 'bg-gold-400 text-brand-950',
+    dark: 'bg-brand-800 text-white',
+    green: 'bg-emerald-700 text-white',
+    violet: 'bg-violet-600 text-white',
+    slate: 'bg-white text-slate-900 ring-1 ring-slate-200',
   }
   const Tag = onClick ? 'button' : 'div'
   return (
     <Tag
       type={onClick ? 'button' : undefined}
       onClick={onClick}
-      className={cx('rounded-3xl bg-gradient-to-br p-4 text-left shadow-sm', tones[tone], onClick && 'transition active:scale-[0.98]')}
+      className={cx('flex flex-col justify-start rounded-2xl p-4 text-left', tones[tone], onClick && 'transition active:scale-[0.98]')}
     >
-      <p className="text-xs font-medium opacity-80">{label}</p>
-      <p className="mt-1 text-2xl font-semibold tracking-tight">{value}</p>
-      {hint && <p className="mt-0.5 text-xs opacity-75">{hint}</p>}
+      <p className="text-sm font-medium">{label}</p>
+      <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{value}</p>
+      {hint && <p className="mt-0.5 text-sm">{hint}</p>}
     </Tag>
   )
 }

@@ -115,15 +115,15 @@ function StoreHome({ requests, team, employee, step, onNavigate }) {
       </Panel>
 
       <button type="button" onClick={() => onNavigate('team')}
-        className="flex w-full items-center gap-4 rounded-3xl bg-brand-800 p-4 text-left text-white shadow-sm active:scale-[0.99]">
+        className="flex w-full items-center gap-4 rounded-2xl bg-brand-800 p-4 text-left text-white active:scale-[0.99]">
         <span className="grid size-12 place-items-center rounded-2xl bg-gold-400 text-brand-950"><Users className="size-6" /></span>
         <span className="min-w-0 flex-1">
           <span className="block font-semibold">Today’s attendance</span>
-          <span className="block truncate text-xs text-slate-400">
+          <span className="block text-sm text-brand-100">
             {team.loading ? 'Loading…' : `${counts.present} present · ${counts.late} late · ${counts.absent} absent${counts.leave ? ` · ${counts.leave} on leave or off` : ''}`}
           </span>
         </span>
-        <ChevronRight className="size-5 text-slate-500" />
+        <ChevronRight className="size-5 text-brand-100" />
       </button>
 
       <TabletUnlockCard />
