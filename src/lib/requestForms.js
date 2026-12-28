@@ -1,6 +1,7 @@
 // Printable PDF forms: Cash Advance Form, Leave Application Form and the employee payslip.
 // jsPDF is loaded only when a form is downloaded.
 import { formatDate, leaveTypeLabel } from './workflowApi'
+import { saveBlob } from './nativeApp'
 
 const COMPANY = 'TRITON ACCE FOOD INC.'
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -198,7 +199,7 @@ export async function downloadCashAdvanceForm(form) {
   }[form.status]
   watermark(doc, pending)
 
-  doc.save(`${safeFileName('Cash_Advance', form.ca_no, form.payee)}.pdf`)
+  return saveBlob(doc.output('blob'), `${safeFileName('Cash_Advance', form.ca_no, form.payee)}.pdf`)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -344,7 +345,7 @@ export async function downloadCashAdvanceReceipt(form) {
   doc.text(doc.splitTextToSize(note, width), center, 196, { align: 'center' })
   doc.text(`Generated from the Triton employee app on ${stamp(new Date().toISOString())}.`, center, 204, { align: 'center' })
 
-  doc.save(`${safeFileName('CA_Receipt', form.ca_no, form.payee)}.pdf`)
+  return saveBlob(doc.output('blob'), `${safeFileName('CA_Receipt', form.ca_no, form.payee)}.pdf`)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -758,7 +759,7 @@ export async function downloadLeaveForm(form) {
     : rejected ? `DENIED${form.rejection_reason ? `: ${form.rejection_reason}` : ''}`
       : form.status === 'cancelled' ? 'CANCELLED BY THE EMPLOYEE' : '')
 
-  doc.save(`${safeFileName('Leave', form.employee_name, form.start_date)}.pdf`)
+  return saveBlob(doc.output('blob'), `${safeFileName('Leave', form.employee_name, form.start_date)}.pdf`)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -835,5 +836,5 @@ export async function downloadPayslip({ payslip, employee, branchName, periodLab
   doc.text(`Generated from the Triton employee app on ${stamp(new Date().toISOString())}. Final pay is the amount released by payroll.`, x, y + 5)
   doc.setTextColor(20, 20, 20)
 
-  doc.save(`${safeFileName('Payslip', employee.name, periodLabel)}.pdf`)
+  return saveBlob(doc.output('blob'), `${safeFileName('Payslip', employee.name, periodLabel)}.pdf`)
 }

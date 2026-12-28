@@ -4,6 +4,7 @@ import { useAuth } from '../lib/auth'
 import { supabase } from '../lib/client'
 import useInstallableApp from '../lib/useInstallableApp'
 import { BrandMark } from './ui'
+import { isInstalledApp } from '../lib/nativeApp'
 
 // QR sign-in for the Employee, Branch Admin and Store Manager phone apps and the branch attendance
 // tablet (codes made in Super Admin >
@@ -33,7 +34,7 @@ export const qrCodeFromUrl = () => new URLSearchParams(window.location.search).g
 
 const isIos = () => /iPad|iPhone|iPod/.test(navigator.userAgent)
   || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-const isStandalone = () => window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true
+const isStandalone = isInstalledApp
 
 const dropCodeFromUrl = () => window.history.replaceState(null, '', window.location.pathname)
 

@@ -4,6 +4,7 @@ import { FullScreenLoader, useAuth } from '../lib/auth'
 import SignInForm from './SignInForm'
 import { BrandMark } from './ui'
 import useInstallableApp from '../lib/useInstallableApp'
+import { isNativeApp } from '../lib/nativeApp'
 
 // Shows a device sign-in screen until an allowed account is signed in, then renders children.
 export default function DeviceGate({
@@ -24,9 +25,12 @@ export default function DeviceGate({
       <div className="pointer-events-none absolute -top-40 left-1/2 size-[560px] -translate-x-1/2 rounded-full bg-gold-400/20 blur-3xl" />
       <header className="relative flex items-center justify-between">
         <BrandMark size="sm" />
-        <Link to="/" className="inline-flex items-center gap-1 text-xs text-brand-100/75 hover:text-white">
-          <ArrowLeft className="size-3.5" /> Portal
-        </Link>
+        {/* The store app is only the employee app: no way out to the website's portal. */}
+        {!isNativeApp() && (
+          <Link to="/" className="inline-flex items-center gap-1 text-xs text-brand-100/75 hover:text-white">
+            <ArrowLeft className="size-3.5" /> Portal
+          </Link>
+        )}
       </header>
       <main className="relative mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-10">
         <span className="grid size-16 place-items-center rounded-3xl bg-gold-400 text-brand-950 shadow-xl shadow-gold-600/25">

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Download, FileText, Loader2, X } from 'lucide-react'
 import { cx } from './ui'
+import { saveUrl } from '../lib/nativeApp'
 
 // Full-screen viewer for files attached to memos and announcements in the phone apps, so people
 // can read them without downloading: images, PDFs (drawn page by page with pdf.js), Word .docx
@@ -200,12 +201,7 @@ export default function FileViewer({ file, onClose }) {
   if (!file) return null
   const type = file.contentType || ''
 
-  const download = () => {
-    const link = document.createElement('a')
-    link.href = file.url
-    link.download = file.name
-    link.click()
-  }
+  const download = () => { saveUrl(file.url, file.name).catch(() => {}) }
 
   let body
   if (type.startsWith('image/')) {

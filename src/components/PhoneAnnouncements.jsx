@@ -6,6 +6,7 @@ import { formatDate } from '../lib/workflowApi'
 import { LIVE } from '../lib/liveUpdates'
 import { Panel, useLoad } from '../Pages/Employee_Account/employeeUi'
 import { cx } from './ui'
+import { saveUrl } from '../lib/nativeApp'
 
 // TAFI Admin announcements in the phone apps (Branch Admin, Store Manager, Employee).
 // New ones also arrive as a phone notification (see migration 20261218260000).
@@ -37,13 +38,7 @@ const decode = (file) => {
   return { bytes, url: URL.createObjectURL(new Blob([bytes], { type: file.content_type })) }
 }
 
-const saveFile = (url, name) => {
-  const link = document.createElement('a')
-  link.href = url
-  link.download = name
-  link.click()
-  window.setTimeout(() => URL.revokeObjectURL(url), 60000)
-}
+const saveFile = (url, name) => saveUrl(url, name).finally(() => window.setTimeout(() => URL.revokeObjectURL(url), 60000))
 
 // A file row: tap to view it in the app (images, PDF, Word .docx, Excel .xlsx, text), or use the
 // download button. Older .doc / .xls files can only be downloaded. loadFile returns

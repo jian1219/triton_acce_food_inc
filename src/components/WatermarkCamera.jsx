@@ -5,6 +5,7 @@ import { useConfirm } from '../lib/ConfirmationContext'
 import { LIVE } from '../lib/liveUpdates'
 import { cameraPhotoApi, placeName } from '../lib/cameraPhotoApi'
 import { useLoad } from '../Pages/Employee_Account/employeeUi'
+import { isNativeApp, saveBlob } from '../lib/nativeApp'
 
 /*
   Phone camera with a watermark burned into every photo:
@@ -181,6 +182,7 @@ const fileNameFor = (date) => {
 // Into the phone: the share sheet on iPhone ("Save Image"), a download elsewhere.
 // Call it straight from the tap, before any await, so the browser allows it.
 function saveToPhone(blob, fileName) {
+  if (isNativeApp()) return saveBlob(blob, fileName)
   const file = new File([blob], fileName, { type: 'image/jpeg' })
   if (isIos() && navigator.canShare?.({ files: [file] })) {
     return navigator.share({ files: [file] }).catch((error) => {

@@ -1,4 +1,5 @@
 import { supabase } from './client'
+import { isInstalledApp } from './nativeApp'
 
 // The workspace (role, branch and the server-issued session token) for this browser tab.
 // It lives in sessionStorage, so closing the tab drops it; the Supabase Auth session itself
@@ -85,7 +86,7 @@ const PHONE_APP_PATHS = ['/employee', '/tafi-app', '/branch-app']
 export function isPhoneApp() {
   if (typeof window === 'undefined') return false
   const path = window.location.pathname
-  const installed = window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true
+  const installed = isInstalledApp()
   const phoneScreen = window.matchMedia?.('(max-width: 767px)').matches
   if (PHONE_APP_PATHS.some((p) => path === p || path.startsWith(`${p}/`))) return true
   // /store-manager is the phone app on a phone (or installed), the dashboard on a laptop.

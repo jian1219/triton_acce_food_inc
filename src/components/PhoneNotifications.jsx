@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Bell, BellOff, Send } from 'lucide-react'
 import { supabase } from '../lib/client'
 import { Alert, Button } from './ui'
+import { isInstalledApp, isNativeApp } from '../lib/nativeApp'
 
 // Public half of the push key pair (the private half is only on the server).
 const VAPID_PUBLIC_KEY = 'BE3vqFTSM0oP5rB_3sTPeLpHbt58BW5Dtia9fKgkt0pHZ-B9aeIvyPhhIPtmUpSenu0Z-KFAVf8shesPCvVWAfs'
@@ -10,7 +11,7 @@ const supported = () => typeof window !== 'undefined'
   && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
 
 const isIos = () => typeof navigator !== 'undefined' && /iphone|ipad|ipod/i.test(navigator.userAgent)
-const isInstalled = () => window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true
+const isInstalled = isInstalledApp
 
 function keyBytes(base64) {
   const padded = `${base64}${'='.repeat((4 - (base64.length % 4)) % 4)}`.replace(/-/g, '+').replace(/_/g, '/')
@@ -112,6 +113,14 @@ export default function PhoneNotifications() {
       : { tone: 'green', text: 'Test sent. It should arrive in a few seconds.' })
   }
 
+  if (state === 'unsupported' && isNativeApp()) {
+    return (
+      <p className="text-sm text-slate-600">
+        Notifications are not in the Triton Employee app yet; they come in a later update. Until then, open
+        triton-acce-food-inc.netlify.app/employee in Chrome (Android) to turn them on there.
+      </p>
+    )
+  }
   if (state === 'unsupported') {
     return (
       <p className="text-sm text-slate-600">
