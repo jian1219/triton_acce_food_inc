@@ -11,7 +11,6 @@ import {
 	getOrAssignTafiAdminHoitfNumber,
 	getTafiAdminNextHoitfNumber,
 	listTafiAdminStockRequestPreparationItems,
-	listTafiAdminStockRequestPreparationHistory,
 	listTafiAdminHoitfNumbers,
 	listTafiAdminStockRequests,
 	listTafiAdminStockInventory,
@@ -57,21 +56,10 @@ const getRequestDateKey = (createdAt) => {
 		.map((partType) => parts.find((part) => part.type === partType).value)
 		.join('-')
 }
-const getPreparationHistoryDateKey = (requestDate) => String(requestDate ?? '').slice(0, 10)
 const formatPreparationTotalPrice = (quantity, unitPrice) => {
 	if (unitPrice === null || unitPrice === undefined || unitPrice === '') return '—'
 	const totalPrice = Number(quantity) * Number(unitPrice)
 	return Number.isFinite(totalPrice) ? preparationPriceFormatter.format(totalPrice) : '—'
-}
-const getPreparationItemsTotalPrice = (items) => {
-	let totalPrice = 0
-	for (const item of items) {
-		if (item.unit_price === null || item.unit_price === undefined || item.unit_price === '') return null
-		const lineTotal = Number(item.quantity) * Number(item.unit_price)
-		if (!Number.isFinite(lineTotal)) return null
-		totalPrice += lineTotal
-	}
-	return Number.isFinite(totalPrice) ? totalPrice : null
 }
 
 // One branch + request date waiting for review. Each line: approve (quantity editable) or reject (reason).
@@ -238,15 +226,12 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 	const confirm = useConfirm()
 	const [requests, setRequests] = useState([])
 	const [branchFilter, setBranchFilter] = useState('')
-	const [transformBranchFilter, setTransformBranchFilter] = useState('')
-	const [transformSelectedMonth, setTransformSelectedMonth] = useState('')
 	const [selectedMonth, setSelectedMonth] = useState('')
 	const [activeTab, setActiveTab] = useState('calendar')
 	const [isLoading, setIsLoading] = useState(true)
 	const [preparationId, setPreparationId] = useState('')
 	const [preparationItems, setPreparationItems] = useState([])
 	const [preparationHoitfNumber, setPreparationHoitfNumber] = useState('')
-	const [preparationHistory, setPreparationHistory] = useState([])
 	const [hoitfNumberRows, setHoitfNumberRows] = useState([])
 	const [nextHoitfNumber, setNextHoitfNumber] = useState('')
 	const [hoitfNumberError, setHoitfNumberError] = useState('')
@@ -261,7 +246,6 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 	const [isLoadingHoitfBarcodes, setIsLoadingHoitfBarcodes] = useState(false)
 	const [isSavingHoitfItem, setIsSavingHoitfItem] = useState(false)
 	const [removingHoitfItemId, setRemovingHoitfItemId] = useState('')
-	const [isLoadingPreparationHistory, setIsLoadingPreparationHistory] = useState(true)
 	const [isLoadingPreparationItems, setIsLoadingPreparationItems] = useState(false)
 	const [isAddPreparationItemFormOpen, setIsAddPreparationItemFormOpen] = useState(false)
 	const [isLoadingAddableStockItems, setIsLoadingAddableStockItems] = useState(false)
@@ -315,23 +299,14 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 		let isCurrent = true
 
 		const load = async () => {
-			const [requestResult, historyResult] = await Promise.all([
-				listTafiAdminStockRequests(sessionToken),
-				listTafiAdminStockRequestPreparationHistory(sessionToken)
-			])
+			const requestResult = await listTafiAdminStockRequests(sessionToken)
 			if (!isCurrent) return
 			setIsLoading(false)
-			setIsLoadingPreparationHistory(false)
 			if (requestResult.error) {
 				setErrorMessage(requestResult.error.message)
 			} else {
 				setRequests(withoutHeadOffice(requestResult.data))
 				setErrorMessage('')
-			}
-			if (historyResult.error) {
-				setErrorMessage((current) => current || historyResult.error.message)
-			} else {
-				setPreparationHistory(withoutHeadOffice(historyResult.data))
 			}
 		}
 
@@ -375,13 +350,6 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 		() => [...new Set(requests.map((request) => request.branch_name).filter(Boolean))]
 			.sort((a, b) => a.localeCompare(b)),
 		[requests]
-	)
-	const transformBranches = useMemo(
-		() => [...new Set([
-			...requests.map((request) => request.branch_name),
-			...preparationHistory.map((item) => item.branch_name)
-		].filter(Boolean))].sort((a, b) => a.localeCompare(b)),
-		[preparationHistory, requests]
 	)
 
 	const filteredRequests = useMemo(() => {
@@ -486,32 +454,6 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 			|| first.branchName.localeCompare(second.branchName)
 		)
 	}, [requests])
-	const filteredPreparingDeliveryBatches = useMemo(
-		() => preparingDeliveryBatches.filter((batch) => (
-			batch.branchName === transformBranchFilter
-			&& (!transformSelectedMonth || batch.dateKey.startsWith(transformSelectedMonth))
-		)),
-		[preparingDeliveryBatches, transformBranchFilter, transformSelectedMonth]
-	)
-	const filteredPreparationHistory = useMemo(
-		() => preparationHistory.filter((item) => (
-			item.branch_name === transformBranchFilter
-			&& (!transformSelectedMonth
-				|| getPreparationHistoryDateKey(item.request_date).startsWith(transformSelectedMonth))
-		)),
-		[preparationHistory, transformBranchFilter, transformSelectedMonth]
-	)
-	const preparationHistoryByDate = useMemo(() => {
-		const groups = new Map()
-		filteredPreparationHistory.forEach((item) => {
-			const dateKey = getPreparationHistoryDateKey(item.request_date)
-			if (!groups.has(dateKey)) groups.set(dateKey, [])
-			groups.get(dateKey).push(item)
-		})
-		return [...groups.entries()]
-			.sort(([firstDate], [secondDate]) => secondDate.localeCompare(firstDate))
-			.map(([dateKey, items]) => ({ dateKey, items }))
-	}, [filteredPreparationHistory])
 	const hoitfRecords = useMemo(() => {
 		const records = new Map()
 		hoitfNumberRows.forEach((item) => {
@@ -678,17 +620,6 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 			return error
 		}
 		setPreparationItems(data ?? [])
-		return null
-	}, [sessionToken])
-
-	const loadPreparationHistory = useCallback(async () => {
-		const { data, error } = await listTafiAdminStockRequestPreparationHistory(sessionToken)
-		setIsLoadingPreparationHistory(false)
-		if (error) {
-			setErrorMessage(error.message)
-			return error
-		}
-		setPreparationHistory(withoutHeadOffice(data))
 		return null
 	}, [sessionToken])
 
@@ -1333,12 +1264,10 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 			}
 			: request))
 		const refreshError = await loadRequests()
-		const historyError = await loadPreparationHistory()
 		const hoitfRefreshError = await refreshHoitfNumbering()
 		setActiveTab('deliver')
 		const followUpErrors = [
 			refreshError && `The request list could not be refreshed: ${refreshError.message}`,
-			historyError && `The transform history could not be refreshed: ${historyError.message}`,
 			hoitfRefreshError && `The HOITF number list could not be refreshed: ${hoitfRefreshError.message}`,
 			hoitfDownloadError && `The HOITF PDF could not be downloaded: ${hoitfDownloadError}`
 		].filter(Boolean)
@@ -1383,7 +1312,7 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 	}
 
 	const refreshAfterHoitfEdit = async () => {
-		await Promise.all([refreshHoitfNumbering(), loadRequests(), loadPreparationHistory(), loadHoitfBarcodeOptions()])
+		await Promise.all([refreshHoitfNumbering(), loadRequests(), loadHoitfBarcodeOptions()])
 	}
 
 	const openDirectHoitf = () => {
@@ -2236,156 +2165,10 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 						<p className="accountant-inventory-empty">No HOITF numbers have been assigned yet.</p>
 					)}
 				</section>
-				{!preparationId && (
-					<div className="tafi-stock-inventory-filters tafi-stock-transform-filters">
-						<label>
-							<span>Filter by branch</span>
-							<select
-								value={transformBranchFilter}
-								onChange={(event) => setTransformBranchFilter(event.target.value)}
-							>
-								<option value="" disabled>Select a branch</option>
-								{transformBranches.map((branch) => (
-									<option key={branch} value={branch}>{branch}</option>
-								))}
-							</select>
-						</label>
-						<label className="tafi-stock-request-month-filter">
-							<span>Filter by month</span>
-							<input
-								type="month"
-								value={transformSelectedMonth}
-								onChange={(event) => setTransformSelectedMonth(event.target.value)}
-							/>
-						</label>
-					</div>
-				)}
 				{errorMessage && <p className="accountant-inventory-error" role="alert">{errorMessage}</p>}
 				{notice && <p className="accountant-inventory-notice" role="status">{notice}</p>}
 
-				{!preparationId ? (
-					<>
-						{!transformBranchFilter ? (
-							<p className="accountant-inventory-empty">
-								Select a branch to view its preparations and completed transform records.
-							</p>
-						) : filteredPreparingDeliveryBatches.length ? (
-							<div className="tafi-stock-preparing-orders">
-								<p className="accountant-inventory-empty">
-									Choose a preparation in progress to reopen its scan list.
-								</p>
-								{filteredPreparingDeliveryBatches.map((batch) => (
-									<section
-										className="accountant-inventory-panel tafi-stock-delivery-branch"
-										key={batch.key}
-									>
-										<div className="accountant-inventory-list-heading">
-											<div>
-												<h3>Branch: {batch.branchName}</h3>
-												<p>
-													{requestDateLabelFormatter.format(
-														new Date(`${batch.dateKey}T12:00:00+08:00`)
-													)}
-												</p>
-											</div>
-										</div>
-										<button
-											type="button"
-											className="accountant-inventory-add-toggle"
-											onClick={() => openPreparation(batch.preparationId)}
-											disabled={!batch.preparationId}
-										>
-											Open preparation
-										</button>
-									</section>
-								))}
-							</div>
-						) : preparingDeliveryBatches.length ? (
-							<p className="accountant-inventory-empty">
-								No preparations in progress for {transformBranchFilter}
-								{transformSelectedMonth ? ` in ${transformSelectedMonth}.` : '.'}
-							</p>
-						) : (
-							<p className="accountant-inventory-empty">
-								Start a preparation from the Purchase Order Request Form to open its scan list.
-							</p>
-						)}
-
-						<section className="tafi-stock-preparing-orders">
-							<h3>Completed Inventory Transform Form records</h3>
-							{isLoadingPreparationHistory ? (
-								<p className="accountant-inventory-empty" role="status">
-									Loading transform history...
-								</p>
-							) : !transformBranchFilter ? (
-								<p className="accountant-inventory-empty">
-									Select a branch to view its completed transform records.
-								</p>
-							) : filteredPreparationHistory.length ? (
-								preparationHistoryByDate.map(({ dateKey, items }) => {
-									const date = dateKey ? new Date(`${dateKey}T12:00:00+08:00`) : null
-									const dateLabel = date && !Number.isNaN(date.getTime())
-										? requestDateLabelFormatter.format(date)
-										: 'Date unavailable'
-									const totalPrice = getPreparationItemsTotalPrice(items)
-									return (
-										<div className="tafi-stock-delivery-date-group" key={dateKey || 'date-unavailable'}>
-											<h4 className="tafi-stock-delivery-date-heading">{dateLabel}</h4>
-											<div className="accountant-inventory-table-wrap">
-												<table className="accountant-inventory-table tafi-stock-preparation-items-table">
-													<thead>
-														<tr>
-															<th scope="col">Branch</th>
-															<th scope="col">Stock no.</th>
-															<th scope="col">Category</th>
-															<th scope="col">Item description</th>
-															<th scope="col">Unit of measure</th>
-															<th scope="col">Quantity</th>
-															<th scope="col">Unit price</th>
-															<th scope="col">Total price</th>
-															<th scope="col">Barcode</th>
-														</tr>
-													</thead>
-													<tbody>
-														{items.map((item) => (
-															<tr key={`${item.preparation_id}-${item.barcode}`}>
-																<td>{item.branch_name}</td>
-																<td>{item.stock_no}</td>
-																<td>{item.category || '—'}</td>
-																<td>{item.item_description}</td>
-																<td>{item.unit_of_measure}</td>
-																<td>{item.quantity}</td>
-																<td>{item.unit_price ?? '—'}</td>
-																<td>{formatPreparationTotalPrice(item.quantity, item.unit_price)}</td>
-																<td>{item.barcode}</td>
-															</tr>
-														))}
-													</tbody>
-													<tfoot>
-														<tr>
-															<td colSpan="7"></td>
-															<td>
-																{totalPrice === null
-																	? '—'
-																	: preparationPriceFormatter.format(totalPrice)}
-															</td>
-															<td></td>
-														</tr>
-													</tfoot>
-												</table>
-											</div>
-										</div>
-									)
-								})
-							) : (
-								<p className="accountant-inventory-empty">
-									No completed transform records match {transformBranchFilter}
-									{transformSelectedMonth ? ` in ${transformSelectedMonth}.` : '.'}
-								</p>
-							)}
-						</section>
-					</>
-				) : activePreparationRequests.length ? (
+				{!preparationId ? null : activePreparationRequests.length ? (
 					<>
 						<div className="accountant-inventory-panel tafi-stock-preparation-card">
 							<div className="accountant-inventory-list-heading">

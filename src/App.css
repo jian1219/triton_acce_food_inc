@@ -9829,11 +9829,6 @@ fieldset.employee-emergency-contact-box {
   margin-bottom: 16px;
 }
 
-.tafi-stock-transform-filters {
-  grid-template-columns: minmax(220px, 280px) minmax(180px, 200px);
-  align-items: end;
-}
-
 .accountant-inventory-ref-form {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;

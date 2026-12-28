@@ -1259,20 +1259,6 @@ export async function listTafiAdminStockRequestPreparationItems(sessionToken, pr
   }
 }
 
-export async function listTafiAdminStockRequestPreparationHistory(sessionToken) {
-  try {
-    const supabaseClient = await getSupabaseClient()
-    return await supabaseClient.rpc('tafi_admin_list_stock_request_preparation_history', {
-      p_session_token: sessionToken
-    })
-  } catch (error) {
-    return {
-      data: null,
-      error: error instanceof Error ? error : new Error('Unable to load Inventory Transform Form history.')
-    }
-  }
-}
-
 export async function getTafiAdminNextHoitfNumber(sessionToken) {
   try {
     const supabaseClient = await getSupabaseClient()
