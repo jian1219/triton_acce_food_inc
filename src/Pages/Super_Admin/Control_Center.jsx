@@ -19,6 +19,7 @@ import BulkEmployeeAccounts from './Bulk_Employee_Accounts'
 import LoginQrCodes from './Login_QR_Codes'
 import PhoneAttendance from './Phone_Attendance'
 import ShiftSchedules from './Shift_Schedules'
+import { ShiftUnlockNotice } from './Shift_Lock'
 import ManagerFaceEnroll from './Manager_Face_Enroll'
 import WorkspacePages from './Workspace_Pages'
 import InventoryEditor from './Inventory_Editor'
@@ -99,7 +100,7 @@ const AUDIT_LABEL = {
   branch_updated: 'Branch updated', workspace_page_hidden: 'Workspace page hidden', workspace_page_shown: 'Workspace page shown', account_deleted: 'Account deleted',
   facial_punch_deleted: 'Attendance scan deleted', face_enrollment_requested: 'Face enrollment sent to tablet',
   face_enrollment_cancelled: 'Face enrollment cancelled', face_enrollment_deleted: 'Face enrollment deleted',
-  login_code_created: 'QR sign-in code made', login_code_used: 'Signed in with QR code', login_code_revoked: 'QR sign-in code cancelled', face_enrolled_by_phone: 'Face enrolled with the phone app', camera_photo_deleted: 'Camera photo deleted', tablet_unlocked_by_qr: 'Attendance tablet unlocked by QR', phone_face_attendance: 'Face attendance from phone', phone_face_attendance_set: 'Phone attendance hours changed', attendance_shift_added: 'Shift added', attendance_shift_changed: 'Shift times changed', attendance_shift_removed: 'Shift removed', attendance_shifts_copied: 'Shifts copied to all branches', manager_face_enroll_set: 'Manager face enrollment turned on/off',
+  login_code_created: 'QR sign-in code made', login_code_used: 'Signed in with QR code', login_code_revoked: 'QR sign-in code cancelled', face_enrolled_by_phone: 'Face enrolled with the phone app', camera_photo_deleted: 'Camera photo deleted', tablet_unlocked_by_qr: 'Attendance tablet unlocked by QR', phone_face_attendance: 'Face attendance from phone', phone_face_attendance_set: 'Phone attendance hours changed', attendance_shift_added: 'Shift added', attendance_shift_changed: 'Shift times changed', attendance_shift_removed: 'Shift removed', attendance_shifts_copied: 'Shifts copied to all branches', assigned_shift_changed: 'Assigned shift changed', assigned_shifts_unlocked: 'Assigned shifts unlocked', assigned_shifts_locked: 'Assigned shifts locked', assigned_shifts_unlock_denied: 'Shift unlock not approved', attendance_scan_rules_changed: 'Scan time rules changed', manager_face_enroll_set: 'Manager face enrollment turned on/off',
   inventory_item_updated: 'Inventory item edited', tafi_stock_levels_updated: 'TAFI stock levels edited',
   tafi_barcode_count_corrected: 'TAFI barcode count corrected', tafi_stock_batch_updated: 'TAFI stock batch edited',
   branch_inventory_updated: 'Branch inventory edited',
@@ -885,6 +886,7 @@ export default function ControlCenter() {
         <main className="space-y-5 px-5 py-6 lg:px-8">
           <Alert>{loadError}</Alert>
           <Alert tone="green">{notice}</Alert>
+          {section !== 'shifts' && <ShiftUnlockNotice onOpen={() => setSection('shifts')} />}
 
           {section === 'overview' && (
             <Overview overview={data.overview} accounts={data.accounts} audit={data.audit} onNavigate={setSection} />

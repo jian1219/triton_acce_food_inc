@@ -28,6 +28,7 @@ import {
 import { getBranchEmployees } from './branchEmployees'
 import { isSingleShift, shiftChoices, useBranchShifts } from '../../lib/attendanceShifts'
 import { clockLabel, useAttendanceScanRules } from '../../lib/attendanceScanRules'
+import AssignedShiftLock, { useAssignedShiftLock } from './AssignedShiftLock'
 
 const FACE_CENTER_MAX_YAW = 0.18
 const FACE_SIDE_MIN_YAW = 0.2
@@ -129,6 +130,7 @@ export default function BranchAutomaticFacialAttendance({
   const sessionToken = branchAdmin?.session_token
   const { codes: shiftCodes } = useBranchShifts({ sessionToken })
   const scanRules = useAttendanceScanRules()
+  const shiftLock = useAssignedShiftLock(tabletLayout ? null : sessionToken)
   const lastOutLabel = clockLabel(scanRules.last_out_until)
   const isTafiHeadOffice = branchAdmin?.branch_name?.trim().toLowerCase() === 'tafi - ho'
   const [attendanceDate, setAttendanceDate] = useState(getManilaDateKey)
@@ -229,7 +231,7 @@ export default function BranchAutomaticFacialAttendance({
     }
   }
   const saveAssignedShift = async (employee, shift) => {
-    if (!sessionToken || tabletLayout) return
+    if (!sessionToken || tabletLayout || !shiftLock.unlocked) return
     setSavingShiftCode(employee.id)
     setErrorMessage('')
     setStatusMessage('')
@@ -274,6 +276,7 @@ export default function BranchAutomaticFacialAttendance({
   const todayAttendanceList = (
     <div className="branch-face-today-list">
       <h4>{isViewingPastDate ? `Attendance for ${todayLabel}` : 'Today’s attendance'}</h4>
+      {!tabletLayout && <AssignedShiftLock sessionToken={sessionToken} lock={shiftLock} />}
       {isLoading ? (
         <p>Loading attendance…</p>
       ) : employees.length === 0 ? (
@@ -308,7 +311,7 @@ export default function BranchAutomaticFacialAttendance({
                       <small>{employee.id}</small>
                     </td>
                     <td>
-                      {tabletLayout ? (assignedShifts.get(employee.id) ?? 'Not set') : (
+                      {tabletLayout || !shiftLock.unlocked ? (assignedShifts.get(employee.id) ?? 'Not set') : (
                         <select
                           className="branch-face-shift-select"
                           aria-label={`Assigned shift for ${employee.name}`}
@@ -925,7 +928,7 @@ export default function BranchAutomaticFacialAttendance({
             <p className="branch-face-eyebrow">Employee management</p>
             <h2>Automatic Facial Attendance</h2>
             <p>Scan the required shift IN and OUT times. Attendance updates only after a complete shift pair.</p>
-            <p>Set each employee’s assigned shift in the table so late minutes count from their real shift start, even when they arrive hours late. Without one, the shift is guessed from the first scan time.</p>
+            <p>Late minutes count from each employee’s assigned shift. Without one, the shift is guessed from the first scan time. To change assigned shifts, ask the Super Admin to unlock them.</p>
           </div>
           <label className="branch-face-date">
             <span>Attendance date</span>

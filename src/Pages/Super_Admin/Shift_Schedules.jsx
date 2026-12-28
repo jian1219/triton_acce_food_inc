@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Clock3, Copy, Pencil, Plus, ScanFace, Trash2 } from 'lucide-react'
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, Modal, Select, formatDateTime } from '../../components/ui'
 import { controlApi } from '../../lib/controlApi'
+import ShiftLockCard from './Shift_Lock'
 import { DEFAULT_SCAN_RULES, clockLabel as clock, scanWindows } from '../../lib/attendanceScanRules'
 
 // Super Admin > Shift schedules: the shifts each branch uses for attendance (face scans on the
@@ -358,6 +359,7 @@ export default function ShiftSchedules() {
         {error && <div className="mt-3"><Alert>{error}</Alert></div>}
         {notice && <div className="mt-3"><Alert tone="green">{notice}</Alert></div>}
       </Card>
+      <ShiftLockCard />
       {rules && <ScanRulesCard rules={rules} latestEnd={latestEnd} shifts={allShifts} onSaved={loadRules} />}
       {rows === null ? <Card><p className="p-6 text-sm text-slate-500">Loading…</p></Card>
         : branches.length === 0 ? <Card><EmptyState icon={Clock3} title="No branches yet" /></Card>

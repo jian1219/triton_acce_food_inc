@@ -71,6 +71,9 @@ export const controlApi = {
     }),
   removeBranchShift: (branchId, code) => call('sa_remove_branch_shift', { p_branch_id: branchId, p_code: code }),
   copyBranchShifts: (fromBranchId) => call('sa_copy_branch_shifts', { p_from_branch_id: fromBranchId }),
+  shiftLocks: () => call('sa_list_shift_locks'),
+  setShiftLock: (branchId, hours) => call('sa_set_shift_lock', { p_branch_id: branchId, p_hours: hours }),
+  denyShiftUnlock: (requestId) => call('sa_deny_shift_unlock', { p_request_id: requestId }),
   scanRules: () => call('get_attendance_scan_rules'),
   saveScanRules: ({ inOpens, inCloses, outOpens, breakOutCloses, lastOutUntil }) =>
     call('sa_save_attendance_scan_rules', {
