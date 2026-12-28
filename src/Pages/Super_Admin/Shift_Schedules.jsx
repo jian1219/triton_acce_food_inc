@@ -36,7 +36,7 @@ const rulesForm = (r) => ({
   lastOutUntil: hhmm(r.last_out_until),
 })
 
-function ScanRulesCard({ rules, onSaved, latestEnd }) {
+function ScanRulesCard({ rules, onSaved, latestEnd, shifts }) {
   const [form, setForm] = useState(() => rulesForm(rules))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -124,15 +124,22 @@ function ScanRulesCard({ rules, onSaved, latestEnd }) {
         </Field>
       </div>
       {!problem && (
-        <div className="mt-4 grid gap-3 rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-600 sm:grid-cols-2">
-          <div>
-            <p className="mb-1 font-semibold text-slate-800">Example: 9:00 AM – 2:00 PM | 6:00 PM – 9:00 PM</p>
-            <WindowList shift={{ firstStart: '09:00', firstEnd: '14:00', secondStart: '18:00', secondEnd: '21:00' }} rules={draft} />
-          </div>
-          <div>
-            <p className="mb-1 font-semibold text-slate-800">Example: 1:00 PM – 9:00 PM</p>
-            <WindowList shift={{ firstStart: '13:00', firstEnd: '21:00' }} rules={draft} />
-          </div>
+        <div className="mt-4 rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-600">
+          <p className="mb-2 font-semibold text-slate-800">Face scans allowed for every shift{changed ? ' (with your changes, not saved yet)' : ''}</p>
+          {shifts.length === 0 ? <p>No branch has a shift yet.</p> : (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {shifts.map((shift) => (
+                <div key={shift.code} className="rounded-lg bg-white px-3 py-2 ring-1 ring-slate-100">
+                  <p className="font-semibold text-slate-800">{shift.code}</p>
+                  <p className="mb-1 text-[11px] text-slate-400">{shift.branches.join(', ')}</p>
+                  <WindowList rules={draft} shift={{
+                    firstStart: hhmm(shift.first_start), firstEnd: hhmm(shift.first_end),
+                    secondStart: hhmm(shift.second_start) || null, secondEnd: hhmm(shift.second_end) || null,
+                  }} />
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
       {error && <div className="mt-3"><Alert>{error}</Alert></div>}
@@ -286,6 +293,16 @@ export default function ShiftSchedules() {
     controlApi.scanRules().then((data) => setRules(data?.[0] ?? DEFAULT_SCAN_RULES)).catch((err) => setError(err.message))
   }, [])
   useEffect(loadRules, [loadRules])
+  // Every shift a branch uses, once, with the branches that use it; earliest start first.
+  const allShifts = useMemo(() => {
+    const map = new Map()
+    for (const row of rows ?? []) {
+      if (!row.code) continue
+      if (!map.has(row.code)) map.set(row.code, { ...row, branches: [] })
+      map.get(row.code).branches.push(row.branch_name)
+    }
+    return [...map.values()].sort((a, b) => hhmm(a.first_start).localeCompare(hhmm(b.first_start)) || a.code.localeCompare(b.code))
+  }, [rows])
   const latestEnd = useMemo(() => (rows ?? []).reduce((latest, row) => {
     const end = hhmm(row.second_end || row.first_end)
     return end > latest ? end : latest
@@ -341,7 +358,7 @@ export default function ShiftSchedules() {
         {error && <div className="mt-3"><Alert>{error}</Alert></div>}
         {notice && <div className="mt-3"><Alert tone="green">{notice}</Alert></div>}
       </Card>
-      {rules && <ScanRulesCard rules={rules} latestEnd={latestEnd} onSaved={loadRules} />}
+      {rules && <ScanRulesCard rules={rules} latestEnd={latestEnd} shifts={allShifts} onSaved={loadRules} />}
       {rows === null ? <Card><p className="p-6 text-sm text-slate-500">Loading…</p></Card>
         : branches.length === 0 ? <Card><EmptyState icon={Clock3} title="No branches yet" /></Card>
           : branches.map((branch) => (
