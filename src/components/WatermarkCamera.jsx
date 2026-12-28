@@ -215,6 +215,7 @@ function CameraScreen({ onClose, onGallery }) {
   const fileRef = useRef(null)
   const [facing, setFacing] = useState('environment')
   const [state, setState] = useState('starting')
+  const [restarts, setRestarts] = useState(0)
   const [now, setNow] = useState(() => new Date())
   const [shot, setShot] = useState(null)
   const [saving, setSaving] = useState(false)
@@ -257,7 +258,21 @@ function CameraScreen({ onClose, onGallery }) {
       streamRef.current?.getTracks().forEach((track) => track.stop())
       streamRef.current = null
     }
-  }, [facing])
+  }, [facing, restarts])
+
+  // Phones stop the camera while the app is in the background: start it again on return.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible' || !streamRef.current) return
+      if (streamRef.current.getVideoTracks().some((track) => track.readyState === 'live' && !track.muted)) {
+        videoRef.current?.play().catch(() => {})
+      } else {
+        setRestarts((count) => count + 1)
+      }
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [])
 
   useEffect(() => () => { if (shot) URL.revokeObjectURL(shot.url) }, [shot])
 
@@ -334,11 +349,13 @@ function CameraScreen({ onClose, onGallery }) {
       </div>
 
       <div className="relative min-h-0 flex-1 overflow-hidden">
+        {/* The live view stays in the page while a photo is checked: a new video element would have no
+            camera attached, which left the screen black after Save or Retake. */}
+        <video ref={videoRef} playsInline muted className={cx('size-full object-contain', facing === 'user' && '-scale-x-100', shot && 'invisible')} />
         {shot ? (
-          <img src={shot.url} alt="Photo with watermark" className="size-full object-contain" />
+          <img src={shot.url} alt="Photo with watermark" className="absolute inset-0 size-full object-contain" />
         ) : (
           <>
-            <video ref={videoRef} playsInline muted className={cx('size-full object-contain', facing === 'user' && '-scale-x-100')} />
             {state === 'ready' && (
               <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-4 pb-3 pt-10 [text-shadow:0_1px_3px_rgba(0,0,0,0.7)]">
                 <p className="flex items-baseline gap-2">
