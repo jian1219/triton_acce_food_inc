@@ -1,6 +1,6 @@
-import { CalendarCheck, CircleDollarSign, Home, UserRound, Wallet } from 'lucide-react'
+import { CalendarCheck, CircleDollarSign, Home, Store, UserRound, Wallet } from 'lucide-react'
 import DeviceGate from '../../components/DeviceGate'
-import { Alert, Button, cx } from '../../components/ui'
+import { Alert, BrandMark, Button, cx } from '../../components/ui'
 import { useAuth } from '../../lib/auth'
 import { employeeApi } from '../../lib/workflowApi'
 import useSessionStorageState from '../../lib/useSessionStorageState'
@@ -25,31 +25,16 @@ const TABS = [
 
 const titleCase = (text) => text.toLowerCase().replace(/(^|[\s'-])\p{L}/gu, (letter) => letter.toUpperCase())
 // Records hold "LAST NAME, FIRST NAMES".
-const firstName = (name) => titleCase(((name.split(',')[1] ?? name).trim().split(/\s+/)[0]) || name)
 const initialsOf = (name) => {
   const [last, first] = name.split(',').map((part) => part.trim())
   return (first ? [first, last] : name.split(/\s+/)).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
 }
 
-function Avatar({ name, photo, className }) {
+function Avatar({ name, photo }) {
   return (
-    <span className={cx('grid shrink-0 place-items-center overflow-hidden rounded-full bg-gold-400 font-semibold text-brand-950', className)}>
+    <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-3xl bg-gold-400 text-xl font-bold text-brand-950 ring-4 ring-white/10">
       {photo ? <img src={photo} alt="" className="size-full object-cover" /> : initialsOf(name)}
     </span>
-  )
-}
-
-function Identity({ profile, photo }) {
-  return (
-    <section className="-mx-4 -mt-4 bg-brand-800 px-4 pb-6 pt-2 text-center text-white">
-      <Avatar name={profile.name} photo={photo} className="mx-auto size-24 text-3xl ring-4 ring-white/20" />
-      <p className="mt-3 break-words text-xl font-semibold leading-snug">{titleCase(profile.name)}</p>
-      <p className="mt-0.5 text-sm text-brand-100">{profile.position}</p>
-      <div className="mt-3 flex flex-wrap justify-center gap-2 text-sm">
-        <span className="rounded-full bg-white/10 px-3 py-1">{profile.branch_name}</span>
-        <span className="rounded-full bg-white/10 px-3 py-1">{profile.employee_code}</span>
-      </div>
-    </section>
   )
 }
 
@@ -83,36 +68,32 @@ function EmployeeShell() {
     payslip: <EmployeePayslip profile={data} />,
     cash: <EmployeeCashAdvance profile={data} />,
     leave: <EmployeeLeave profile={data} />,
-    profile: (
-      <div className="space-y-4">
-        <Identity profile={data} photo={photo.data} />
-        <EmployeeProfile profile={data} onSignOut={signOut} notifications />
-      </div>
-    ),
+    profile: <EmployeeProfile profile={data} onSignOut={signOut} notifications />,
   }[current.id]
-  const today = new Date().toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric' })
 
   return (
     <div className="min-h-screen bg-slate-100 pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
-      <header className="sticky top-0 z-30 bg-brand-800 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-white">
-        <div className="mx-auto flex max-w-xl items-center gap-3">
-          {current.id === 'home' ? (
-            <>
-              <button type="button" onClick={() => navigate('profile')} aria-label="My profile" className="shrink-0 rounded-full">
-                <Avatar name={data.name} photo={photo.data} className="size-11 text-base" />
-              </button>
-              <div className="min-w-0 flex-1">
-                <h1 className="truncate text-lg font-semibold leading-tight">Hi, {firstName(data.name)}</h1>
-                <p className="truncate text-sm text-brand-100">{today}</p>
-              </div>
-            </>
-          ) : <h1 className="min-w-0 flex-1 truncate py-2 text-xl font-semibold leading-7">{current.title}</h1>}
-          <CameraButton />
-          <PhoneMenu />
+      {/* Same header as the Store Manager app; the branch is under the name, where long names fit. */}
+      <header className="bg-[linear-gradient(160deg,#0a4a4b_0%,#0b5556_45%,#073a3b_100%)] px-5 pb-8 pt-[max(1.25rem,env(safe-area-inset-top))] text-white">
+        <div className="mx-auto flex max-w-xl items-center justify-between gap-2">
+          <BrandMark size="sm" />
+          <div className="flex min-w-0 items-center gap-2">
+            <CameraButton />
+            <PhoneMenu />
+          </div>
+        </div>
+        <div className="mx-auto mt-6 flex max-w-xl items-center gap-4">
+          <Avatar name={data.name} photo={photo.data} />
+          <div className="min-w-0">
+            <p className="text-xs text-brand-100">{current.id === 'home' ? 'Welcome back,' : current.title}</p>
+            <p className="line-clamp-2 text-xl font-semibold leading-tight">{titleCase(data.name)}</p>
+            <p className="mt-1 truncate text-xs text-brand-100">{data.position} · {data.employee_code}</p>
+            <p className="mt-0.5 flex items-center gap-1.5 text-xs text-brand-100"><Store className="size-3 shrink-0" aria-hidden="true" /> <span className="truncate">{data.branch_name}</span></p>
+          </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-xl px-4 pt-4">{page}</main>
+      <main className="mx-auto -mt-4 max-w-xl px-4">{page}</main>
 
       {/* Bottom tab bar, the same as in the Store Manager app; it clears the phone's home indicator. */}
       <nav className="fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]" aria-label="Employee app">
@@ -146,7 +127,6 @@ export default function EmployeeApp() {
     <DeviceGate
       roles={['employee']}
       icon={UserRound}
-      plain
       title="Triton Employee"
       description="Sign in to see your attendance, payslip, leave and cash advances."
       manifest="/employee.webmanifest"

@@ -5,13 +5,12 @@ import SignInForm from './SignInForm'
 import { BrandMark } from './ui'
 import useInstallableApp from '../lib/useInstallableApp'
 import { isNativeApp } from '../lib/nativeApp'
-import logoImage from '../images/Tafi logo transparent.png'
 
 // Shows a device sign-in screen until an allowed account is signed in, then renders children.
 export default function DeviceGate({
   roles, icon: Icon, title, description, manifest, appTitle, children,
   submitLabel = 'Unlock device', footnote = 'Device accounts are created by the Super Admin.', wrongAccountLabel = 'Sign out and use a device account',
-  belowSignIn = null, plain = false, // plain: the light sign-in page of the Employee app
+  belowSignIn = null,
 }) {
   const { status, workspace } = useAuth()
   useInstallableApp(manifest, '#0a4a4b', appTitle)
@@ -20,27 +19,6 @@ export default function DeviceGate({
   if (status === 'ready' && workspace && roles.includes(workspace.role)) return children(workspace)
 
   const wrongAccount = status === 'ready' && workspace && !roles.includes(workspace.role)
-
-  if (plain) {
-    return (
-      <div className="flex min-h-screen flex-col bg-white px-6 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[var(--bottom-clear)]">
-        <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center">
-          <img src={logoImage} alt="Triton ACCE Food Inc." className="h-24 w-40 self-start object-cover" />
-          <h1 className="mt-4 text-3xl font-semibold tracking-tight text-slate-900">{title}</h1>
-          <p className="mt-2 text-base text-slate-600">{description}</p>
-          <div className="mt-8">
-            {wrongAccount ? <WrongAccount label={wrongAccountLabel} /> : (
-              <>
-                <SignInForm allowedRoles={roles} submitLabel={submitLabel} />
-                {belowSignIn}
-              </>
-            )}
-          </div>
-        </main>
-        <p className="mx-auto mt-8 max-w-sm text-center text-sm text-slate-500">{footnote}</p>
-      </div>
-    )
-  }
 
   return (
     <div className="relative flex min-h-screen flex-col overflow-hidden bg-[linear-gradient(160deg,#0a4a4b_0%,#0b5556_45%,#073a3b_100%)] px-5 pt-8 pb-[var(--bottom-clear)]">

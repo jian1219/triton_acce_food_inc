@@ -2,7 +2,7 @@ import { CalendarCheck, ChevronRight, CircleDollarSign, FileText } from 'lucide-
 import { Badge } from '../../components/ui'
 import { cashAdvanceStatus, employeeApi, formatDate, leaveStatus, leaveTypeLabel, peso, workflowApi } from '../../lib/workflowApi'
 import { getAttendanceDayValue } from '../Branch_admin/branchAttendanceRecords'
-import { Empty, Panel, useLoad } from './employeeUi'
+import { Empty, Panel, Stat, useLoad } from './employeeUi'
 import AnnouncementsPanel from '../../components/PhoneAnnouncements'
 import PhoneFaceAttendance from '../../components/PhoneFaceAttendance'
 import { LIVE } from '../../lib/liveUpdates'
@@ -42,25 +42,13 @@ export default function EmployeeHome({ profile, onNavigate }) {
 
   return (
     <div className="space-y-4">
+      <AnnouncementsPanel preview={1} />
       <PhoneFaceAttendance />
-
-      <section className="grid grid-cols-2 gap-3">
-        {[
-          { id: 'cash', label: 'Cash advance', icon: CircleDollarSign, tone: 'bg-gold-100 text-gold-700', value: loans.loading ? '…' : peso(balance), hint: 'Balance to pay' },
-          {
-            id: 'leave', label: 'Leave credits', icon: CalendarCheck, tone: 'bg-brand-100 text-brand-700',
-            value: leave.loading ? '…' : `${credits} day${credits === 1 ? '' : 's'}`,
-            hint: profile.employment_classification === 'Regular' ? 'Available to use' : 'For Regular employees',
-          },
-        ].map(({ id, label, icon: Icon, tone, value, hint }) => (
-          <button key={id} type="button" onClick={() => onNavigate(id)} className="min-w-0 rounded-2xl bg-white p-4 text-left ring-1 ring-slate-200/80 active:bg-slate-50">
-            <span className={`grid size-10 place-items-center rounded-xl ${tone}`}><Icon className="size-5" aria-hidden="true" /></span>
-            <span className="mt-3 block text-sm text-slate-600">{label}</span>
-            <span className="mt-1 block truncate text-xl font-semibold tracking-tight tabular-nums text-slate-900">{value}</span>
-            <span className="mt-0.5 block text-xs text-slate-500">{hint}</span>
-          </button>
-        ))}
-      </section>
+      <div className="grid grid-cols-2 gap-3">
+        <Stat tone="amber" label="Cash advance" value={loans.loading ? '…' : peso(balance)} hint="balance to pay" onClick={() => onNavigate('cash')} />
+        <Stat tone="dark" label="Leave credits" value={leave.loading ? '…' : `${credits} day${credits === 1 ? '' : 's'}`}
+          hint={profile.employment_classification === 'Regular' ? 'available to use' : 'for Regular employees'} onClick={() => onNavigate('leave')} />
+      </div>
 
       <Panel title="Attendance this month" action={<button type="button" onClick={showDays} className="-my-2 py-2 text-sm font-semibold text-brand-700">View days</button>}>
         {attendance.error ? <p className="text-sm text-rose-600">{attendance.error}</p> : (
@@ -74,8 +62,6 @@ export default function EmployeeHome({ profile, onNavigate }) {
           </dl>
         )}
       </Panel>
-
-      <AnnouncementsPanel preview={1} />
 
       <Panel title="Latest requests">
         {requests.loading ? <p className="text-sm text-slate-500">Loading…</p>

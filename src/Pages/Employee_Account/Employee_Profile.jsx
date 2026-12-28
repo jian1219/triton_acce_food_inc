@@ -66,7 +66,7 @@ export default function EmployeeProfile({ profile, onSignOut, notifications = fa
         </dl>
       </Panel>
 
-      <div id="attendance" className="scroll-mt-20"><EmployeeAttendance /></div>
+      <div id="attendance" className="scroll-mt-4"><EmployeeAttendance /></div>
 
       <Panel title={<Titled icon={UserRound}>Personal information</Titled>}>
         <dl className="divide-y divide-slate-100">
