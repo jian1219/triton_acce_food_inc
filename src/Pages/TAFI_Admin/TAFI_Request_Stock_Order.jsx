@@ -233,7 +233,8 @@ function ReviewBatchCard({ batch, saving, disabled, onSave, downloadingFormat, d
 	)
 }
 
-export default function TafiRequestStockOrder({ sessionToken }) {
+// role: 'super_admin' in the Control Center.
+export default function TafiRequestStockOrder({ sessionToken, role }) {
 	const confirm = useConfirm()
 	const [requests, setRequests] = useState([])
 	const [branchFilter, setBranchFilter] = useState('')
@@ -1784,7 +1785,7 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 								</button>
 							))}
 						</div>
-						<TafiDeliveryCalendar sessionToken={sessionToken} />
+						<TafiDeliveryCalendar sessionToken={sessionToken} canEditDate={role === 'super_admin'} />
 					</>
 				)}
 			</div>

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Pencil } from 'lucide-react'
 import { formatQuantity } from '../lib/stockFlow'
 
 /*
@@ -29,12 +29,14 @@ const SHADES = [
 ]
 const shadeFor = (value, max) => SHADES[Math.min(SHADES.length - 1, Math.floor((value / Math.max(max, 1)) * SHADES.length))]
 
-export default function DeliveryCalendar({ records = [] }) {
+// onEditDate(record): Super Admin only, adds a button to correct the delivery date. openDay: the day to
+// show first ('2026-12-26').
+export default function DeliveryCalendar({ records = [], onEditDate, openDay }) {
   const [month, setMonth] = useState(() => {
-    const [y, m] = todayKey().split('-').map(Number)
+    const [y, m] = (openDay ?? todayKey()).split('-').map(Number)
     return { y, m: m - 1 }
   })
-  const [selectedDay, setSelectedDay] = useState(todayKey)
+  const [selectedDay, setSelectedDay] = useState(() => openDay ?? todayKey())
 
   const days = useMemo(() => {
     const map = new Map()
@@ -175,6 +177,16 @@ export default function DeliveryCalendar({ records = [] }) {
                     <div className="text-xs text-slate-500">
                       HOITF {record.hoitfNumber ?? '—'} · {record.isReceived ? 'Counted by branch' : 'Waiting for branch count'}
                     </div>
+                    {onEditDate && (
+                      <button
+                        type="button"
+                        onClick={() => onEditDate(record)}
+                        aria-label={`Change delivery date of HOITF ${record.hoitfNumber ?? ''}`}
+                        className="mt-2 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-brand-700 ring-1 ring-brand-200 hover:bg-brand-50"
+                      >
+                        <Pencil size={13} aria-hidden="true" /> Change date
+                      </button>
+                    )}
                     <ul className="mt-2 divide-y divide-slate-100 border-t border-slate-100">
                       {record.items.map((item) => (
                         <li key={item.request_id} className="flex items-start justify-between gap-2 py-1.5 text-xs">
