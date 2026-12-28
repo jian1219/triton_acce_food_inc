@@ -12,7 +12,7 @@ import SignatureField from './SignaturePad'
 import { LIVE, useLiveRefresh } from '../lib/liveUpdates'
 
 const ROLE_NAMES = {
-  branch_admin: 'Branch Admin', store_manager: 'Store Manager', tafi_admin: 'TAFI Admin', owner: 'Owner',
+  branch_admin: 'Branch Admin', store_manager: 'Store Manager', tafi_admin: 'TAFI Admin', owner: 'Owner', super_admin: 'Super Admin',
 }
 
 const NO_MANAGERS = { ids: new Set(), me: null }
@@ -308,7 +308,7 @@ function RequestCard({ kind, request, role, showBranch, onAction, managers }) {
   - kinds: which request types to show (Owner only decides leave, but can see both)
 */
 export default function RequestsBoard({ role, kinds = ['cash_advance', 'leave'], intro }) {
-  const showBranch = role === 'tafi_admin' || role === 'owner'
+  const showBranch = ['tafi_admin', 'owner', 'super_admin'].includes(role)
   const wantCashAdvance = kinds.includes('cash_advance')
   const wantLeave = kinds.includes('leave')
   const [kind, setKind] = useState('action')

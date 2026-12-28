@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Activity, BadgeCheck, ChevronDown, Building2, Calculator, Camera, Check, Clock3, Copy, Crown, History, IdCard, KeyRound, LayoutDashboard, LogOut,
-  Menu, MonitorSmartphone, Package, PanelLeft, Smartphone, Pencil, Plus, Power, QrCode, RefreshCw, ScanBarcode, ScanFace, Search, ShieldCheck, Store, UserCheck, Images,
+  Menu, MonitorSmartphone, PanelLeft, Smartphone, Pencil, Plus, Power, QrCode, RefreshCw, ScanBarcode, ScanFace, Search, ShieldCheck, Store, UserCheck, Images,
   Trash2, UserRound, Users, Wand2, X,
 } from 'lucide-react'
 import {
@@ -20,6 +20,7 @@ import LoginQrCodes from './Login_QR_Codes'
 import PhoneAttendance from './Phone_Attendance'
 import ShiftSchedules from './Shift_Schedules'
 import { ShiftUnlockNotice } from './Shift_Lock'
+import { TafiSection, TafiSideNav, isTafiSection, tafiSideTitle } from './Tafi_Side'
 import ManagerFaceEnroll from './Manager_Face_Enroll'
 import WorkspacePages from './Workspace_Pages'
 import InventoryEditor from './Inventory_Editor'
@@ -58,12 +59,6 @@ const NAV_GROUPS = [
     items: [
       { id: 'branches', label: 'Branches', icon: Store },
       { id: 'devices', label: 'Devices', icon: MonitorSmartphone },
-    ],
-  },
-  {
-    id: 'inventory', label: 'Inventory', icon: Package,
-    items: [
-      { id: 'inventory-editor', label: 'Inventory editor', icon: Package },
     ],
   },
   {
@@ -677,6 +672,18 @@ export default function ControlCenter() {
   const { workspace, signOut } = useAuth()
   const [section, setSection] = useState(() => window.sessionStorage.getItem('triton-control-section') || 'overview')
   const [navOpen, setNavOpen] = useState(false)
+  const [tafiOpen, setTafiOpen] = useState(false) // the right menu's drawer on smaller screens
+  const [tafiFolded, setTafiFolded] = useState(() => window.localStorage.getItem('triton-control-tafi-folded') === '1')
+  const [tafiRefresh, setTafiRefresh] = useState(0)
+  const foldTafi = (folded) => {
+    window.localStorage.setItem('triton-control-tafi-folded', folded ? '1' : '0')
+    setTafiFolded(folded)
+  }
+  const openTafiPage = (id) => {
+    setSection(id)
+    setTafiOpen(false)
+    window.scrollTo({ top: 0 })
+  }
   // Folded-open sidebar groups: the current page's group starts open.
   const [openGroups, setOpenGroups] = useState(() => new Set([groupOf(section)].filter(Boolean)))
   const toggleGroup = (id) => setOpenGroups((current) => {
@@ -791,13 +798,14 @@ export default function ControlCenter() {
     }),
   }
 
-  const title = NAV.find((n) => n.id === section)?.label
+  const onTafiPage = isTafiSection(section)
+  const title = NAV.find((n) => n.id === section)?.label ?? tafiSideTitle(section)
 
   return (
     <div className="min-h-screen bg-slate-100/70">
       {/* Sidebar */}
       <aside className={cx(
-        'fixed inset-y-0 left-0 z-40 flex w-72 flex-col bg-slate-950 px-4 pb-4 pt-6 transition-transform lg:translate-x-0',
+        'fixed inset-y-0 left-0 z-40 flex w-72 flex-col bg-slate-950 px-4 pb-4 pt-6 transition-transform lg:z-30 lg:w-64 lg:translate-x-0',
         navOpen ? 'translate-x-0' : '-translate-x-full',
       )}>
         <div className="flex items-center justify-between px-2">
@@ -868,22 +876,27 @@ export default function ControlCenter() {
       </aside>
       {navOpen && <div className="fixed inset-0 z-30 bg-slate-950/40 lg:hidden" onClick={() => setNavOpen(false)} />}
 
+      <TafiSideNav section={section} onSelect={openTafiPage} open={tafiOpen} onClose={() => setTafiOpen(false)} collapsed={tafiFolded} onCollapse={foldTafi} />
+
       {/* Main */}
-      <div className="lg:pl-72">
+      <div className={cx('lg:pl-64', tafiFolded ? 'xl:pr-16' : 'xl:pr-64')}>
         <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-slate-200/80 bg-white/80 px-5 py-4 backdrop-blur lg:px-8">
           <button type="button" className="rounded-lg p-1.5 text-slate-600 lg:hidden" onClick={() => setNavOpen(true)} aria-label="Open menu"><Menu className="size-5" /></button>
-          <div className="flex-1">
-            <h1 className="text-lg font-semibold tracking-tight text-slate-900">{title}</h1>
-            <p className="text-xs text-slate-500">Super Admin · Triton ACCE Food Inc.</p>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-lg font-semibold tracking-tight text-slate-900">{title}</h1>
+            <p className="text-xs text-slate-500">{onTafiPage ? 'TAFI Admin page, opened by the Super Admin' : 'Super Admin · Triton ACCE Food Inc.'}</p>
           </div>
-          <Button tone="subtle" icon={RefreshCw} onClick={load} loading={loading} className="hidden sm:inline-flex">Refresh</Button>
+          <Button tone="subtle" icon={RefreshCw} onClick={onTafiPage ? () => setTafiRefresh((count) => count + 1) : load} loading={loading} className="hidden sm:inline-flex">Refresh</Button>
           {section === 'accounts' && <Button tone="subtle" icon={Users} onClick={() => setBulkOpen(true)} className="hidden sm:inline-flex">Add many employees</Button>}
           {section === 'accounts' && <Button tone="subtle" icon={IdCard} onClick={() => setAccountModal({ mode: 'create', presetRole: 'employee' })} className="hidden sm:inline-flex">Add employee</Button>}
           {section === 'accounts' && <Button icon={Plus} onClick={() => setAccountModal({ mode: 'create' })}>Add person</Button>}
           {section === 'branches' && <Button icon={Plus} onClick={() => setBranchModal({ branch: null })}>Add branch</Button>}
+          <button type="button" className="inline-flex items-center gap-2 rounded-xl bg-brand-800 px-3 py-2.5 text-sm font-semibold text-white xl:hidden" onClick={() => setTafiOpen(true)}>
+            <Building2 className="size-4 text-gold-300" aria-hidden="true" /> TAFI
+          </button>
         </header>
 
-        <main className="space-y-5 px-5 py-6 lg:px-8">
+        <main className={cx('min-w-0 space-y-5 px-5 py-6', !onTafiPage && 'lg:px-8')}>
           <Alert>{loadError}</Alert>
           <Alert tone="green">{notice}</Alert>
           {section !== 'shifts' && <ShiftUnlockNotice onOpen={() => setSection('shifts')} />}
@@ -977,6 +990,7 @@ export default function ControlCenter() {
           {section === 'manager-enroll' && <ManagerFaceEnroll />}
           {section === 'workspace-pages' && <WorkspacePages />}
           {section === 'inventory-editor' && <InventoryEditor />}
+          {onTafiPage && <TafiSection key={tafiRefresh} section={section} onSelect={openTafiPage} />}
           {section === 'qr' && <LoginQrCodes accounts={data.accounts} employees={data.employees} branches={data.branches} />}
 
           {section === 'sessions' && (

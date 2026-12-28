@@ -10,6 +10,8 @@ async function call(fn, args) {
 
 export const controlApi = {
   overview: () => call('sa_overview'),
+  // A TAFI Admin session of the Super Admin's own, for the TAFI pages: { session_token, expires_at }.
+  openTafiSession: () => call('sa_open_tafi_session', { p_user_agent: navigator.userAgent }),
   listAccounts: () => call('sa_list_accounts'),
   createAccount: ({ role, fullName, email, password, branchId, employeeId }) =>
     call('sa_create_account', {
