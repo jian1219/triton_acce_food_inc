@@ -16,6 +16,10 @@ import { LIVE, useLiveRefresh } from '../../lib/liveUpdates'
 
 const SCAN_COOLDOWN_MS = 60_000 // the same person is not scanned twice within a minute
 const ERROR_COOLDOWN_MS = 20_000
+
+// The database writes scan windows as '2026-12-28 10:45:00'; show them as '10:45 AM'.
+const friendlyError = (message) => String(message ?? '').replace(/\d{4}-\d{2}-\d{2} (\d{2}):(\d{2})(:\d{2}(\.\d+)?)?/g, (_, h, m) =>
+  new Intl.DateTimeFormat('en-PH', { hour: 'numeric', minute: '2-digit' }).format(new Date(2000, 0, 1, Number(h), Number(m))))
 const MIN_FACE_WIDTH = 0.16 // face must fill this much of the frame (walking past far away is ignored)
 // Accuracy: only match a face turned at most this much from the camera (side views match poorly),
 // and only save after this many frames in a row agree. Those frames are then averaged into one
@@ -327,7 +331,7 @@ function AttendanceKiosk({ workspace }) {
   const [request, setRequest] = useState(null) // enrollment sent by TAFI Admin
   const enrollAbort = useRef(null)
 
-  const cooldown = useRef(new Map())
+  const cooldown = useRef(new Map()) // employee code → { until, refused: the reason a scan was not recorded }
   const busyRef = useRef(false)
   const lastMatch = useRef({ code: null, count: 0, misses: 0, embeddings: [] })
 
@@ -464,7 +468,7 @@ function AttendanceKiosk({ workspace }) {
       if (photo && !['already_recorded', 'invalid'].includes(outcome)) {
         tabletApi.savePunchPhoto(token, code, photo, match?.similarity).catch(() => {})
       }
-      cooldown.current.set(code, Date.now() + SCAN_COOLDOWN_MS)
+      cooldown.current.set(code, { until: Date.now() + SCAN_COOLDOWN_MS, refused: '' })
       const text = RESULT_TEXT[outcome] ?? { title: 'Saved', tone: 'green' }
       let after = null
       try {
@@ -491,9 +495,9 @@ function AttendanceKiosk({ workspace }) {
       }
     } catch (error) {
       if (SESSION_ERROR.test(error.message) && recoverSession()) return
-      cooldown.current.set(code, Date.now() + ERROR_COOLDOWN_MS)
+      cooldown.current.set(code, { until: Date.now() + ERROR_COOLDOWN_MS, refused: friendlyError(error.message) })
       if (settings.sound) beep('error')
-      setResult({ tone: 'red', title: 'Not recorded', name, note: error.message })
+      setResult({ tone: 'red', title: 'Not recorded', name, note: friendlyError(error.message) })
     } finally {
       busyRef.current = false
       setBusy(false)
@@ -580,9 +584,10 @@ function AttendanceKiosk({ workspace }) {
           if (!match) {
             lastMatch.current = { code: null, count: 0, misses: lastMatch.current.misses + 1, embeddings: [] }
             setHint(lastMatch.current.misses >= 4 ? 'Face not recognized — ask the manager to enroll you' : 'Hold still…')
-          } else if ((cooldown.current.get(match.employeeCode) ?? 0) > Date.now()) {
+          } else if ((cooldown.current.get(match.employeeCode)?.until ?? 0) > Date.now()) {
             const name = rosterByCode.get(match.employeeCode)?.employee_name ?? ''
-            setHint(`${name} — already scanned just now`)
+            const { refused } = cooldown.current.get(match.employeeCode)
+            setHint(refused ? `${name} — not recorded: ${refused}` : `${name} — already scanned just now`)
           } else {
             const same = lastMatch.current.code === match.employeeCode
             const embeddings = [...(same ? lastMatch.current.embeddings : []), frame.embedding]
