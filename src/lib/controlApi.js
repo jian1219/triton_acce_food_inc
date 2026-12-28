@@ -12,6 +12,8 @@ export const controlApi = {
   overview: () => call('sa_overview'),
   // A TAFI Admin session of the Super Admin's own, for the TAFI pages: { session_token, expires_at }.
   openTafiSession: () => call('sa_open_tafi_session', { p_user_agent: navigator.userAgent }),
+  // The branch's own Request Stock page (migration 20261228250000_super_admin_branch_request_stock).
+  openBranchStockSession: (branchId) => call('sa_open_branch_stock_session', { p_branch_id: branchId, p_user_agent: navigator.userAgent }),
   listAccounts: () => call('sa_list_accounts'),
   createAccount: ({ role, fullName, email, password, branchId, employeeId }) =>
     call('sa_create_account', {

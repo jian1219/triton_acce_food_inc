@@ -20,7 +20,7 @@ import LoginQrCodes from './Login_QR_Codes'
 import PhoneAttendance from './Phone_Attendance'
 import ShiftSchedules from './Shift_Schedules'
 import { ShiftUnlockNotice } from './Shift_Lock'
-import { TafiSection, TafiSideNav, isTafiSection, tafiSideTitle } from './Tafi_Side'
+import { BranchSection, TafiSection, TafiSideNav, isBranchSection, isTafiSection, tafiSideTitle } from './Tafi_Side'
 import ManagerFaceEnroll from './Manager_Face_Enroll'
 import WorkspacePages from './Workspace_Pages'
 import InventoryEditor from './Inventory_Editor'
@@ -93,7 +93,7 @@ const AUDIT_LABEL = {
   account_disabled: 'Account disabled', account_enabled: 'Account enabled', password_reset: 'Password reset',
   password_changed: 'Password changed', sessions_revoked: 'Signed out everywhere', branch_created: 'Branch created',
   branch_updated: 'Branch updated', workspace_page_hidden: 'Workspace page hidden', workspace_page_shown: 'Workspace page shown', account_deleted: 'Account deleted',
-  facial_punch_deleted: 'Attendance scan deleted', employee_timed_out: 'Employee timed out by Super Admin', day_shift_changed: 'Shift of a day changed', delivery_date_changed: 'Delivery date changed', face_enrollment_requested: 'Face enrollment sent to tablet',
+  facial_punch_deleted: 'Attendance scan deleted', employee_timed_out: 'Employee timed out by Super Admin', day_shift_changed: 'Shift of a day changed', branch_stock_requested: 'Stock requested for a branch', branch_delivery_confirmed: 'Delivery confirmed for a branch', delivery_date_changed: 'Delivery date changed', face_enrollment_requested: 'Face enrollment sent to tablet',
   face_enrollment_cancelled: 'Face enrollment cancelled', face_enrollment_deleted: 'Face enrollment deleted',
   login_code_created: 'QR sign-in code made', login_code_used: 'Signed in with QR code', login_code_revoked: 'QR sign-in code cancelled', face_enrolled_by_phone: 'Face enrolled with the phone app', camera_photo_deleted: 'Camera photo deleted', tablet_unlocked_by_qr: 'Attendance tablet unlocked by QR', phone_face_attendance: 'Face attendance from phone', phone_face_attendance_set: 'Phone attendance hours changed', attendance_shift_added: 'Shift added', attendance_shift_changed: 'Shift times changed', attendance_shift_removed: 'Shift removed', attendance_shifts_copied: 'Shifts copied to all branches', assigned_shift_changed: 'Assigned shift changed', assigned_shifts_unlocked: 'Assigned shifts unlocked', assigned_shifts_locked: 'Assigned shifts locked', assigned_shifts_unlock_denied: 'Shift unlock not approved', attendance_scan_rules_changed: 'Scan time rules changed', manager_face_enroll_set: 'Manager face enrollment turned on/off',
   inventory_item_updated: 'Inventory item edited', tafi_stock_levels_updated: 'TAFI stock levels edited',
@@ -801,6 +801,8 @@ export default function ControlCenter() {
   }
 
   const onTafiPage = isTafiSection(section)
+  const onBranchPage = isBranchSection(section)
+  const onSidePage = onTafiPage || onBranchPage
   const title = NAV.find((n) => n.id === section)?.label ?? tafiSideTitle(section)
 
   return (
@@ -893,9 +895,9 @@ export default function ControlCenter() {
           <button type="button" className="rounded-lg p-1.5 text-slate-600 lg:hidden" onClick={() => setNavOpen(true)} aria-label="Open menu"><Menu className="size-5" /></button>
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-lg font-semibold tracking-tight text-slate-900">{title}</h1>
-            <p className="text-xs text-slate-500">{onTafiPage ? 'TAFI Admin page, opened by the Super Admin' : 'Super Admin · Triton ACCE Food Inc.'}</p>
+            <p className="text-xs text-slate-500">{onTafiPage ? 'TAFI Admin page, opened by the Super Admin' : onBranchPage ? 'Branch Admin page, opened by the Super Admin' : 'Super Admin · Triton ACCE Food Inc.'}</p>
           </div>
-          <Button tone="subtle" icon={RefreshCw} onClick={onTafiPage ? () => setTafiRefresh((count) => count + 1) : load} loading={loading} className="hidden sm:inline-flex">Refresh</Button>
+          <Button tone="subtle" icon={RefreshCw} onClick={onSidePage ? () => setTafiRefresh((count) => count + 1) : load} loading={loading} className="hidden sm:inline-flex">Refresh</Button>
           {section === 'accounts' && <Button tone="subtle" icon={Users} onClick={() => setBulkOpen(true)} className="hidden sm:inline-flex">Add many employees</Button>}
           {section === 'accounts' && <Button tone="subtle" icon={IdCard} onClick={() => setAccountModal({ mode: 'create', presetRole: 'employee' })} className="hidden sm:inline-flex">Add employee</Button>}
           {section === 'accounts' && <Button icon={Plus} onClick={() => setAccountModal({ mode: 'create' })}>Add person</Button>}
@@ -905,7 +907,7 @@ export default function ControlCenter() {
           </button>
         </header>
 
-        <main className={cx('min-w-0 space-y-5 px-5 py-6', !onTafiPage && 'lg:px-8')}>
+        <main className={cx('min-w-0 space-y-5 px-5 py-6', !onSidePage && 'lg:px-8')}>
           <Alert>{loadError}</Alert>
           <Alert tone="green">{notice}</Alert>
           {section !== 'shifts' && <ShiftUnlockNotice onOpen={() => setSection('shifts')} />}
@@ -999,6 +1001,7 @@ export default function ControlCenter() {
           {section === 'manager-enroll' && <ManagerFaceEnroll />}
           {section === 'workspace-pages' && <WorkspacePages />}
           {section === 'inventory-editor' && <InventoryEditor />}
+          {onBranchPage && <BranchSection key={tafiRefresh} />}
           {onTafiPage && <TafiSection key={tafiRefresh} section={section} onSelect={openTafiPage} />}
           {section === 'qr' && <LoginQrCodes accounts={data.accounts} employees={data.employees} branches={data.branches} />}
 

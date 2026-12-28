@@ -1,26 +1,35 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
-import { Building2, ChevronDown, PackageCheck, Search, X } from 'lucide-react'
-import { Alert, Button, cx } from '../../components/ui'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { Building2, ChevronDown, ClipboardList, PackageCheck, Search, Store, X } from 'lucide-react'
+import { Alert, Button, Field, Select, cx } from '../../components/ui'
 import { useWorkspaceTheme } from '../../components/WorkspaceShell'
 import { controlApi } from '../../lib/controlApi'
 import { navigationGroups, overviewPage } from '../TAFI_Admin/tafiNavigation'
 
 // The Control Center's right side: every TAFI Admin page, with Inventory first (and the Super
-// Admin's own Inventory editor in it). Migration 20261228210000_super_admin_tafi_pages.
+// Admin's own Inventory editor in it), and the Branch Admin pages the Super Admin works in.
+// Migrations 20261228210000_super_admin_tafi_pages, 20261228250000_super_admin_branch_request_stock.
 
 const TafiPage = lazy(() => import('../TAFI_Admin/TafiPages'))
+const BranchRequestStock = lazy(() => import('../Branch_admin/Branch_Request_Stock'))
 
-// Control Center section names: TAFI pages start with "tafi:".
+// Control Center section names: TAFI pages start with "tafi:", Branch Admin pages with "branch:".
 const PREFIX = 'tafi:'
 export const isTafiSection = (section) => section.startsWith(PREFIX)
+export const isBranchSection = (section) => section.startsWith('branch:')
+const BRANCH_GROUP = {
+  id: 'branch-admin', label: 'Branch Admin', icon: Store,
+  items: [{ id: 'branch:request-stock', label: 'Request Stock', icon: ClipboardList }],
+}
 const INVENTORY_EDITOR = { id: 'inventory-editor', label: 'Inventory editor', icon: PackageCheck }
 const toItem = (item) => ({ id: PREFIX + item.id, label: item.label, icon: item.icon })
-const GROUPS = [...navigationGroups]
+const TAFI_GROUPS = [...navigationGroups]
   .sort((a, b) => Number(b.id === 'inventory') - Number(a.id === 'inventory'))
   .map((group) => ({
     id: group.id, label: group.label, icon: group.icon,
     items: [...(group.id === 'inventory' ? [INVENTORY_EDITOR] : []), ...group.items.map(toItem)],
   }))
+// Inventory first, then Branch Admin, then the rest of TAFI.
+const GROUPS = [TAFI_GROUPS[0], BRANCH_GROUP, ...TAFI_GROUPS.slice(1)]
 const OVERVIEW = { ...toItem(overviewPage), label: 'TAFI Overview' }
 const ITEMS = [OVERVIEW, ...GROUPS.flatMap((group) => group.items)]
 const groupOf = (section) => GROUPS.find((group) => group.items.some((item) => item.id === section))?.id
@@ -71,10 +80,10 @@ export function TafiSideNav({ section, onSelect, open, onClose }) {
         </div>
         <label className="relative mx-4 mb-3 block">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-brand-100" aria-hidden="true" />
-          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find a TAFI page" aria-label="Find a TAFI page"
+          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find a page" aria-label="Find a page"
             className="block w-full rounded-xl border-0 bg-white/10 py-2 pl-9 pr-3 text-sm text-white placeholder:text-brand-100 focus:outline-none focus:ring-2 focus:ring-gold-400" />
         </label>
-        <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 pb-6 [scrollbar-width:thin]" aria-label="TAFI Admin pages">
+        <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 pb-6 [scrollbar-width:thin]" aria-label="TAFI Admin and Branch Admin pages">
           {term ? (
             found.length ? found.map((item) => <NavItem key={item.id} item={item} active={section === item.id} onSelect={select} />)
               : <p className="px-3 py-2 text-sm text-brand-100">No page matches.</p>
@@ -108,17 +117,16 @@ export function TafiSideNav({ section, onSelect, open, onClose }) {
   )
 }
 
-// A TAFI page in the middle of the Control Center.
-export function TafiSection({ section, onSelect }) {
+// The session the pages work with: opened with `open`, and again before it runs out.
+function useSideSession(open) {
   const [session, setSession] = useState(null)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
 
-  // Opened once, and again before it runs out.
   useEffect(() => {
     let active = true
     let timer
-    controlApi.openTafiSession()
+    open()
       .then((data) => {
         if (!active) return
         setSession((current) => (current?.session_token === data.session_token ? current : data))
@@ -127,7 +135,14 @@ export function TafiSection({ section, onSelect }) {
       })
       .catch((err) => active && setError(err.message))
     return () => { active = false; window.clearTimeout(timer) }
-  }, [attempt])
+  }, [open, attempt])
+
+  return { session, error, retry: () => { setError(''); setAttempt((count) => count + 1) } }
+}
+
+// A TAFI page in the middle of the Control Center.
+export function TafiSection({ section, onSelect }) {
+  const { session, error, retry } = useSideSession(controlApi.openTafiSession)
 
   // The TAFI pages' own colours (styles/workspace-theme.css), only while one is open.
   useWorkspaceTheme()
@@ -136,7 +151,7 @@ export function TafiSection({ section, onSelect }) {
     return (
       <div className="space-y-3">
         <Alert>The TAFI pages could not be opened: {error}</Alert>
-        <Button onClick={() => { setError(''); setAttempt((count) => count + 1) }}>Try again</Button>
+        <Button onClick={retry}>Try again</Button>
       </div>
     )
   }
@@ -146,6 +161,65 @@ export function TafiSection({ section, onSelect }) {
       <Suspense fallback={<p className="text-sm text-slate-500" role="status">Loading…</p>}>
         <TafiPage page={section.slice(PREFIX.length)} sessionToken={session.session_token} role="super_admin" onNavigate={(id) => onSelect(PREFIX + id)} />
       </Suspense>
+    </div>
+  )
+}
+
+function BranchStock({ branchId }) {
+  const open = useCallback(() => controlApi.openBranchStockSession(branchId), [branchId])
+  const { session, error, retry } = useSideSession(open)
+  if (error && !session) {
+    return (
+      <div className="space-y-3">
+        <Alert>The branch's page could not be opened: {error}</Alert>
+        <Button onClick={retry}>Try again</Button>
+      </div>
+    )
+  }
+  if (!session) return <p className="text-sm text-slate-500" role="status">Opening the branch's page…</p>
+  return (
+    <Suspense fallback={<p className="text-sm text-slate-500" role="status">Loading…</p>}>
+      <BranchRequestStock branchName={session.branch_name} branchAdmin={session} />
+    </Suspense>
+  )
+}
+
+// A Branch Admin page in the middle of the Control Center, for the branch chosen at the top.
+const BRANCH_KEY = 'triton-control-branch'
+export function BranchSection() {
+  const [branches, setBranches] = useState(null)
+  const [error, setError] = useState('')
+  const [branchId, setBranchId] = useState(() => window.localStorage.getItem(BRANCH_KEY) ?? '')
+
+  useEffect(() => {
+    let active = true
+    controlApi.listBranches()
+      .then((data) => active && setBranches(data ?? []))
+      .catch((err) => active && setError(err.message))
+    return () => { active = false }
+  }, [])
+
+  useWorkspaceTheme()
+
+  if (error) return <Alert>The branches could not be loaded: {error}</Alert>
+  if (!branches) return <p className="text-sm text-slate-500" role="status">Loading the branches…</p>
+  const branch = branches.find((row) => row.branch_id === branchId)
+  return (
+    <div className="space-y-4">
+      <div className="max-w-sm">
+        <Field label="Branch" htmlFor="side-branch">
+          <Select id="side-branch" value={branch ? branchId : ''} onChange={(event) => { setBranchId(event.target.value); window.localStorage.setItem(BRANCH_KEY, event.target.value) }}>
+            <option value="" disabled>Choose a branch</option>
+            {branches.map((row) => <option key={row.branch_id} value={row.branch_id}>{row.branch_name}</option>)}
+          </Select>
+        </Field>
+      </div>
+      {branch ? (
+        <>
+          <Alert tone="amber">You are working for {branch.branch_name}. A request you send goes to TAFI Admin as this branch's request, and a delivery you confirm goes into this branch's inventory.</Alert>
+          <div className="ws-page tab-content min-w-0"><BranchStock key={branchId} branchId={branchId} /></div>
+        </>
+      ) : <p className="text-sm text-slate-500">Choose a branch to see its stock requests and deliveries.</p>}
     </div>
   )
 }

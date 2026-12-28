@@ -9208,6 +9208,7 @@ fieldset.employee-emergency-contact-box {
 
 .accountant-inventory-tabs {
   display: flex;
+  flex-wrap: wrap;
   border-bottom: 1px solid #e2e8f0;
 }
 
