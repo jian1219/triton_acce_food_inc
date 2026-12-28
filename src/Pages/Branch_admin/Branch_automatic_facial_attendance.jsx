@@ -28,6 +28,7 @@ import {
 } from '../../lib/localFaceRecognition'
 import { getBranchEmployees } from './branchEmployees'
 import { isSingleShift, shiftChoices, useBranchShifts } from '../../lib/attendanceShifts'
+import { clockLabel, useAttendanceScanRules } from '../../lib/attendanceScanRules'
 
 const FACE_CENTER_MAX_YAW = 0.18
 const FACE_SIDE_MIN_YAW = 0.2
@@ -44,12 +45,13 @@ const nextFacialScanLabels = {
   SELECT_SHIFT: 'Shift not selected'
 }
 
-function getNextFacialScanLabel(progress) {
+// lastOut: the last time out of the day (Super Admin > Shift schedules > Scan time rules), '11:30 PM'.
+function getNextFacialScanLabel(progress, lastOut) {
   if (isSingleShift(progress?.shift) && progress.next_action === 'OUT_SHIFT_1') {
-    return 'Next: OUT by 11:30 PM'
+    return `Next: OUT by ${lastOut}`
   }
   if (progress?.shift && progress.next_action === 'OUT_SHIFT_2') {
-    return 'Next: OUT for shift 2 by 11:30 PM'
+    return `Next: OUT for shift 2 by ${lastOut}`
   }
   return nextFacialScanLabels[progress?.next_action] ?? ''
 }
@@ -127,6 +129,8 @@ export default function BranchAutomaticFacialAttendance({
   const confirm = useConfirm()
   const sessionToken = branchAdmin?.session_token
   const { codes: shiftCodes } = useBranchShifts({ sessionToken })
+  const scanRules = useAttendanceScanRules()
+  const lastOutLabel = clockLabel(scanRules.last_out_until)
   const isTafiHeadOffice = branchAdmin?.branch_name?.trim().toLowerCase() === 'tafi - ho'
   const [attendanceDate, setAttendanceDate] = useState(getManilaDateKey)
   const todayLabel = new Intl.DateTimeFormat(undefined, {
@@ -333,7 +337,7 @@ export default function BranchAutomaticFacialAttendance({
                       </span>
                       {progress?.scans_required > 0 && (
                         <small className="branch-face-table-progress">
-                          {progress.scans_completed}/{progress.scans_required} scans · {getNextFacialScanLabel(progress)}
+                          {progress.scans_completed}/{progress.scans_required} scans · {getNextFacialScanLabel(progress, lastOutLabel)}
                         </small>
                       )}
                       {progress?.late_minutes > 0 && (
@@ -884,7 +888,7 @@ export default function BranchAutomaticFacialAttendance({
       const progressAfterScan = (progressResult.data ?? []).find(
         (progress) => progress.employee_code === employee.id
       )
-      const nextAction = getNextFacialScanLabel(progressAfterScan)
+      const nextAction = getNextFacialScanLabel(progressAfterScan, lastOutLabel)
       const lateMessage = progressAfterScan?.late_minutes > 0
         ? ` Total late: ${progressAfterScan.late_minutes} minutes.`
         : ''
@@ -1148,7 +1152,7 @@ export default function BranchAutomaticFacialAttendance({
                     <p className="branch-face-eyebrow">Automatic facial attendance</p>
                     <h3>{todayLabel}</h3>
                     <p>Keep one employee in frame, then scan each required IN and OUT time. Attendance updates after a complete shift pair.</p>
-                    <p>Each employee uses the shift the Branch Admin assigned; without one, the shift is guessed from the first scan. For shifts ending at 9 PM, scan the closing OUT by 11:30 PM after cleanup. This does not change scheduled hours or count as overtime. Late minutes are counted from the scheduled shift start, with no grace period.</p>
+                    <p>Each employee uses the shift the Branch Admin assigned; without one, the shift is guessed from the first scan. For shifts ending at 9 PM, scan the closing OUT by {lastOutLabel} after cleanup. This does not change scheduled hours or count as overtime. Late minutes are counted from the scheduled shift start, with no grace period.</p>
                     <strong className="branch-face-tablet-mode">
                       {isLoading ? 'Loading attendance information…' : 'Facial attendance is active'}
                     </strong>
