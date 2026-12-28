@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
-import { Building2, ChevronDown, PanelRightClose, PanelRightOpen, PackageCheck, Search, X } from 'lucide-react'
+import { Building2, ChevronDown, PackageCheck, Search, X } from 'lucide-react'
 import { Alert, Button, cx } from '../../components/ui'
 import { useWorkspaceTheme } from '../../components/WorkspaceShell'
 import { controlApi } from '../../lib/controlApi'
@@ -38,8 +38,9 @@ function NavItem({ item, active, onSelect }) {
   )
 }
 
-// open: the drawer on smaller screens. collapsed: only a strip of icons on wide screens.
-export function TafiSideNav({ section, onSelect, open, onClose, collapsed, onCollapse }) {
+// Opened with the TAFI Admin button of the left menu. Beside the page on wide screens, over it on
+// smaller ones.
+export function TafiSideNav({ section, onSelect, open, onClose }) {
   const [openGroups, setOpenGroups] = useState(() => new Set([groupOf(section) ?? 'inventory']))
   const [query, setQuery] = useState('')
   const term = query.trim().toLowerCase()
@@ -58,30 +59,15 @@ export function TafiSideNav({ section, onSelect, open, onClose, collapsed, onCol
 
   return (
     <>
-      {collapsed && (
-        <aside className="fixed inset-y-0 right-0 z-30 hidden w-16 flex-col items-center gap-1 overflow-y-auto bg-brand-900 py-4 xl:flex" aria-label="TAFI Admin menu, folded">
-          <button type="button" onClick={() => onCollapse(false)} className="mb-2 grid size-10 place-items-center rounded-xl text-brand-50 hover:bg-white/10" aria-label="Unfold the TAFI menu" title="Unfold the TAFI menu">
-            <PanelRightOpen className="size-5" />
-          </button>
-          {GROUPS.map((group) => (
-            <button key={group.id} type="button" title={group.label} aria-label={group.label}
-              onClick={() => { setOpenGroups((current) => new Set(current).add(group.id)); onCollapse(false) }}
-              className={cx('grid size-10 shrink-0 place-items-center rounded-xl', groupOf(section) === group.id ? 'bg-white text-brand-900' : 'text-gold-300 hover:bg-white/10')}>
-              <group.icon className="size-5" aria-hidden="true" />
-            </button>
-          ))}
-        </aside>
-      )}
-      <aside className={cx('fixed inset-y-0 right-0 z-40 flex w-72 max-w-[85vw] flex-col bg-brand-900 transition-transform xl:z-30 xl:w-64',
-        open ? 'translate-x-0' : 'translate-x-full', collapsed ? 'xl:hidden' : 'xl:translate-x-0')}>
+      <aside className={cx('fixed inset-y-0 right-0 z-40 flex w-72 max-w-[85vw] flex-col bg-brand-900 transition-[transform,visibility] duration-200 xl:z-30 xl:w-64',
+        open ? 'visible translate-x-0' : 'invisible translate-x-full')} id="tafi-side-menu">
         <div className="flex items-center gap-3 px-4 pb-3 pt-5">
           <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-gold-400 text-brand-950"><Building2 className="size-5" aria-hidden="true" /></span>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-white">TAFI Admin</p>
             <p className="text-xs text-brand-100">Head office, all branches</p>
           </div>
-          <button type="button" onClick={onClose} className="grid size-9 place-items-center rounded-lg text-brand-50 hover:bg-white/10 xl:hidden" aria-label="Close the TAFI menu"><X className="size-5" /></button>
-          <button type="button" onClick={() => onCollapse(true)} className="hidden size-9 place-items-center rounded-lg text-brand-50 hover:bg-white/10 xl:grid" aria-label="Fold the TAFI menu" title="Fold the TAFI menu"><PanelRightClose className="size-5" /></button>
+          <button type="button" onClick={onClose} className="grid size-9 place-items-center rounded-lg text-brand-50 hover:bg-white/10" aria-label="Close the TAFI menu" title="Close the TAFI menu"><X className="size-5" /></button>
         </div>
         <label className="relative mx-4 mb-3 block">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-brand-100" aria-hidden="true" />

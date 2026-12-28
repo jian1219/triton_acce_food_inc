@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Activity, BadgeCheck, ChevronDown, Building2, Calculator, Camera, Check, Clock3, Copy, Crown, History, IdCard, KeyRound, LayoutDashboard, LogOut,
-  Menu, MonitorSmartphone, PanelLeft, Smartphone, Pencil, Plus, Power, QrCode, RefreshCw, ScanBarcode, ScanFace, Search, ShieldCheck, Store, UserCheck, Images,
+  Menu, MonitorSmartphone, PanelLeft, PanelRight, Smartphone, Pencil, Plus, Power, QrCode, RefreshCw, ScanBarcode, ScanFace, Search, ShieldCheck, Store, UserCheck, Images,
   Trash2, UserRound, Users, Wand2, X,
 } from 'lucide-react'
 import {
@@ -668,20 +668,22 @@ function AccountsTable({ accounts, currentUserId, onEdit, onReset, onToggle, onR
 // Page
 // ---------------------------------------------------------------------------------------------
 
+const isWideScreen = () => window.matchMedia('(min-width: 1280px)').matches
+
 export default function ControlCenter() {
   const { workspace, signOut } = useAuth()
   const [section, setSection] = useState(() => window.sessionStorage.getItem('triton-control-section') || 'overview')
   const [navOpen, setNavOpen] = useState(false)
-  const [tafiOpen, setTafiOpen] = useState(false) // the right menu's drawer on smaller screens
-  const [tafiFolded, setTafiFolded] = useState(() => window.localStorage.getItem('triton-control-tafi-folded') === '1')
+  // The right menu: remembered on wide screens; on smaller ones it covers the page, so it starts closed.
+  const [tafiOpen, setTafiOpen] = useState(() => isWideScreen() && window.localStorage.getItem('triton-control-tafi-open') === '1')
   const [tafiRefresh, setTafiRefresh] = useState(0)
-  const foldTafi = (folded) => {
-    window.localStorage.setItem('triton-control-tafi-folded', folded ? '1' : '0')
-    setTafiFolded(folded)
+  const showTafi = (open) => {
+    if (isWideScreen()) window.localStorage.setItem('triton-control-tafi-open', open ? '1' : '0')
+    setTafiOpen(open)
   }
   const openTafiPage = (id) => {
     setSection(id)
-    setTafiOpen(false)
+    if (!isWideScreen()) setTafiOpen(false)
     window.scrollTo({ top: 0 })
   }
   // Folded-open sidebar groups: the current page's group starts open.
@@ -816,7 +818,14 @@ export default function ControlCenter() {
           <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-amber-300"><ShieldCheck className="size-3.5" /> Control center</p>
           <p className="mt-1 text-xs text-slate-400">Full control of accounts, branches and devices.</p>
         </div>
-        <nav className="-mx-1 mt-5 min-h-0 flex-1 space-y-1 overflow-y-auto px-1 pb-2 [scrollbar-width:thin]" aria-label="Control center">
+        <button type="button" onClick={() => { showTafi(!tafiOpen); setNavOpen(false) }} aria-expanded={tafiOpen} aria-controls="tafi-side-menu"
+          className={cx('mt-3 flex w-full shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition',
+            tafiOpen ? 'bg-gold-400 text-brand-950 hover:bg-gold-300' : 'bg-brand-700 text-white hover:bg-brand-600')}>
+          <Building2 className={cx('size-4 shrink-0', !tafiOpen && 'text-gold-300')} aria-hidden="true" />
+          <span className="flex-1">TAFI Admin</span>
+          <PanelRight className="size-4 shrink-0" aria-hidden="true" />
+        </button>
+        <nav className="-mx-1 mt-3 min-h-0 flex-1 space-y-1 overflow-y-auto px-1 pb-2 [scrollbar-width:thin]" aria-label="Control center">
           {NAV_GROUPS.map((group) => {
             const navButton = ({ id, label, icon: Icon }, nested) => (
               <button
@@ -876,10 +885,10 @@ export default function ControlCenter() {
       </aside>
       {navOpen && <div className="fixed inset-0 z-30 bg-slate-950/40 lg:hidden" onClick={() => setNavOpen(false)} />}
 
-      <TafiSideNav section={section} onSelect={openTafiPage} open={tafiOpen} onClose={() => setTafiOpen(false)} collapsed={tafiFolded} onCollapse={foldTafi} />
+      <TafiSideNav section={section} onSelect={openTafiPage} open={tafiOpen} onClose={() => showTafi(false)} />
 
       {/* Main */}
-      <div className={cx('lg:pl-64', tafiFolded ? 'xl:pr-16' : 'xl:pr-64')}>
+      <div className={cx('transition-[padding] duration-200 lg:pl-64', tafiOpen && 'xl:pr-64')}>
         <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-slate-200/80 bg-white/80 px-5 py-4 backdrop-blur lg:px-8">
           <button type="button" className="rounded-lg p-1.5 text-slate-600 lg:hidden" onClick={() => setNavOpen(true)} aria-label="Open menu"><Menu className="size-5" /></button>
           <div className="min-w-0 flex-1">
@@ -891,7 +900,7 @@ export default function ControlCenter() {
           {section === 'accounts' && <Button tone="subtle" icon={IdCard} onClick={() => setAccountModal({ mode: 'create', presetRole: 'employee' })} className="hidden sm:inline-flex">Add employee</Button>}
           {section === 'accounts' && <Button icon={Plus} onClick={() => setAccountModal({ mode: 'create' })}>Add person</Button>}
           {section === 'branches' && <Button icon={Plus} onClick={() => setBranchModal({ branch: null })}>Add branch</Button>}
-          <button type="button" className="inline-flex items-center gap-2 rounded-xl bg-brand-800 px-3 py-2.5 text-sm font-semibold text-white xl:hidden" onClick={() => setTafiOpen(true)}>
+          <button type="button" className="inline-flex items-center gap-2 rounded-xl bg-brand-800 px-3 py-2.5 text-sm font-semibold text-white xl:hidden" onClick={() => showTafi(true)}>
             <Building2 className="size-4 text-gold-300" aria-hidden="true" /> TAFI
           </button>
         </header>
