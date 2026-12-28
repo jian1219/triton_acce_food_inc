@@ -62,7 +62,7 @@ export default function AccountantBranchDeliveries({ sessionToken }) {
 	}
 
 	return (
-		<section className="accountant-inventory-panel">
+		<section className="accountant-inventory-section">
 			<div className="accountant-inventory-list-heading">
 				<div>
 					<h2>Branch deliveries and receipts</h2>

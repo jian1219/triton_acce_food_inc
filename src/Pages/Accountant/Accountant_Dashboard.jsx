@@ -17,7 +17,7 @@ import AccountantBranchStockCard from './Accountant_Branch_Stock_Card'
 import AccountantTafiCDJ from './Accountant_TAFI_cdj'
 import AccountantInventoryInformation from './Accountant_Inventory_Information'
 import AccountantInventoryLog from './Accountant_Inventory_log'
-import AccountantInventoryTransferForm from './Accountant_Inventory_Transfer_Form'
+import AccountantBranchDeliveries from './Accountant_Branch_Deliveries'
 import AccountantBranchCDJ from './Accountant_Branch_cdj'
 import AccountantRefundReplacement from './Accountant_Refund_Replacement'
 import AccountantAPSubsidiaryLedger from './Accountant_AP_Subsidiary_ledger'
@@ -127,7 +127,7 @@ export default function AccountantDashboard() {
 			case 'inventory': return <AccountantInventoryInformation sessionToken={sessionToken} />
 			case 'inventory-log': return <AccountantInventoryLog sessionToken={sessionToken} />
 			case 'hoitf-records': return <AccountantHoitfRecords sessionToken={sessionToken} />
-			case 'inventory-transform': return <AccountantInventoryTransferForm sessionToken={sessionToken} />
+			case 'inventory-transform': return <AccountantBranchDeliveries sessionToken={sessionToken} />
 			case 'barcode': return <AccountantBarcode sessionToken={sessionToken} />
 			case 'branch-stock-records': return <AccountantBranchStockRecords sessionToken={sessionToken} />
 			case 'branch-stock-card': return <AccountantBranchStockCard sessionToken={sessionToken} />
