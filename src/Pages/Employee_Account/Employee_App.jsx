@@ -41,12 +41,13 @@ function Avatar({ name, photo, className }) {
 
 function Identity({ profile, photo }) {
   return (
-    <section className="flex items-center gap-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200/80">
-      <Avatar name={profile.name} photo={photo} className="size-16 text-xl" />
-      <div className="min-w-0">
-        <p className="break-words text-lg font-semibold leading-snug text-slate-900">{titleCase(profile.name)}</p>
-        <p className="text-sm text-slate-600">{profile.position}, {profile.branch_name}</p>
-        <p className="text-sm text-slate-500">{profile.employee_code}</p>
+    <section className="-mx-4 -mt-4 bg-brand-800 px-4 pb-6 pt-2 text-center text-white">
+      <Avatar name={profile.name} photo={photo} className="mx-auto size-24 text-3xl ring-4 ring-white/20" />
+      <p className="mt-3 break-words text-xl font-semibold leading-snug">{titleCase(profile.name)}</p>
+      <p className="mt-0.5 text-sm text-brand-100">{profile.position}</p>
+      <div className="mt-3 flex flex-wrap justify-center gap-2 text-sm">
+        <span className="rounded-full bg-white/10 px-3 py-1">{profile.branch_name}</span>
+        <span className="rounded-full bg-white/10 px-3 py-1">{profile.employee_code}</span>
       </div>
     </section>
   )

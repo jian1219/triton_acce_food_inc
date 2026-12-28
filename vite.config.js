@@ -19,6 +19,9 @@ function versionFile() {
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss(), versionFile()],
+  // Phones with a browser from before 2023 do not know Tailwind's oklch() colours: greys, greens and
+  // reds vanished (white menu text, no calendar colours). This writes plain colours for them too.
+  build: { cssMinify: 'lightningcss', cssTarget: ['chrome99', 'safari15.4', 'firefox97'] },
   define: { __APP_BUILD__: JSON.stringify(buildId) },
   // Libraries the pages load only when needed (PDF, Excel, QR codes). Pre-bundling them when the
   // dev server starts stops "Failed to fetch dynamically imported module .vite/deps/..." errors

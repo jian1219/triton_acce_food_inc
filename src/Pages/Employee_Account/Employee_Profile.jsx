@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { KeyRound, LogOut } from 'lucide-react'
+import { Briefcase, IdCard, KeyRound, LogOut, PhoneCall, UserRound } from 'lucide-react'
 import { Alert, Button, Field, PasswordInput } from '../../components/ui'
 import { supabase } from '../../lib/client'
 import { formatDate, peso } from '../../lib/workflowApi'
@@ -41,10 +41,19 @@ function ChangePassword() {
   )
 }
 
+function Titled({ icon: Icon, children }) {
+  return (
+    <span className="flex items-center gap-3">
+      <span className="grid size-9 place-items-center rounded-xl bg-brand-100 text-brand-700"><Icon className="size-5" aria-hidden="true" /></span>
+      {children}
+    </span>
+  )
+}
+
 export default function EmployeeProfile({ profile, onSignOut, notifications = false }) {
   return (
     <div className="space-y-4">
-      <Panel title="Employment">
+      <Panel title={<Titled icon={Briefcase}>Employment</Titled>}>
         <dl className="divide-y divide-slate-100">
           <Row label="Employee ID" value={profile.employee_code} />
           <Row label="Position" value={profile.position} />
@@ -59,7 +68,7 @@ export default function EmployeeProfile({ profile, onSignOut, notifications = fa
 
       <div id="attendance" className="scroll-mt-20"><EmployeeAttendance /></div>
 
-      <Panel title="Personal information">
+      <Panel title={<Titled icon={UserRound}>Personal information</Titled>}>
         <dl className="divide-y divide-slate-100">
           <Row label="Address" value={profile.address} />
           <Row label="Birthday" value={profile.birthday ? formatDate(profile.birthday, { dateStyle: 'long' }) : ''} />
@@ -71,7 +80,7 @@ export default function EmployeeProfile({ profile, onSignOut, notifications = fa
         </dl>
       </Panel>
 
-      <Panel title="Government IDs">
+      <Panel title={<Titled icon={IdCard}>Government IDs</Titled>}>
         <dl className="divide-y divide-slate-100">
           <Row label="TIN" value={profile.tin_number} />
           <Row label="SSS" value={profile.sss_number} />
@@ -80,7 +89,7 @@ export default function EmployeeProfile({ profile, onSignOut, notifications = fa
         </dl>
       </Panel>
 
-      <Panel title="Emergency contact">
+      <Panel title={<Titled icon={PhoneCall}>Emergency contact</Titled>}>
         <dl className="divide-y divide-slate-100">
           <Row label="Name" value={profile.emergency_contact_name} />
           <Row label="Number" value={profile.emergency_contact_number} />

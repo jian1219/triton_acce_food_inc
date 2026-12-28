@@ -1,4 +1,4 @@
-import { ChevronRight, CircleDollarSign, FileText } from 'lucide-react'
+import { CalendarCheck, ChevronRight, CircleDollarSign, FileText } from 'lucide-react'
 import { Badge } from '../../components/ui'
 import { cashAdvanceStatus, employeeApi, formatDate, leaveStatus, leaveTypeLabel, peso, workflowApi } from '../../lib/workflowApi'
 import { getAttendanceDayValue } from '../Branch_admin/branchAttendanceRecords'
@@ -44,17 +44,18 @@ export default function EmployeeHome({ profile, onNavigate }) {
     <div className="space-y-4">
       <PhoneFaceAttendance />
 
-      <section className="grid grid-cols-2 divide-x divide-slate-200 rounded-2xl bg-white ring-1 ring-slate-200/80">
+      <section className="grid grid-cols-2 gap-3">
         {[
-          { id: 'cash', label: 'Cash advance', value: loans.loading ? '…' : peso(balance), hint: 'Balance to pay' },
+          { id: 'cash', label: 'Cash advance', icon: CircleDollarSign, tone: 'bg-gold-100 text-gold-700', value: loans.loading ? '…' : peso(balance), hint: 'Balance to pay' },
           {
-            id: 'leave', label: 'Leave credits',
+            id: 'leave', label: 'Leave credits', icon: CalendarCheck, tone: 'bg-brand-100 text-brand-700',
             value: leave.loading ? '…' : `${credits} day${credits === 1 ? '' : 's'}`,
             hint: profile.employment_classification === 'Regular' ? 'Available to use' : 'For Regular employees',
           },
-        ].map(({ id, label, value, hint }) => (
-          <button key={id} type="button" onClick={() => onNavigate(id)} className="min-w-0 p-4 text-left active:bg-slate-50">
-            <span className="block text-sm text-slate-600">{label}</span>
+        ].map(({ id, label, icon: Icon, tone, value, hint }) => (
+          <button key={id} type="button" onClick={() => onNavigate(id)} className="min-w-0 rounded-2xl bg-white p-4 text-left ring-1 ring-slate-200/80 active:bg-slate-50">
+            <span className={`grid size-10 place-items-center rounded-xl ${tone}`}><Icon className="size-5" aria-hidden="true" /></span>
+            <span className="mt-3 block text-sm text-slate-600">{label}</span>
             <span className="mt-1 block truncate text-xl font-semibold tracking-tight tabular-nums text-slate-900">{value}</span>
             <span className="mt-0.5 block text-xs text-slate-500">{hint}</span>
           </button>
@@ -63,11 +64,11 @@ export default function EmployeeHome({ profile, onNavigate }) {
 
       <Panel title="Attendance this month" action={<button type="button" onClick={showDays} className="-my-2 py-2 text-sm font-semibold text-brand-700">View days</button>}>
         {attendance.error ? <p className="text-sm text-rose-600">{attendance.error}</p> : (
-          <dl className="grid grid-cols-3 divide-x divide-slate-200 text-center">
-            {[['Present', presentDays, 'text-slate-900'], ['Late', lateDays, 'text-amber-700'], ['Absent', absentDays, 'text-rose-700']].map(([label, value, tone]) => (
-              <div key={label} className="flex flex-col-reverse">
-                <dt className="text-sm text-slate-600">{label}</dt>
-                <dd className={`text-2xl font-semibold tabular-nums ${value ? tone : 'text-slate-400'}`}>{attendance.loading ? '…' : value}</dd>
+          <dl className="grid grid-cols-3 gap-2 text-center">
+            {[['Present', presentDays, 'bg-emerald-50 text-emerald-700'], ['Late', lateDays, 'bg-amber-50 text-amber-700'], ['Absent', absentDays, 'bg-rose-50 text-rose-700']].map(([label, value, tone]) => (
+              <div key={label} className={`flex flex-col-reverse rounded-xl py-3 ${tone}`}>
+                <dt className="text-sm">{label}</dt>
+                <dd className="text-2xl font-semibold tabular-nums">{attendance.loading ? '…' : value}</dd>
               </div>
             ))}
           </dl>
@@ -87,8 +88,8 @@ export default function EmployeeHome({ profile, onNavigate }) {
                     return (
                       <li key={`${kind}-${request.id}`}>
                         <button type="button" onClick={() => onNavigate(kind === 'ca' ? 'cash' : 'leave')} className="flex w-full items-center gap-3 py-3 text-left">
-                          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-500">
-                            {kind === 'ca' ? <CircleDollarSign className="size-4" /> : <FileText className="size-4" />}
+                          <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${kind === 'ca' ? 'bg-gold-100 text-gold-700' : 'bg-brand-100 text-brand-700'}`}>
+                            {kind === 'ca' ? <CircleDollarSign className="size-5" /> : <CalendarCheck className="size-5" />}
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-sm font-medium text-slate-900">
