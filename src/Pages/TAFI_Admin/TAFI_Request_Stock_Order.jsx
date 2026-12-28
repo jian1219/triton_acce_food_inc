@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Check, Download, Eye, Hash, Pencil, Plus, Printer, RefreshCw, Trash2, X } from 'lucide-react'
+import { Check, Download, Eye, FilePlus2, Hash, Pencil, Plus, Printer, RefreshCw, Trash2, X } from 'lucide-react'
 import FormModal from '../../components/FormModal'
 import { useConfirm } from '../../lib/ConfirmationContext'
 import {
@@ -30,6 +30,7 @@ import {
 } from '../../lib/supabase'
 import { StatusBadge, formatQuantity, missingQuantity } from '../../lib/stockFlow'
 import TafiHoitfView from './TafiHoitfView'
+import TafiDirectHoitfForm from './TafiDirectHoitfForm'
 import TafiDeliveryCalendar from './TafiDeliveryCalendar'
 import { downloadTafiHoitfPdf } from './tafiHoitfPdf'
 import { branchAdminFor } from '../../lib/branchFormInfo'
@@ -254,6 +255,7 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 	const [isSavingHoitfNumber, setIsSavingHoitfNumber] = useState(false)
 	const [downloadingHoitfRecordId, setDownloadingHoitfRecordId] = useState('')
 	const [viewingHoitfNumber, setViewingHoitfNumber] = useState('')
+	const [isDirectHoitfOpen, setIsDirectHoitfOpen] = useState(false)
 	const [hoitfBarcodeOptions, setHoitfBarcodeOptions] = useState([])
 	const [isLoadingHoitfBarcodes, setIsLoadingHoitfBarcodes] = useState(false)
 	const [isSavingHoitfItem, setIsSavingHoitfItem] = useState(false)
@@ -521,6 +523,8 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 					requestDate: item.request_date,
 					status: item.status,
 					assignedAt: item.assigned_at,
+					withoutRequest: Boolean(item.created_without_request),
+					directNote: item.direct_note ?? '',
 					items: []
 				}
 				records.set(item.preparation_id, record)
@@ -1381,6 +1385,25 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 		await Promise.all([refreshHoitfNumbering(), loadRequests(), loadPreparationHistory(), loadHoitfBarcodeOptions()])
 	}
 
+	const openDirectHoitf = () => {
+		setIsDirectHoitfOpen(true)
+		setNotice('')
+		void loadHoitfBarcodeOptions()
+	}
+	const handleDirectHoitfSaved = async ({ hoitfNumber, branchName, itemCount }) => {
+		await refreshAfterHoitfEdit()
+		setIsDirectHoitfOpen(false)
+		setNotice(`HOITF ${hoitfNumber} saved for ${branchName} with ${itemCount}. TAFI stock and the branch's inventory are updated.`)
+		setActiveTab('transform')
+		setViewingHoitfNumber(hoitfNumber)
+	}
+	const directHoitfButton = (
+		<button type="button" className="accountant-inventory-add-toggle" onClick={openDirectHoitf}>
+			<FilePlus2 size={15} aria-hidden="true" />
+			HOITF without request
+		</button>
+	)
+
 	// Returns an error message for the form, or null when added.
 	const handleAddHoitfDeliveredItem = async (record, { barcode, quantity, note, option }) => {
 		const accepted = await confirm({
@@ -1483,6 +1506,17 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 
 	return (
 		<section className="accountant-inventory-section">
+			{isDirectHoitfOpen && (
+				<TafiDirectHoitfForm
+					sessionToken={sessionToken}
+					barcodeOptions={hoitfBarcodeOptions}
+					isLoadingBarcodes={isLoadingHoitfBarcodes}
+					requests={requests}
+					nextNumber={nextHoitfNumber}
+					onClose={() => setIsDirectHoitfOpen(false)}
+					onSaved={handleDirectHoitfSaved}
+				/>
+			)}
 			<div className="accountant-inventory-tabs" role="tablist" aria-label="Stock orders">
 				<button
 					type="button"
@@ -1564,15 +1598,18 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 						<h2>Branch stock requests</h2>
 						<p>{filteredRequestGroups.length} orders · {filteredRequests.length} items</p>
 					</div>
-					<button
-						type="button"
-						className="accountant-inventory-add-toggle"
-						onClick={loadRequests}
-						disabled={isLoading}
-					>
-						<RefreshCw size={16} aria-hidden="true" />
-						{isLoading ? 'Refreshing...' : 'Refresh'}
-					</button>
+					<div className="flex flex-wrap gap-2">
+						{directHoitfButton}
+						<button
+							type="button"
+							className="accountant-inventory-add-toggle"
+							onClick={loadRequests}
+							disabled={isLoading}
+						>
+							<RefreshCw size={16} aria-hidden="true" />
+							{isLoading ? 'Refreshing...' : 'Refresh'}
+						</button>
+					</div>
 				</div>
 				{errorMessage && <p className="accountant-inventory-error" role="alert">{errorMessage}</p>}
 				{notice && <p className="accountant-inventory-notice" role="status">{notice}</p>}
@@ -2021,6 +2058,7 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 						<h2>Inventory Transform Form</h2>
 						<p>Scan the requested barcode items, enter prepared quantities, and confirm unit prices if needed.</p>
 					</div>
+					{directHoitfButton}
 				</div>
 				<section className="tafi-stock-hoitf-number-section">
 					<div className="accountant-inventory-list-heading">
@@ -2132,7 +2170,10 @@ export default function TafiRequestStockOrder({ sessionToken }) {
 												<td>{record.hoitfNumber.replace('-', ' - ')}</td>
 												<td>{assignedDateLabel}</td>
 												<td>{record.branchName}</td>
-												<td>{record.status === 'delivered' ? 'Delivered' : 'In progress'}</td>
+												<td>
+													{record.status === 'delivered' ? 'Delivered' : 'In progress'}
+													{record.withoutRequest && <small className="block">No branch request</small>}
+												</td>
 												<td className="tafi-hoitf-actions">
 													<button
 														type="button"

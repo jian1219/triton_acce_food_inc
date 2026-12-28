@@ -7321,6 +7321,17 @@ export function addTafiAdminHoitfDeliveredItem(sessionToken, { preparationId, ba
   }, 'Unable to add the item to the HOITF.')
 }
 
+// A delivered HOITF for items given to a branch that sent no request. Returns its number.
+export function createTafiAdminHoitfWithoutRequest(sessionToken, { id, branchId, items, note }) {
+  return callTafiStockRpc('tafi_admin_create_hoitf_without_request', {
+    p_session_token: sessionToken,
+    p_id: id,
+    p_branch_id: branchId,
+    p_items: items,
+    p_note: note || null,
+  }, 'Unable to save the HOITF.')
+}
+
 // Undo an added line: stock goes back to TAFI and off the branch's inventory.
 export function removeTafiAdminHoitfAddedItem(sessionToken, itemId) {
   return callTafiStockRpc('tafi_admin_remove_hoitf_added_item', {

@@ -88,7 +88,7 @@ export default function TafiHoitfView({
 	return (
 		<FormModal
 			title={`HOITF No. ${record.hoitfNumber}`}
-			subtitle={`${record.branchName} · ${record.status === 'delivered' ? 'Delivered' : 'In progress'}`}
+			subtitle={`${record.branchName} · ${record.status === 'delivered' ? 'Delivered' : 'In progress'}${record.withoutRequest ? ' · Made by TAFI, no branch request' : ''}`}
 			icon={FileText}
 			size="lg"
 			onClose={onClose}
@@ -128,7 +128,7 @@ export default function TafiHoitfView({
 										<td className="border border-slate-300 px-2 py-1 whitespace-nowrap">{row.stock_no}</td>
 										<td className="border border-slate-300 px-2 py-1">
 											{row.item_description}
-											{row.added_after_delivery_at && (
+											{row.added_after_delivery_at && !record.withoutRequest && (
 												<span
 													className="ml-2 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800"
 													title={row.added_note || 'Added to this HOITF after delivery'}
@@ -178,6 +178,10 @@ export default function TafiHoitfView({
 						{missingCost ? ' · Items with “—” have no price yet; the Accountant sets batch prices.' : ''}
 					</p>
 				</div>
+
+				{record.withoutRequest && record.directNote && (
+					<p className="text-sm text-slate-700"><span className="font-semibold">Note:</span> {record.directNote}</p>
+				)}
 
 				{canEdit && isAddOpen && (
 					<form className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-slate-900" onSubmit={handleAdd}>
