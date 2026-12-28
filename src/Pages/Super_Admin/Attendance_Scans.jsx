@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Camera, ChevronLeft, ChevronRight, ImageOff, LoaderCircle, LogIn, LogOut, Search, Trash2 } from 'lucide-react'
-import { Alert, Badge, Card, EmptyState, Input, Modal, Select, cx } from '../../components/ui'
+import { Camera, ChevronLeft, ChevronRight, ImageOff, LoaderCircle, LogIn, LogOut, Search, Trash2, UserCog } from 'lucide-react'
+import { Alert, Badge, Button, Card, EmptyState, Input, Modal, Select, cx } from '../../components/ui'
 import { controlApi } from '../../lib/controlApi'
 import { useConfirm } from '../../lib/ConfirmationContext'
+import { LIVE, useLiveRefresh } from '../../lib/liveUpdates'
+import TimeOutModal from './Time_Out_Modal'
 
 function manilaToday() {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
@@ -23,6 +25,7 @@ const punchLabel = (scan) => `${scan.punch_type === 'in' ? 'Time in' : 'Time out
 
 function ScanCard({ scan, onOpen, onDelete, deleting }) {
   const isIn = scan.punch_type === 'in'
+  const bySuperAdmin = scan.source === 'super_admin'
   return (
     <div className="relative w-28 shrink-0">
     <button type="button" onClick={() => scan.photo && onOpen(scan)} disabled={!scan.photo}
@@ -30,7 +33,12 @@ function ScanCard({ scan, onOpen, onDelete, deleting }) {
       <div className="relative aspect-[3/4] bg-slate-200">
         {scan.photo
           ? <img src={scan.photo} alt={`${scan.employee_name}, ${punchLabel(scan)}`} className="size-full object-cover" loading="lazy" />
-          : <span className="grid size-full place-items-center text-slate-400"><ImageOff className="size-6" /></span>}
+          : bySuperAdmin ? (
+            <span className="flex size-full flex-col items-center justify-center gap-1.5 bg-brand-50 px-2 pt-6 text-center text-brand-800" title={scan.note ?? ''}>
+              <UserCog className="size-6 shrink-0" aria-hidden="true" />
+              <span className="line-clamp-4 break-words text-[11px] leading-snug">{scan.note}</span>
+            </span>
+          ) : <span className="grid size-full place-items-center text-slate-400"><ImageOff className="size-6" /></span>}
         <span className={cx('absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold text-white',
           isIn ? 'bg-emerald-600' : 'bg-sky-600')}>
           {isIn ? <LogIn className="size-3" /> : <LogOut className="size-3" />} {isIn ? 'IN' : 'OUT'}
@@ -39,6 +47,7 @@ function ScanCard({ scan, onOpen, onDelete, deleting }) {
       <div className="px-2 py-1.5">
         <p className="text-xs font-semibold tabular-nums text-slate-900">{timeOf(scan.recorded_at)}</p>
         <p className="truncate text-[10px] text-slate-500">{punchLabel(scan)}{scan.source === 'phone' ? ' · Phone' : ''}</p>
+        {bySuperAdmin && <p className="text-[10px] font-semibold text-brand-700">By Super Admin</p>}
       </div>
     </button>
     <button type="button" onClick={() => onDelete(scan)} disabled={deleting}
@@ -60,7 +69,9 @@ export default function AttendanceScans({ branches }) {
   const [reload, setReload] = useState(0)
   const [deletingId, setDeletingId] = useState(null)
   const [notice, setNotice] = useState('')
+  const [timingOut, setTimingOut] = useState(null) // the open time in
   const confirm = useConfirm()
+  useLiveRefresh([LIVE.faceScans], () => setReload((n) => n + 1))
 
   useEffect(() => {
     let active = true
@@ -150,6 +161,7 @@ export default function AttendanceScans({ branches }) {
       <p className="text-sm text-slate-500">
         {longDate(date)} · Every face scan from the attendance tablets and the phone apps (marked Phone), with the photo taken at that moment. Photos are kept for 60 days.
         Use the trash button on a scan to delete it and every later scan of that employee that day. Deleting the first time in restarts their day.
+        Use <strong>Time out</strong> for someone who timed in but cannot scan out, for example because you sent them out of the store.
       </p>
 
       <Alert>{state.error}</Alert>
@@ -175,11 +187,24 @@ export default function AttendanceScans({ branches }) {
                 <div className="flex gap-3 overflow-x-auto pb-1">
                   {employee.scans.map((scan) => <ScanCard key={scan.punch_id} scan={scan} onOpen={setOpen} onDelete={deleteScan} deleting={deletingId === scan.punch_id} />)}
                 </div>
+                {employee.scans.at(-1).punch_type === 'in' && (
+                  <Button tone="subtle" icon={LogOut} className="shrink-0 self-start md:ml-auto md:self-center" onClick={() => { setNotice(''); setTimingOut(employee.scans.at(-1)) }}
+                    aria-label={`Time out ${employee.name}`}>Time out</Button>
+                )}
               </li>
             ))}
           </ul>
         </Card>
       ))}
+
+      {timingOut && (
+        <TimeOutModal scan={timingOut} date={date} dateLabel={longDate(date)} isToday={date === today} onClose={() => setTimingOut(null)}
+          onSaved={({ status, time }) => {
+            setNotice(`${timingOut.employee_name} was timed out at ${time}.${status === 'half_day' ? ' They can still time in for the second part of the shift.' : ''}`)
+            setTimingOut(null)
+            setReload((n) => n + 1)
+          }} />
+      )}
 
       <Modal open={Boolean(open)} onClose={() => setOpen(null)} title={open?.employee_name ?? ''}
         description={open ? `${punchLabel(open)} · ${timeOf(open.recorded_at)} · ${open.branch_name}` : ''} width="max-w-md">

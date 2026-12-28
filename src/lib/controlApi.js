@@ -93,6 +93,8 @@ export const controlApi = {
   deleteFaceEnrollment: (branchId, employeeCode, slot) =>
     call('sa_delete_face_enrollment', { p_branch_id: branchId, p_employee_code: employeeCode, p_profile_slot: slot }),
   cancelFaceEnrollment: (requestId) => call('sa_cancel_facial_enrollment_request', { p_request_id: requestId }),
+  timeOutEmployee: ({ branchId, date, employeeCode, time, reason }) =>
+    call('sa_time_out_employee', { p_branch_id: branchId, p_attendance_date: date, p_employee_code: employeeCode, p_time: time, p_reason: reason }),
   deleteFacialPunch: (branchId, date, employeeCode, punchNumber) =>
     call('sa_delete_facial_punch', { p_branch_id: branchId, p_attendance_date: date, p_employee_code: employeeCode, p_punch_number: punchNumber }),
 }
