@@ -195,6 +195,10 @@ const statusTone = (label) => {
 	return 'none'
 }
 
+// Headcounts are for people still working: a terminated, resigned, AWOL, suspended or inactive employee
+// stays in the list (with a tag) but is not counted.
+const isActiveEmployee = (employee) => (employee.employment_status ?? 'active') === 'active'
+
 const statusFilters = [
 	{ value: 'all', label: 'All' },
 	{ value: 'present', label: 'Present' },
@@ -369,7 +373,9 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 				: nameOrder * order
 		})
 	}, [filteredEmployees, searchTerm, positionFilter, employmentStatusFilter, employeeSortOrder, statusFilter, todayStatusByCode])
-	const todayCounts = filteredEmployees.reduce((counts, employee) => {
+	const activeEmployees = filteredEmployees.filter(isActiveEmployee)
+	const notCounted = filteredEmployees.length - activeEmployees.length
+	const todayCounts = activeEmployees.reduce((counts, employee) => {
 		const tone = statusTone(todayStatusLabels[todayStatusByCode.get(employee.employee_code)] ?? 'Not marked')
 		if (tone === 'present' || tone === 'half') counts.present += 1
 		else if (tone === 'late') counts.late += 1
@@ -864,10 +870,10 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 						onClick={() => selectBranch('all')}
 					>
 						<span>All branches</span>
-						<span className="tafi-branch-count">{employees.length}</span>
+						<span className="tafi-branch-count">{employees.filter(isActiveEmployee).length}</span>
 					</button>
 					{branches.filter((branch) => branch.branch_name !== 'TAFI - HO').map((branch) => {
-						const branchEmployeeCount = employees.filter((employee) => employee.branch_id === branch.branch_id).length
+						const branchEmployeeCount = employees.filter((employee) => employee.branch_id === branch.branch_id && isActiveEmployee(employee)).length
 						return (
 							<button
 								key={branch.branch_id}
@@ -897,7 +903,7 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 						>
 							<span>TAFI</span>
 							<span className="tafi-branch-count">
-								{employees.filter((employee) => employee.branch_id === tafiHeadOfficeBranch.branch_id).length}
+								{employees.filter((employee) => employee.branch_id === tafiHeadOfficeBranch.branch_id && isActiveEmployee(employee)).length}
 							</span>
 						</button>
 					</div>
@@ -1647,7 +1653,7 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 								<div className="bei-hero-stats">
 									<div className="bei-hero-stat is-total">
 										<Users size={16} aria-hidden="true" />
-										<strong>{filteredEmployees.length}</strong>
+										<strong>{activeEmployees.length}</strong>
 										<span>Employees</span>
 									</div>
 									<div className="bei-hero-stat is-present"><strong>{todayCounts.present}</strong><span>Present</span></div>
@@ -1770,7 +1776,7 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 										>
 											{filter.label}
 											<span className="bei-chip-count">
-												{filter.value === 'all' ? filteredEmployees.length : todayCounts[filter.value] ?? 0}
+												{filter.value === 'all' ? activeEmployees.length : todayCounts[filter.value] ?? 0}
 											</span>
 										</button>
 									))}
@@ -1837,7 +1843,7 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 									))}
 								</ul>
 							))}
-							<p className="bei-count">Showing {employeeResults.length} of {filteredEmployees.length} employees</p>
+							<p className="bei-count">Showing {employeeResults.length} of {filteredEmployees.length} employee records{notCounted > 0 && ` · ${notCounted} no longer active, not counted above`}</p>
 						</section>
 					</>
 				)}

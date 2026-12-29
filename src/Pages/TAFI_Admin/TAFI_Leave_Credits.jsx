@@ -633,7 +633,7 @@ export default function TafiLeaveCredits({ sessionToken }) {
 			{activeTab === 'credits' ? (
 				<>
 					<div className="leave-credits-summary">
-						<div><span>Employees</span><strong>{isLoadingCredits ? '—' : employees.length}</strong></div>
+						<div><span>Employees</span><strong>{isLoadingCredits ? '—' : requestableEmployees.length}</strong></div>
 						<div><span>Available balance</span><strong>{isLoadingCredits ? '—' : formatCredits(availableBalance)}</strong></div>
 						<div><span>Manual credits added</span><strong>{isLoadingCredits ? '—' : formatCredits(total('manual_credits'))}</strong></div>
 						<div><span>Pending requests</span><strong>{isLoadingCredits ? '—' : formatCredits(total('pending_credits'))}</strong></div>
