@@ -27,6 +27,6 @@ export default defineConfig({
   // dev server starts stops "Failed to fetch dynamically imported module .vite/deps/..." errors
   // that happen when Vite finds them mid-session and rebuilds its cache. Dev server only.
   optimizeDeps: {
-    include: ['@zxing/browser', 'dompurify', 'exceljs', 'fflate', 'jspdf', 'jsbarcode', 'mammoth', 'qrcode'],
+    include: ['@zxing/browser', 'dompurify', 'exceljs', 'fflate', 'jspdf', 'jsbarcode', 'mammoth', 'pdfjs-dist', 'qrcode'],
   },
 })

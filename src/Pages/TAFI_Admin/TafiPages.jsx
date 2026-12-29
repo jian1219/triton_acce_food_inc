@@ -9,7 +9,8 @@ import TafiAllBranchPayroll from './TAFI_All_Branch_Payroll'
 import TafiOverview from './TAFI_Overview'
 import RequestsBoard from '../../components/RequestsBoard'
 import BranchPulse from '../../components/BranchPulse'
-import { salesPageIds } from './tafiNavigation'
+import { navigationGroups, salesPageIds } from './tafiNavigation'
+const HrFiles = lazy(() => import('../../components/hr/HrFiles'))
 const TafiOtherAdditionPay = lazy(() => import('./TAFI_Other_Addition_Pay'))
 const TafiOtherDeductionPay = lazy(() => import('./TAFI_Other_Deduction_Pay'))
 const TafiCashAdvance = lazy(() => import('./TAFI_Cash_Advance'))
@@ -81,6 +82,8 @@ const simplePages = {
 	'order-slips': OrderSlipsReview
 }
 
+const allPages = navigationGroups.flatMap((group) => group.items)
+
 const pageLoading = <p className="other-deduction-message" role="status">Loading…</p>
 
 // One TAFI Admin page. role: 'tafi_admin', or 'super_admin' in the Control Center.
@@ -100,6 +103,7 @@ export default function TafiPage({ page, sessionToken, onNavigate, role = 'tafi_
 			)
 		}
 		if (page === 'requests-forms') return <TafiRequestsForms role={role} />
+		if (page === 'hr-files') return <HrFiles role={role} pages={allPages} onNavigate={onNavigate} />
 		if (page === 'branch-status') return <TafiBranchStatus role={role} onNavigate={onNavigate} />
 		const PageComponent = simplePages[page] ?? TafiBranchPayroll
 		return <PageComponent sessionToken={sessionToken} role={role} />

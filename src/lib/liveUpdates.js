@@ -26,6 +26,7 @@ export const LIVE = {
   faceTemplates: 'branch_employee_face_template',
   managerFaceEnroll: 'manager_face_enroll_setting',
   cameraPhotos: 'app_camera_photo',
+  hrFiles: 'hr_file',
 }
 
 const EVERYTHING = '*'

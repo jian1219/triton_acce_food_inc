@@ -12,9 +12,11 @@ import {
 	Compass,
 	FileSignature,
 	Fish,
+	FolderOpen,
 	HandCoins,
 	Home,
 	Images,
+	IdCard,
 	Landmark,
 	MinusCircle,
 	Package,
@@ -42,6 +44,11 @@ export const navigationGroups = [
 		{ id: 'requests-all', label: 'Approvals & History', items: [
 			page('requests-forms', 'Requests & Forms', FileSignature),
 			page('branch-status', 'Branch Status', Activity)
+		] }
+	]),
+	group('hr', 'HR', IdCard, [
+		{ id: 'hr-all', label: 'HR', items: [
+			page('hr-files', 'HR Files', FolderOpen)
 		] }
 	]),
 	group('employee-management', 'Employee Management', UserCog, [

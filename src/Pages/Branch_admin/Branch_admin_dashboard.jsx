@@ -10,7 +10,9 @@ import {
   CircleDollarSign,
   Fish,
   FileSignature,
+  FolderOpen,
   Home,
+  IdCard,
   Boxes,
   HandCoins,
   ReceiptText,
@@ -29,6 +31,7 @@ import {
 } from 'lucide-react'
 import WorkspaceShell from '../../components/WorkspaceShell'
 import { useAuth } from '../../lib/auth'
+import HrFiles from '../../components/hr/HrFiles'
 import BranchAdminEmployee from './Branch_admin_employee'
 import BranchAttendanceMonitoring from './Branch_attendance_monitoring'
 import BranchAutomaticFacialAttendance from './Branch_automatic_facial_attendance'
@@ -69,6 +72,11 @@ function BranchEmployeeRequests() {
       intro="Employees file cash advance and leave requests from their phone app. Prepare them here; cash advances then go to the Store Manager, leave goes to TAFI Admin for certification."
     />
   )
+}
+
+// The branch's filing cabinet of 12 folders.
+function BranchHrFiles({ onNavigate }) {
+  return <HrFiles role="branch_admin" pages={tabs} onNavigate={onNavigate} />
 }
 
 const employeeNavigationSections = [
@@ -168,6 +176,14 @@ const inventoryNavigationSections = [
 ]
 
 export const navigationGroups = [
+  {
+    id: 'hr',
+    label: 'HR',
+    icon: IdCard,
+    items: [
+      { name: 'HR Files', label: 'HR Files', component: BranchHrFiles, icon: FolderOpen }
+    ]
+  },
   {
     id: 'employee-management',
     label: 'Employee Management',
