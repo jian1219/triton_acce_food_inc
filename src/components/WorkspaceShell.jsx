@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, Clock3, ExternalLink, LogOut, Menu, Search, Star, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, ExternalLink, LogOut, Menu, Search, Star, X } from 'lucide-react'
 import { BrandMark, cx } from './ui'
 import useHiddenPages from '../lib/useHiddenPages'
 import { HiddenSectionsProvider } from '../lib/hiddenSections'
@@ -33,8 +33,6 @@ function useStoredList(key) {
   }, [key, list])
   return [list, setList]
 }
-
-const MAX_RECENT = 3
 
 function LiveClock() {
   const [now, setNow] = useState(() => new Date())
@@ -159,7 +157,6 @@ export default function WorkspaceShell({
     () => groups.find((g) => g.items.some((i) => i.name === activeName))?.id ?? null
   )
   const [pins, setPins] = useStoredList(`triton-nav-pins:${workspaceLabel}`)
-  const [recent, setRecent] = useStoredList(`triton-nav-recent:${workspaceLabel}`)
 
   useEffect(() => {
     window.localStorage.setItem('triton-nav-collapsed', collapsed ? '1' : '0')
@@ -192,11 +189,6 @@ export default function WorkspaceShell({
   const siblingPages = activeSection?.items ?? (activeGroup && !activeGroup.sections ? activeGroup.items : [])
 
   const pinnedItems = pins.map((name) => itemByName.get(name)).filter(Boolean)
-  const recentItems = recent
-    .filter((name) => name !== activeName && !pins.includes(name))
-    .map((name) => itemByName.get(name))
-    .filter(Boolean)
-    .slice(0, MAX_RECENT)
 
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -206,8 +198,6 @@ export default function WorkspaceShell({
 
   const select = (name) => {
     onSelect(name)
-    // Remember the pages opened most recently.
-    if (itemByName.has(name)) setRecent((list) => [name, ...list.filter((n) => n !== name)].slice(0, MAX_RECENT + 1))
     setMobileOpen(false)
     setQuery('')
     const group = groups.find((g) => g.items.some((i) => i.name === name))
@@ -278,13 +268,6 @@ export default function WorkspaceShell({
                 <div className={cx('pt-3', collapsed && 'lg:hidden')}>
                   <SideHeading icon={Star} collapsed={collapsed}>Pinned</SideHeading>
                   {pinnedItems.map((item) => <NavItem key={item.name} item={item} {...navProps} {...pinProps(item)} />)}
-                </div>
-              )}
-
-              {recentItems.length > 0 && (
-                <div className={cx('pt-3', collapsed && 'lg:hidden')}>
-                  <SideHeading icon={Clock3} collapsed={collapsed}>Recent</SideHeading>
-                  {recentItems.map((item) => <NavItem key={item.name} item={item} {...navProps} />)}
                 </div>
               )}
 
