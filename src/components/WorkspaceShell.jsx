@@ -110,7 +110,8 @@ function SideHeading({ icon: Icon, children, collapsed }) {
 /*
   Shared frame for the role workspaces.
   - overview: { name, label, icon }
-  - groups: [{ id, label, icon, sections?: [{ id, label, items }], items }]
+  - groups: [{ id, label, icon, area?, sections?: [{ id, label, items }], items }]
+    area: heading above the groups of the same part (HR, Operations). Keep those groups together.
   - items: { name, label, icon }
   - signOutInHeader: show the person and the Sign out button in the top bar instead of the sidebar footer
 */
@@ -289,12 +290,45 @@ export default function WorkspaceShell({
 
               <div className={cx('mx-3 mb-1 mt-4 border-t border-white/10', collapsed && 'lg:hidden')} />
 
-              {groups.map((group) => {
+              {groups.map((group, index) => {
+                const heading = group.area && group.area !== groups[index - 1]?.area && (
+                  <p className={cx('flex items-center gap-3 px-3 pb-1 text-sm font-semibold text-gold-300', index ? 'pt-5' : 'pt-2', collapsed && 'lg:hidden')}>
+                    {group.area}
+                    <span className="h-px flex-1 bg-gold-300/30" aria-hidden="true" />
+                  </p>
+                )
+                // A group that is only one page of the same name opens it directly.
+                if (group.items.length === 1 && group.items[0].label === group.label) {
+                  const [item] = group.items
+                  const active = item.name === activeName
+                  return (
+                    <div key={group.id} className="pt-1">
+                      {heading}
+                      <button
+                        type="button"
+                        onClick={() => select(item.name)}
+                        aria-current={active ? 'page' : undefined}
+                        title={collapsed ? item.label : undefined}
+                        className={cx(
+                          'flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold transition',
+                          active ? 'bg-white text-slate-900 shadow-lg shadow-black/20' : 'text-brand-50 hover:bg-white/5 hover:text-white',
+                          collapsed && 'lg:justify-center lg:px-0',
+                        )}
+                      >
+                        <span className={cx('grid size-7 shrink-0 place-items-center rounded-lg', active ? 'bg-brand-700 text-white' : 'bg-white/10 text-brand-100/80')}>
+                          <item.icon className="size-4" aria-hidden="true" />
+                        </span>
+                        <span className={cx('min-w-0 flex-1', collapsed && 'lg:hidden')}>{item.label}</span>
+                      </button>
+                    </div>
+                  )
+                }
                 const open = collapsed || openGroupId === group.id
                 const hasActive = group.items.some((i) => i.name === activeName)
                 const GroupIcon = group.icon
                 return (
                   <div key={group.id} className="pt-1">
+                    {heading}
                     <button
                       type="button"
                       onClick={() => setOpenGroupId((id) => (id === group.id ? null : group.id))}
@@ -382,7 +416,7 @@ export default function WorkspaceShell({
                 {activeGroup && (
                   <>
                     <ChevronRight className="size-3 shrink-0 text-slate-300" aria-hidden="true" />
-                    <span className="truncate">{activeGroup.label}</span>
+                    <span className="truncate">{activeGroup.label === activeItem?.label ? activeGroup.area ?? activeGroup.label : activeGroup.label}</span>
                   </>
                 )}
                 {activeSection && activeSection.label !== activeGroup.label && (

@@ -237,7 +237,7 @@ export default function HrFiles({ role, pages = [], onNavigate }) {
 
   if (!cabinets) {
     return error
-      ? <div className="space-y-3"><Alert>HR Files could not be opened: {error}</Alert><Button tone="brand" onClick={reload}>Try again</Button></div>
+      ? <div className="space-y-3"><Alert>The files could not be opened: {error}</Alert><Button tone="brand" onClick={reload}>Try again</Button></div>
       : <p className="text-sm text-slate-600" role="status">Opening the cabinets…</p>
   }
   if (!cabinets.length) return <Alert tone="amber">There is no branch cabinet for this account yet. Ask the Super Admin to check your branch.</Alert>

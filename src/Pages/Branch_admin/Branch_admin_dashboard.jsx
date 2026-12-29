@@ -12,7 +12,6 @@ import {
   FileSignature,
   FolderOpen,
   Home,
-  IdCard,
   Boxes,
   HandCoins,
   ReceiptText,
@@ -175,17 +174,20 @@ const inventoryNavigationSections = [
   }
 ]
 
+// area: the part of the side menu, people (HR) or running the branch (Operations).
 export const navigationGroups = [
   {
     id: 'hr',
-    label: 'HR',
-    icon: IdCard,
+    area: 'HR',
+    label: 'Files',
+    icon: FolderOpen,
     items: [
-      { name: 'HR Files', label: 'HR Files', component: BranchHrFiles, icon: FolderOpen }
+      { name: 'HR Files', label: 'Files', component: BranchHrFiles, icon: FolderOpen }
     ]
   },
   {
     id: 'employee-management',
+    area: 'HR',
     label: 'Employee Management',
     icon: UserCog,
     sections: employeeNavigationSections,
@@ -193,6 +195,7 @@ export const navigationGroups = [
   },
   {
     id: 'payroll-finance',
+    area: 'HR',
     label: 'Payroll & Finance',
     icon: HandCoins,
     sections: payrollNavigationSections,
@@ -200,6 +203,7 @@ export const navigationGroups = [
   },
    {
     id: 'sales',
+    area: 'Operations',
     label: 'Sales',
     icon: ShoppingCart,
     sections: salesNavigationSections,
@@ -207,6 +211,7 @@ export const navigationGroups = [
   },
   {
     id: 'expense',
+    area: 'Operations',
     label: 'Expense',
     icon: ReceiptText,
     items: [
@@ -216,6 +221,7 @@ export const navigationGroups = [
   },
   {
     id: 'inventory',
+    area: 'Operations',
     label: 'Inventory',
     icon: Boxes,
     sections: inventoryNavigationSections,
