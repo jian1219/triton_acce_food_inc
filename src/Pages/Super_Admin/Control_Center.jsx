@@ -262,7 +262,7 @@ function AccountModal({ open, mode, account, presetRole, presetBranchId, branche
           <p className="mt-3 text-xs text-slate-500">On a phone the sign-in opens the TAFI Admin app (requests, royalty receipts). If you linked their employee record, its "Me" tab has their own profile, payslip, cash advance and leave.</p>
         )}
         {created.role === 'accountant' && (
-          <p className="mt-3 text-xs text-slate-500">They sign in at this link and open the Accountant dashboard. If you linked their employee record, their own profile, payslip, cash advance and leave are under "My Info".</p>
+          <p className="mt-3 text-xs text-slate-500">They sign in at this link and open the Accountant dashboard; on a phone it opens the Accountant app. If you linked their employee record, their own profile, payslip, cash advance and leave are under "My Info" ("Me" in the phone app).</p>
         )}
         {created.role === 'super_admin' && (
           <p className="mt-3 text-xs text-slate-500">They sign in at this link and open the Control Center. If you linked their employee record, their own profile, payslip, cash advance and leave are under "My Info".</p>

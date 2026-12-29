@@ -23,7 +23,7 @@ export const ROLE_HOME = {
 }
 
 // Roles with a phone app: signing in on a phone opens it instead of the laptop dashboard.
-const PHONE_HOME = { branch_admin: '/branch-app', tafi_admin: '/tafi-app', super_admin: '/admin-app' }
+const PHONE_HOME = { branch_admin: '/branch-app', tafi_admin: '/tafi-app', super_admin: '/admin-app', accountant: '/accountant-app' }
 
 export function homeForRole(role) {
   const isPhone = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 767px)').matches
@@ -80,7 +80,8 @@ export const DEVICE_ROLES = ['attendance_device', 'scanner_device']
 // The phone apps (Employee, TAFI Admin, Branch Admin, Store Manager) stay signed in for 30 days
 // since the last password or QR sign-in; the laptop dashboards keep the 12-hour limit. The server
 // session of these roles lasts 30 days too (migration 20261221130000_phone_app_sessions_30_days).
-// The Super Admin app (/admin-app) is left out on purpose: that account keeps the 12-hour limit.
+// The Super Admin app (/admin-app) and the Accountant app (/accountant-app) are left out on purpose:
+// those accounts keep the 12-hour limit.
 export const PHONE_APP_SIGN_IN_AGE_MS = 30 * 24 * 60 * 60 * 1000
 const PHONE_APP_PATHS = ['/employee', '/tafi-app', '/branch-app']
 

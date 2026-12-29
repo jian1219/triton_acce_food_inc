@@ -16,8 +16,8 @@ const PAGES = [
   { id: 'profile', label: 'Profile', icon: UserRound },
 ]
 
-// The Branch Admin's own employee record: the same pages as the employee phone app.
-export default function BranchAppMe({ employee }) {
+// The signed-in admin's own employee record: the same pages as the employee phone app.
+export default function BranchAppMe({ employee, requesterRole = 'branch_admin' }) {
   const [page, setPage] = useSessionStorageState('tafi-branch-app-me', 'home', PAGES.map((item) => item.id))
 
   if (employee.loading) return <p className="text-sm text-slate-500" role="status">Loading your employee record…</p>
@@ -59,7 +59,7 @@ export default function BranchAppMe({ employee }) {
       </div>
       {page === 'home' && <EmployeeHome profile={data} onNavigate={go} />}
       {page === 'payslip' && <EmployeePayslip profile={data} />}
-      {page === 'cash' && <EmployeeCashAdvance profile={data} requesterRole="branch_admin" />}
+      {page === 'cash' && <EmployeeCashAdvance profile={data} requesterRole={requesterRole} />}
       {page === 'leave' && <EmployeeLeave profile={data} />}
       {page === 'profile' && <EmployeeProfile profile={data} />}
     </div>

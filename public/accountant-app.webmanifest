@@ -1,0 +1,19 @@
+{
+  "id": "/accountant-app",
+  "name": "Triton Accountant",
+  "short_name": "Accountant",
+  "description": "Sales, expenses, supplier bills and order slips of every branch, from your phone.",
+  "start_url": "/accountant-app",
+  "scope": "/accountant-app",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a4a4b",
+  "theme_color": "#0a4a4b",
+  "icons": [
+    { "src": "/tafi-attendance-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/tafi-attendance-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ],
+  "related_applications": [
+    { "platform": "webapp", "url": "https://triton-acce-food-inc.netlify.app/accountant-app.webmanifest" }
+  ]
+}

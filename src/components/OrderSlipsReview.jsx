@@ -69,7 +69,7 @@ const orderLabel = (slip) => [
   slip.table_no ? `Table ${slip.table_no}` : null,
 ].filter(Boolean).join(' · ')
 
-function IssueChips({ slip }) {
+export function IssueChips({ slip }) {
   if (!slip.issues?.length) {
     return <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700"><CheckCircle2 className="size-3.5" /> OK</span>
   }
@@ -85,7 +85,7 @@ function IssueChips({ slip }) {
   )
 }
 
-function ItemLines({ items, dark = false }) {
+export function ItemLines({ items, dark = false }) {
   return (
     <ul className="space-y-0.5">
       {items.map((item, index) => (
@@ -99,7 +99,7 @@ function ItemLines({ items, dark = false }) {
   )
 }
 
-function ReaderBadge({ photo }) {
+export function ReaderBadge({ photo }) {
   const base = 'absolute right-1.5 top-1.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold shadow'
   if (photo.reading_status === 'done') {
     return photo.slip_count
@@ -110,7 +110,7 @@ function ReaderBadge({ photo }) {
   return <span className={cx(base, 'bg-slate-900/70 text-white')}><Loader2 className="size-3 animate-spin" /> Reading</span>
 }
 
-function SlipLightbox({ sessionToken, branchName, photos, slips, index, onIndex, onClose }) {
+export function SlipLightbox({ sessionToken, branchName, photos, slips, index, onIndex, onClose }) {
   const photo = photos[index]
   const image = useLoad(async () => (await rpc('office_get_order_slip', { p_session_token: sessionToken, p_photo_id: photo.photo_id }))[0] ?? null,
     [sessionToken, photo.photo_id])
@@ -146,7 +146,7 @@ function SlipLightbox({ sessionToken, branchName, photos, slips, index, onIndex,
 
   return (
     <div className="fixed inset-0 z-[200] flex flex-col bg-slate-950/95 text-white" role="dialog" aria-modal="true" aria-label="Order slip photo">
-      <div className="flex items-center gap-3 px-5 py-3">
+      <div className="flex items-center gap-3 px-5 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">{branchName} · Photo {index + 1} of {photos.length}</p>
           <p className="truncate text-xs text-white/60">{longDate(photo.slip_date)} · saved {timeLabel(photo.uploaded_at)}{photo.uploaded_by ? ` by ${photo.uploaded_by}` : ''}</p>
@@ -160,13 +160,13 @@ function SlipLightbox({ sessionToken, branchName, photos, slips, index, onIndex,
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-3 px-3 pb-5 lg:flex-row">
         <div className="relative flex min-h-0 flex-1 items-center gap-3">
-          <button type="button" disabled={index === 0} onClick={() => onIndex(index - 1)} className="rounded-full bg-white/10 p-3 hover:bg-white/20 disabled:opacity-20" aria-label="Previous photo"><ChevronLeft className="size-6" /></button>
+          <button type="button" disabled={index === 0} onClick={() => onIndex(index - 1)} className="rounded-full bg-white/10 p-3 hover:bg-white/20 disabled:opacity-20 max-lg:absolute max-lg:left-1 max-lg:z-10 max-lg:bg-slate-950/60" aria-label="Previous photo"><ChevronLeft className="size-6" /></button>
           <div className="relative flex h-full min-w-0 flex-1 items-center justify-center">
             <img src={src} alt={`Order slip ${index + 1}`} className={cx('max-h-full max-w-full rounded-lg object-contain shadow-2xl', image.loading && 'blur-sm')} />
             {image.loading && <Loader2 className="absolute size-8 animate-spin text-white/80" />}
             {image.error && <p className="absolute bottom-3 rounded-xl bg-rose-500/20 px-3 py-2 text-xs text-rose-200">{image.error}</p>}
           </div>
-          <button type="button" disabled={index >= photos.length - 1} onClick={() => onIndex(index + 1)} className="rounded-full bg-white/10 p-3 hover:bg-white/20 disabled:opacity-20" aria-label="Next photo"><ChevronRight className="size-6" /></button>
+          <button type="button" disabled={index >= photos.length - 1} onClick={() => onIndex(index + 1)} className="rounded-full bg-white/10 p-3 hover:bg-white/20 disabled:opacity-20 max-lg:absolute max-lg:right-1 max-lg:z-10 max-lg:bg-slate-950/60" aria-label="Next photo"><ChevronRight className="size-6" /></button>
         </div>
 
         <aside className="max-h-[45vh] shrink-0 overflow-y-auto rounded-2xl bg-white/[0.06] p-4 ring-1 ring-white/10 lg:max-h-none lg:w-[380px]">

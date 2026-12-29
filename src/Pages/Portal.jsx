@@ -13,6 +13,7 @@ import { homeForRole, ROLE_LABEL } from '../lib/session'
 
 const phoneApps = [
   { to: '/tafi-app', icon: Building2, name: 'TAFI Admin', text: 'Certify leave, post memos, add royalty receipts and enroll faces on the go.' },
+  { to: '/accountant-app', icon: Calculator, name: 'Accountant', text: 'Sales, expenses, supplier bills and order slips of every branch.' },
   { to: '/branch-app', icon: Store, name: 'Branch Admin', text: 'Branch requests, order slips and daily figures.' },
   { to: '/store-manager', icon: BadgeCheck, name: 'Store Manager', text: 'Approve your team’s leave and cash advances.' },
   { to: '/employee', icon: Smartphone, name: 'Employee', text: 'Payslips, attendance, leave and cash advance requests.' },
@@ -135,7 +136,7 @@ export default function Portal() {
         <section id="phone-apps" aria-labelledby="phone-apps-title" className="scroll-mt-6 rounded-3xl bg-white p-5 shadow-xl shadow-brand-950/10 ring-1 ring-slate-200/70 sm:p-7">
           <SectionTitle id="phone-apps-title" eyebrow="Phone apps" title="Install on your phone"
             text="Open the link on your phone, sign in, then add it to your Home Screen. Turn on notifications to get requests and memos right away." />
-          <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             {phoneApps.map(({ to, icon: Icon, name, text }) => (
               <div key={to}
                 className="group relative flex flex-col rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-200/70 transition hover:-translate-y-0.5 hover:bg-white hover:shadow-lg hover:shadow-brand-900/10 hover:ring-gold-300 has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-gold-400">
