@@ -11,8 +11,9 @@ import { useLoad } from '../Employee_Account/employeeUi'
 // Employee app pages -> Store Manager dashboard tab names
 const TAB_FOR = { home: 'My Summary', payslip: 'My Payslip', cash: 'My Cash Advance', leave: 'My Leave', profile: 'My Profile' }
 
-// The Store Manager's own employee record: the same pages as the employee phone app.
-function MyInfo({ page, onNavigate }) {
+// The Store Manager's or Accountant's own employee record: the same pages as the employee phone app.
+// tabFor: the dashboard's page for each employee app page.
+export default function MyInfo({ page, onNavigate, requesterRole = 'store_manager', tabFor = TAB_FOR }) {
   const profile = useLoad(() => employeeApi.profile(), [])
   const photo = useLoad(() => employeeApi.photo(), [])
 
@@ -31,7 +32,7 @@ function MyInfo({ page, onNavigate }) {
 
   const data = profile.data
   const initials = data.name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
-  const go = (id) => onNavigate?.(TAB_FOR[id] ?? 'My Summary')
+  const go = (id) => onNavigate?.(tabFor[id] ?? tabFor.home)
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -47,7 +48,7 @@ function MyInfo({ page, onNavigate }) {
       </section>
       {page === 'home' && <EmployeeHome profile={data} onNavigate={go} />}
       {page === 'payslip' && <EmployeePayslip profile={data} />}
-      {page === 'cash' && <EmployeeCashAdvance profile={data} requesterRole="store_manager" />}
+      {page === 'cash' && <EmployeeCashAdvance profile={data} requesterRole={requesterRole} />}
       {page === 'leave' && <EmployeeLeave profile={data} />}
       {page === 'profile' && <EmployeeProfile profile={data} />}
     </div>

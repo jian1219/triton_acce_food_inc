@@ -95,6 +95,12 @@ try {
   for (const [name, fn] of [['acc', null], ['own', null]]) {
     const s = await signIn(email(name))
     check(`${name === 'acc' ? 'accountant' : 'owner'} signs in`, Boolean(s.session?.profile?.session_token), s.error?.message ?? fn)
+    if (name !== 'acc') continue
+    // Not linked to an employee: My Info is off, and nobody else's requests show instead.
+    for (const list of ['wf_list_cash_advance_requests', 'wf_list_leave_requests', 'emp_get_profile']) {
+      r = await s.client.rpc(list)
+      check(`unlinked accountant is refused by ${list}`, r.error?.code === '42501', r.error?.message ?? 'allowed')
+    }
   }
 
   // 4. A stolen session token is useless to anyone else.

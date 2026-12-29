@@ -2,7 +2,7 @@ import { useShownTab } from '../../lib/hiddenSections'
 import { getWorkspaceProfile } from '../../lib/session'
 import { lazy, Suspense, useState } from 'react'
 import { Navigate } from 'react-router-dom'
-import { Barcode, Boxes, CalendarRange, ClipboardList, FileText, Fish, Images, Landmark, LayoutDashboard, Package, Receipt, ReceiptText, ShoppingCart, Wallet } from 'lucide-react'
+import { Barcode, Boxes, CalendarCheck, CalendarRange, CircleDollarSign, ClipboardList, FileText, Fish, IdCard, Images, Landmark, LayoutDashboard, Package, Receipt, ReceiptText, ShoppingCart, UserRound, Wallet } from 'lucide-react'
 import {
 	listAccountantBranchCDJEntries,
 	createAccountantBranchCDJEntry,
@@ -28,6 +28,7 @@ const AccountantSales = lazy(() => import('./Accountant_Sales'))
 const TafiTunaConsumption = lazy(() => import('../TAFI_Admin/TAFI_Tuna_Consumption'))
 const TafiRoyaltyFeeBilling = lazy(() => import('../TAFI_Admin/TAFI_Royalty_Fee_Billing'))
 const OrderSlipsReview = lazy(() => import('../../components/OrderSlipsReview'))
+const MyInfo = lazy(() => import('../Store_Manager/Store_Manager_My_Info'))
 const AccountingDashboard = lazy(() => import('../../components/AccountingDashboard'))
 
 // WorkspaceShell identifies pages by `name`
@@ -81,8 +82,19 @@ export const navigationGroups = [
 			page('tuna-consumption', 'Tuna Consumption', Fish),
 			page('royalty-fee', 'Royalty Fee Billing', Landmark)
 		] }
+	]),
+	group('my-info', 'My Info', IdCard, [
+		{ id: 'my-info-all', label: 'My employee record', items: [
+			page('my-summary', 'My Summary', IdCard),
+			page('my-payslip', 'My Payslip', Wallet),
+			page('my-cash-advance', 'My Cash Advance', CircleDollarSign),
+			page('my-leave', 'My Leave', CalendarCheck),
+			page('my-profile', 'My Profile', UserRound)
+		] }
 	])
 ]
+// Employee app page -> page here. It works once the Super Admin links the account to an employee.
+const myInfoPages = { home: 'my-summary', payslip: 'my-payslip', cash: 'my-cash-advance', leave: 'my-leave', profile: 'my-profile' }
 const pageIds = [overviewPage.id, ...navigationGroups.flatMap((g) => g.items.map((item) => item.id))]
 const salesPageIds = navigationGroups.find((g) => g.id === 'sales').items.map((item) => item.id)
 
@@ -143,7 +155,9 @@ export default function AccountantDashboard() {
 			case 'tuna-consumption': return <TafiTunaConsumption sessionToken={sessionToken} listBranches={listAccountantInventoryBranches} roleLabel="Accountant" />
 			case 'royalty-fee': return <TafiRoyaltyFeeBilling sessionToken={sessionToken} roleLabel="Accountant" />
 			case 'order-slips': return <OrderSlipsReview sessionToken={sessionToken} />
-			default:
+			default: {
+				const myInfoPage = Object.keys(myInfoPages).find((id) => myInfoPages[id] === activePage)
+				if (myInfoPage) return <MyInfo page={myInfoPage} onNavigate={setActivePage} requesterRole="employee" tabFor={myInfoPages} />
 				if (!salesPageIds.includes(activePage)) return null
 				return (
 					<AccountantSales
@@ -153,6 +167,7 @@ export default function AccountantDashboard() {
 						onSelectedBranchChange={setSelectedSalesBranchId}
 					/>
 				)
+			}
 		}
 	}
 
