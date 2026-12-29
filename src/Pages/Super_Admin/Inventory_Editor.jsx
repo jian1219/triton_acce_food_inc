@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Barcode, Boxes, Package, Pencil, Search, Store } from 'lucide-react'
+import { Barcode, Boxes, Package, Pencil, Search, Store, Trash2 } from 'lucide-react'
 import { Alert, Badge, Button, Card, Field, Input, Modal, Select, cx, formatDateTime } from '../../components/ui'
 import { controlApi } from '../../lib/controlApi'
+import DeleteBarcodeModal from './Delete_Barcode_Modal'
 
 // Super Admin > Inventory editor: correct any inventory detail, including quantities, when someone
 // entered it wrong. Every change goes to the audit log. Migration 20261223120000.
 //  - Inventory items: catalog details, branch visibility, TAFI manual quantity and re-order level.
-//  - TAFI barcodes: a barcode's count (kept on the stock card as a correction) and each batch's
+//  - TAFI barcodes: a barcode's count (kept on the stock card as a correction), deleting a barcode, and each batch's
 //    price, reference and note.
 //  - Branch inventory: available quantity, re-order level, and branch-only item details.
 
@@ -285,6 +286,7 @@ function BarcodesTab({ onNotice }) {
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
   const [editing, setEditing] = useState(null)
+  const [deleting, setDeleting] = useState(null)
 
   const load = useCallback(() => {
     controlApi.tafiBarcodes().then(setRows).catch((err) => setError(err.message))
@@ -311,12 +313,22 @@ function BarcodesTab({ onNotice }) {
               <td className="px-4 py-2.5">{r.unit_of_measure}</td>
               <td className="px-4 py-2.5 tabular-nums">{qty(r.scan_count)}</td>
               <td className="px-4 py-2.5 tabular-nums">{peso(r.price)}</td>
-              <td className="px-4 py-2.5 text-right"><EditButton label={`Edit ${r.barcode}`} onClick={() => setEditing(r)} /></td>
+              <td className="whitespace-nowrap px-4 py-2.5 text-right">
+                <EditButton label={`Edit ${r.barcode}`} onClick={() => setEditing(r)} />
+                <button type="button" onClick={() => setDeleting(r)} aria-label={`Delete barcode ${r.barcode}`} title="Delete barcode"
+                  className="ml-1 rounded-lg p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-700">
+                  <Trash2 className="size-4" aria-hidden="true" />
+                </button>
+              </td>
             </tr>
           ))}
         </Table>
       )}
       {rows && !filtered.length && <p className="p-6 text-sm text-slate-500">No barcodes match this search.</p>}
+      {deleting && (
+        <DeleteBarcodeModal item={deleting} onClose={() => setDeleting(null)}
+          onDeleted={(msg) => { setDeleting(null); onNotice(msg); load() }} />
+      )}
       <BarcodeModal
         barcode={editing}
         onClose={() => setEditing(null)}

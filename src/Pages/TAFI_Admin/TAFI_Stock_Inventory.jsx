@@ -1,5 +1,5 @@
 import { useShownTab } from '../../lib/hiddenSections'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { useConfirm } from '../../lib/ConfirmationContext'
 import { Check, Download, History, Pencil, Trash2, X } from 'lucide-react'
 import {
@@ -71,6 +71,9 @@ function hasBarcodeUnitPrice(item) {
 }
 
 
+// The Super Admin can delete any barcode; TAFI Admin only one with a count of zero.
+const DeleteBarcodeModal = lazy(() => import('../Super_Admin/Delete_Barcode_Modal'))
+
 export default function TafiStockInventory({ sessionToken, role }) {
   const confirm = useConfirm()
 	const [stockItems, setStockItems] = useState([])
@@ -97,6 +100,7 @@ export default function TafiStockInventory({ sessionToken, role }) {
 	const [barcodePriceFilter, setBarcodePriceFilter] = useState('all')
 	const [isExportingBarcodeInventory, setIsExportingBarcodeInventory] = useState(false)
 	const [barcodeExportError, setBarcodeExportError] = useState('')
+	const [barcodeToDelete, setBarcodeToDelete] = useState(null)
 	const [barcodeDeleteError, setBarcodeDeleteError] = useState('')
 	const [barcodeDeleteNotice, setBarcodeDeleteNotice] = useState('')
 	const [deletingBarcode, setDeletingBarcode] = useState('')
@@ -333,6 +337,12 @@ export default function TafiStockInventory({ sessionToken, role }) {
 	}, [activeTab, sessionToken])
 
 	const deleteBarcode = async (item) => {
+		if (role === 'super_admin') {
+			setBarcodeDeleteError('')
+			setBarcodeDeleteNotice('')
+			setBarcodeToDelete(item)
+			return
+		}
 		if (Number(item.scan_count) !== 0) {
 			setBarcodeDeleteError('Only barcode items with a count of zero can be deleted.')
 			return
@@ -1019,6 +1029,21 @@ export default function TafiStockInventory({ sessionToken, role }) {
 				{barcodeExportError && (
 					<p className="accountant-inventory-error" role="alert">{barcodeExportError}</p>
 				)}
+				{barcodeToDelete && (
+					<Suspense fallback={null}>
+						<DeleteBarcodeModal
+							item={barcodeToDelete}
+							onClose={() => setBarcodeToDelete(null)}
+							onDeleted={(message) => {
+								setBarcodeScans((items) => items.filter((scan) => scan.barcode !== barcodeToDelete.barcode))
+								setBarcodeToDelete(null)
+								setBarcodeDeleteNotice(message)
+								// The item's stock count went down with the barcode.
+								listTafiAdminStockInventory(sessionToken).then(({ data }) => { if (data) setStockItems(data) })
+							}}
+						/>
+					</Suspense>
+				)}
 				{isBarcodeLoading ? (
 					<p className="accountant-inventory-empty" role="status">Loading barcode inventory...</p>
 				) : barcodeLoadError ? null : barcodeScans.length ? (
@@ -1083,12 +1108,12 @@ export default function TafiStockInventory({ sessionToken, role }) {
 												{renderBarcodePriceCell(item, 'per-item')}
 												{renderBarcodePriceCell(item, 'total')}
 												<td>
-													{Number(item.scan_count) === 0 && (
+													{(role === 'super_admin' || Number(item.scan_count) === 0) && (
 														<button
 															type="button"
 															className="tafi-barcode-price-action"
 															aria-label={`Delete barcode ${item.barcode}`}
-															title="Delete zero-count barcode"
+															title={role === 'super_admin' ? 'Delete barcode' : 'Delete zero-count barcode'}
 															onClick={() => deleteBarcode(item)}
 															disabled={deletingBarcode !== ''}
 														>

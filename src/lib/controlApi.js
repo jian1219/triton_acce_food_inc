@@ -59,6 +59,8 @@ export const controlApi = {
     call('sa_update_tafi_stock_levels', { p_stock_inventory_id: stockInventoryId, p_manual_available: manualAvailable, p_re_order_level: reOrderLevel }),
   tafiBarcodes: () => call('sa_list_tafi_barcodes'),
   setTafiBarcodeCount: (barcode, count) => call('sa_set_tafi_barcode_count', { p_barcode: barcode, p_count: count }),
+  checkTafiBarcodeDelete: (barcode) => call('sa_check_tafi_barcode_delete', { p_barcode: barcode }),
+  deleteTafiBarcode: (barcode, count) => call('sa_delete_tafi_barcode', { p_barcode: barcode, p_count: count }),
   tafiStockBatches: (barcode) => call('sa_list_tafi_stock_batches', { p_barcode: barcode }),
   updateTafiStockBatch: (batchId, unitCost, reference, note) =>
     call('sa_update_tafi_stock_batch', { p_batch_id: batchId, p_unit_cost: unitCost, p_reference: reference, p_note: note }),
