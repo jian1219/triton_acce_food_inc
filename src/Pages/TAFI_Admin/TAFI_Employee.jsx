@@ -65,6 +65,14 @@ const employmentStatusLabels = {
 	suspended: 'Suspended',
 	inactive: 'Inactive'
 }
+// What the employee status date means for each status.
+const employmentStatusDateLabels = {
+	resign: 'Date resigned',
+	awol: 'AWOL since',
+	terminated: 'Date terminated',
+	suspended: 'Suspended since',
+	inactive: 'Inactive since'
+}
 
 const attendanceStatusDetails = {
 	present: { label: '✓', description: 'Present', className: statusCodeClassNames[statusCodes.present] },
@@ -99,6 +107,14 @@ function formatDate(value) {
 		day: 'numeric',
 		timeZone: 'UTC'
 	}).format(date)
+}
+
+// "Terminated · Dec 4, 2026", or only the status when there is no date.
+function employmentStatusTag(employee) {
+	const label = employmentStatusLabels[employee.employment_status] ?? employee.employment_status
+	if (employee.employment_status === 'active' || !employee.employment_status_date) return label
+	const date = new Date(`${employee.employment_status_date}T00:00:00Z`)
+	return `${label} · ${new Intl.DateTimeFormat('en-PH', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(date)}`
 }
 
 function getAge(birthday) {
@@ -962,7 +978,7 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 											<span className="bei-chip is-gold"><ShieldCheck size={13} aria-hidden="true" /> {selectedEmployee.employment_classification}</span>
 										)}
 										<span className={`bei-chip is-employment-${selectedEmployee.employment_status}`}>
-											{employmentStatusLabels[selectedEmployee.employment_status] ?? selectedEmployee.employment_status}
+											{employmentStatusTag(selectedEmployee)}
 										</span>
 										{!readOnly && !isEditingIdentity && (
 											<button
@@ -1228,7 +1244,7 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 									</select>
 								</label>
 								<label>
-									<span>Employee status effective date</span>
+									<span>{employmentStatusDateLabels[profileForm.employmentStatus] ?? 'Employee status effective date'}</span>
 									<input
 										type="date"
 										max={todayDateKey}
@@ -1420,8 +1436,14 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 											<InfoField label="Employment type" value={selectedEmployee.employment_classification} />
 											<InfoField
 												label="Employee status"
-												value={`${employmentStatusLabels[selectedEmployee.employment_status] ?? selectedEmployee.employment_status}${selectedEmployee.employment_status_date ? ` · since ${formatDate(selectedEmployee.employment_status_date)}` : ''}`}
+												value={`${employmentStatusLabels[selectedEmployee.employment_status] ?? selectedEmployee.employment_status}${isActiveEmployee(selectedEmployee) && selectedEmployee.employment_status_date ? ` · since ${formatDate(selectedEmployee.employment_status_date)}` : ''}`}
 											/>
+											{!isActiveEmployee(selectedEmployee) && (
+												<InfoField
+													label={employmentStatusDateLabels[selectedEmployee.employment_status] ?? 'Status date'}
+													value={selectedEmployee.employment_status_date ? formatDate(selectedEmployee.employment_status_date) : ''}
+												/>
+											)}
 										</dl>
 										<ol className="bei-timeline" aria-label="Employment record">
 											{[
@@ -1831,7 +1853,7 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 														<span className="is-branch">{employee.branch_name === 'TAFI - HO' ? 'TAFI' : employee.branch_name}</span>
 													)}
 													{employee.employment_status && employee.employment_status !== 'active' && (
-														<span className="is-warning">{employmentStatusLabels[employee.employment_status] ?? employee.employment_status}</span>
+														<span className="is-warning">{employmentStatusTag(employee)}</span>
 													)}
 												</span>
 												<span className="bei-employee-foot">
