@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Activity, BadgeCheck, ChevronDown, Building2, Calculator, Camera, Check, Clock3, Copy, Crown, History, IdCard, KeyRound, LayoutDashboard, LogOut,
+  Activity, BadgeCheck, ChevronDown, Building2, CalendarCheck, Calculator, Camera, Check, CircleDollarSign, Clock3, Copy, Crown, History, IdCard, KeyRound, LayoutDashboard, LogOut,
   Menu, MonitorSmartphone, PanelLeft, PanelRight, Smartphone, Pencil, Plus, Power, QrCode, RefreshCw, ScanBarcode, ScanFace, Search, ShieldCheck, Store, UserCheck, Images,
-  Trash2, UserRound, Users, Wand2, X,
+  Trash2, UserRound, Users, Wallet, Wand2, X,
 } from 'lucide-react'
 import {
   Alert, Badge, BrandMark, Button, Card, EmptyState, Field, Input, Modal, PasswordInput, Select, cx,
@@ -27,6 +27,9 @@ import PhoneFrame from './Super_Admin_Phone_Frame'
 import WorkspacePages from './Workspace_Pages'
 import { readableSection } from '../../lib/workspaceSections'
 import InventoryEditor from './Inventory_Editor'
+
+// The Super Admin's own employee record, the same pages as the employee phone app.
+const MyInfo = lazy(() => import('../Store_Manager/Store_Manager_My_Info'))
 
 const ROLE_META = {
   super_admin: { icon: Crown, tone: 'violet' },
@@ -88,7 +91,19 @@ const NAV_GROUPS = [
       { id: 'audit', label: 'Audit log', icon: History },
     ],
   },
+  {
+    id: 'my-info', label: 'My Info', icon: IdCard,
+    items: [
+      { id: 'my-summary', label: 'My Summary', icon: IdCard },
+      { id: 'my-payslip', label: 'My Payslip', icon: Wallet },
+      { id: 'my-cash-advance', label: 'My Cash Advance', icon: CircleDollarSign },
+      { id: 'my-leave', label: 'My Leave', icon: CalendarCheck },
+      { id: 'my-profile', label: 'My Profile', icon: UserRound },
+    ],
+  },
 ]
+// Employee app page -> Control Center section
+const MY_INFO_PAGES = { home: 'my-summary', payslip: 'my-payslip', cash: 'my-cash-advance', leave: 'my-leave', profile: 'my-profile' }
 const NAV = NAV_GROUPS.flatMap((group) => group.items)
 const groupOf = (section) => NAV_GROUPS.find((group) => group.items.some((item) => item.id === section))?.id
 
@@ -145,6 +160,7 @@ function AccountModal({ open, mode, account, presetRole, presetBranchId, branche
     setError('')
     setCreated(null)
     setEmployeeQuery('')
+    setEmployees(null) // an account deleted since the last time frees its employee
     setForm(editing
       ? { role: account.role, fullName: account.full_name, email: account.email, branchId: account.branch_id ?? '', employeeId: undefined, password: '' }
       : { role: presetRole ?? 'tafi_admin', fullName: '', email: '', branchId: presetBranchId ?? branches[0]?.branch_id ?? '', employeeId: '', password: generatePassword() })
@@ -158,8 +174,9 @@ function AccountModal({ open, mode, account, presetRole, presetBranchId, branche
   const isBranchAdmin = form.role === 'branch_admin'
   const isTafiAdmin = form.role === 'tafi_admin'
   const isAccountant = form.role === 'accountant'
-  // Employee accounts must pick an employee; Store Manager, Branch Admin, TAFI Admin and Accountant accounts may (it gives them "My Info").
-  const canLinkEmployee = isStoreManager || isBranchAdmin || isTafiAdmin || isAccountant
+  const isSuperAdmin = form.role === 'super_admin'
+  // Employee accounts must pick an employee; Store Manager, Branch Admin, TAFI Admin, Accountant and Super Admin accounts may (it gives them "My Info").
+  const canLinkEmployee = isStoreManager || isBranchAdmin || isTafiAdmin || isAccountant || isSuperAdmin
   const showEmployeePicker = (isEmployee && !editing) || canLinkEmployee
 
   // Employee list for the picker, loaded the first time it is needed.
@@ -247,6 +264,9 @@ function AccountModal({ open, mode, account, presetRole, presetBranchId, branche
         {created.role === 'accountant' && (
           <p className="mt-3 text-xs text-slate-500">They sign in at this link and open the Accountant dashboard. If you linked their employee record, their own profile, payslip, cash advance and leave are under "My Info".</p>
         )}
+        {created.role === 'super_admin' && (
+          <p className="mt-3 text-xs text-slate-500">They sign in at this link and open the Control Center. If you linked their employee record, their own profile, payslip, cash advance and leave are under "My Info".</p>
+        )}
         {created.role === 'employee' && (
           <p className="mt-3 text-xs text-slate-500">Open the link on the employee's phone, sign in, then use "Add to Home screen" to install the app. They can change the password in their Profile tab.</p>
         )}
@@ -284,7 +304,7 @@ function AccountModal({ open, mode, account, presetRole, presetBranchId, branche
         )}
         {showEmployeePicker && (
           <Field
-            label={isStoreManager ? 'Store Manager (from the employee list)' : isBranchAdmin ? 'Branch Admin (from the employee list)' : isTafiAdmin ? 'TAFI Admin (from the employee list)' : isAccountant ? 'Accountant (from the employee list)' : 'Employee'}
+            label={isStoreManager ? 'Store Manager (from the employee list)' : isBranchAdmin ? 'Branch Admin (from the employee list)' : isTafiAdmin ? 'TAFI Admin (from the employee list)' : isAccountant ? 'Accountant (from the employee list)' : isSuperAdmin ? 'Super Admin (from the employee list)' : 'Employee'}
             htmlFor="acc-employee"
             hint={isStoreManager
               ? 'Pick the manager to fill in the name, email and branch. Linking gives them their own profile, payslip, cash advance and leave in the Store Manager dashboard. Only active employees without an account are listed.'
@@ -294,6 +314,8 @@ function AccountModal({ open, mode, account, presetRole, presetBranchId, branche
                   ? 'Optional. Linking gives the TAFI Admin their own profile, payslip, cash advance and leave in the "Me" tab of the phone app. Only active employees without an account are listed.'
                   : isAccountant
                     ? 'Optional. Linking gives the Accountant their own profile, payslip, cash advance and leave under "My Info" in the Accountant dashboard. Only active employees without an account are listed.'
+                    : isSuperAdmin
+                      ? 'Optional. Linking gives the Super Admin their own profile, payslip, cash advance and leave under "My Info" in the Control Center. Only active employees without an account are listed.'
                 : 'Only active employees without an app account are listed. Branch follows the employee record.'}
           >
             <Input value={employeeQuery} onChange={(e) => setEmployeeQuery(e.target.value)} placeholder="Search name, code or branch" className="mb-2" aria-label="Search employees" />
@@ -614,9 +636,9 @@ function Overview({ overview, accounts, audit, onNavigate }) {
   )
 }
 
-// Store Manager / Branch Admin / TAFI Admin / Accountant "My Info" (own profile, payslip, cash advance, leave) is on when the account is linked to an employee.
+// Store Manager / Branch Admin / TAFI Admin / Accountant / Super Admin "My Info" (own profile, payslip, cash advance, leave) is on when the account is linked to an employee.
 function MyInfoStatus({ account, linkedEmployee, onEdit }) {
-  if (!['store_manager', 'branch_admin', 'tafi_admin', 'accountant'].includes(account.role)) return null
+  if (!['store_manager', 'branch_admin', 'tafi_admin', 'accountant', 'super_admin'].includes(account.role)) return null
   return linkedEmployee ? (
     <p className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
       <Check className="size-3" aria-hidden="true" /> My Info on · {linkedEmployee.employee_name}
@@ -861,6 +883,13 @@ export default function ControlCenter({ phoneApp = false }) {
   const onTafiPage = isTafiSection(section)
   const onBranchPage = isBranchSection(section)
   const onSidePage = onTafiPage || onBranchPage
+  const myInfoPage = Object.keys(MY_INFO_PAGES).find((page) => MY_INFO_PAGES[page] === section)
+  const myAccount = data.accounts.find((account) => account.auth_user_id === currentUserId)
+  const myInfoOff = Boolean(myAccount) && data.employees.length > 0 && !employeeByUser[currentUserId]
+  const refresh = () => {
+    if (onSidePage || myInfoPage) setTafiRefresh((count) => count + 1)
+    if (!onSidePage) load()
+  }
   const title = NAV.find((n) => n.id === section)?.label ?? tafiSideTitle(section)
 
   const openSection = (id) => {
@@ -872,6 +901,22 @@ export default function ControlCenter({ phoneApp = false }) {
   const pageBody = (
     <>
       {section !== 'shifts' && <ShiftUnlockNotice onOpen={() => openSection('shifts')} />}
+
+      {myInfoPage && myInfoOff && (
+        <Card>
+          <EmptyState icon={IdCard} title="My Info is off">
+            Link your account to your own employee record to see your payslip, attendance, cash advance and leave here.
+          </EmptyState>
+          <div className="-mt-8 pb-10 text-center">
+            <Button icon={IdCard} onClick={() => actions.onEdit(myAccount)}>Link my employee record</Button>
+          </div>
+        </Card>
+      )}
+      {myInfoPage && !myInfoOff && (
+        <Suspense fallback={<p className="text-sm text-slate-500" role="status">Loading…</p>}>
+          <MyInfo key={tafiRefresh} page={myInfoPage} onNavigate={openSection} requesterRole="employee" tabFor={MY_INFO_PAGES} />
+        </Suspense>
+      )}
 
       {section === 'overview' && (
         <Overview overview={data.overview} accounts={data.accounts} audit={data.audit} onNavigate={openSection} />
@@ -1072,7 +1117,7 @@ export default function ControlCenter({ phoneApp = false }) {
     return (
       <>
         <PhoneFrame groups={PHONE_GROUPS} section={section} onSelect={openSection} title={title} workspace={workspace}
-          onSignOut={signOut} onRefresh={load} loading={loading} notice={notice}
+          onSignOut={signOut} onRefresh={refresh} loading={loading} notice={notice}
           actions={section === 'accounts' && (
             <>
               <Button icon={Plus} onClick={() => setAccountModal({ mode: 'create' })}>Add person</Button>
@@ -1180,7 +1225,7 @@ export default function ControlCenter({ phoneApp = false }) {
             <h1 className="truncate text-lg font-semibold tracking-tight text-slate-900">{title}</h1>
             <p className="text-xs text-slate-500">{onTafiPage ? 'TAFI Admin page, opened by the Super Admin' : onBranchPage ? 'Branch Admin page, opened by the Super Admin' : 'Super Admin · Triton ACCE Food Inc.'}</p>
           </div>
-          <Button tone="subtle" icon={RefreshCw} onClick={onSidePage ? () => setTafiRefresh((count) => count + 1) : load} loading={loading} className="hidden sm:inline-flex">Refresh</Button>
+          <Button tone="subtle" icon={RefreshCw} onClick={refresh} loading={loading} className="hidden sm:inline-flex">Refresh</Button>
           {section === 'accounts' && <Button tone="subtle" icon={Users} onClick={() => setBulkOpen(true)} className="hidden sm:inline-flex">Add many employees</Button>}
           {section === 'accounts' && <Button tone="subtle" icon={IdCard} onClick={() => setAccountModal({ mode: 'create', presetRole: 'employee' })} className="hidden sm:inline-flex">Add employee</Button>}
           {section === 'accounts' && <Button icon={Plus} onClick={() => setAccountModal({ mode: 'create' })}>Add person</Button>}

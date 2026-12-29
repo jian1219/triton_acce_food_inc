@@ -1,15 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
-import { LogOut, RefreshCw } from 'lucide-react'
+import { IdCard, LogOut, RefreshCw } from 'lucide-react'
 import { InstallAppPanel } from '../../components/InstallApp'
 import { BrandMark, Button, Modal, cx } from '../../components/ui'
 import { isInstalledApp } from '../../lib/nativeApp'
 
 const SHORT_LABEL = { people: 'People', faces: 'Faces' }
 
-function AccountSheet({ workspace, onSignOut, onClose }) {
+function AccountSheet({ workspace, onMyInfo, onSignOut, onClose }) {
   return (
     <Modal open title={workspace?.full_name || 'Super Admin'} description={workspace?.email} onClose={onClose}>
       <div className="space-y-6">
+        <section className="space-y-2">
+          <h3 className="text-sm font-semibold text-slate-900">My Info</h3>
+          <Button icon={IdCard} className="w-full py-3" onClick={onMyInfo}>Open My Info</Button>
+        </section>
         {!isInstalledApp() && (
           <section className="space-y-3">
             <h3 className="text-sm font-semibold text-slate-900">Install the app</h3>
@@ -29,7 +33,8 @@ function AccountSheet({ workspace, onSignOut, onClose }) {
 }
 
 // The phone app's frame around a Control Center page: header, the group's pages as pills, and the
-// groups as a bottom tab bar. groups: NAV_GROUPS without what the app leaves out.
+// groups as a bottom tab bar, except My Info, which opens from the account button.
+// groups: NAV_GROUPS without what the app leaves out.
 export default function PhoneFrame({ groups, section, onSelect, title, workspace, onSignOut, onRefresh, loading, notice, actions, children }) {
   const [accountOpen, setAccountOpen] = useState(false)
   const group = groups.find((entry) => entry.items.some((item) => item.id === section)) ?? groups[0]
@@ -83,7 +88,7 @@ export default function PhoneFrame({ groups, section, onSelect, title, workspace
 
       <nav className="fixed inset-x-0 bottom-0 z-30 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]" aria-label="Super Admin app">
         <div className="mx-auto grid max-w-xl grid-cols-5 gap-1 rounded-3xl bg-white p-1.5 shadow-[0_-4px_24px_rgba(15,23,42,0.12)] ring-1 ring-slate-200">
-          {groups.map(({ id, label, icon, items }) => {
+          {groups.filter(({ id }) => id !== 'my-info').map(({ id, label, icon, items }) => {
             const Icon = icon ?? items[0].icon
             const active = group.id === id
             return (
@@ -98,7 +103,7 @@ export default function PhoneFrame({ groups, section, onSelect, title, workspace
         </div>
       </nav>
 
-      {accountOpen && <AccountSheet workspace={workspace} onSignOut={onSignOut} onClose={() => setAccountOpen(false)} />}
+      {accountOpen && <AccountSheet workspace={workspace} onMyInfo={() => { setAccountOpen(false); onSelect('my-summary') }} onSignOut={onSignOut} onClose={() => setAccountOpen(false)} />}
     </div>
   )
 }
