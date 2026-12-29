@@ -1,3 +1,9 @@
+# Other websites cannot show these pages inside their own page, and files are only used as the type they are
+/*
+  X-Frame-Options: SAMEORIGIN
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
 /models/*
   Cache-Control: public, max-age=31536000, immutable
 
