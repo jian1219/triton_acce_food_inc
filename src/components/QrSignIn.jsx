@@ -6,9 +6,9 @@ import useInstallableApp from '../lib/useInstallableApp'
 import { BrandMark } from './ui'
 import { isInstalledApp } from '../lib/nativeApp'
 
-// QR sign-in for the Employee, Branch Admin and Store Manager phone apps and the branch attendance
-// tablet (codes made in Super Admin >
-// QR sign-in; migrations 20261218380000, 20261218390000 and 20261218400000). A code works any number
+// QR sign-in for the Employee, Branch Admin, Store Manager, TAFI Admin and Accountant phone apps and
+// the branch attendance tablet (codes made in Super Admin > QR sign-in; migrations 20261218380000,
+// 20261218390000, 20261218400000 and 20261229120000). A code works any number
 // of times until it expires (2 hours by default). The QR opens <app path>?c=<code>, or it is read
 // with the "Scan QR code" button on an app's sign-in screen (ScanQrButton below). A code scanned in
 // another role's app moves to the right app.
@@ -23,6 +23,8 @@ export const QR_APPS = {
   employee: { path: '/employee', manifest: '/employee.webmanifest', name: 'Triton Employee', label: 'Employee app' },
   branch_admin: { path: '/branch-app', manifest: '/branch-admin.webmanifest', name: 'Triton Branch Admin', label: 'Branch Admin app' },
   store_manager: { path: '/store-manager', manifest: '/store-manager.webmanifest', name: 'Triton Store Manager', label: 'Store Manager app' },
+  tafi_admin: { path: '/tafi-app', manifest: '/tafi-app.webmanifest', name: 'Triton TAFI Admin', label: 'TAFI Admin app' },
+  accountant: { path: '/accountant-app', manifest: '/accountant-app.webmanifest', name: 'Triton Accountant', label: 'Accountant app' },
   attendance_device: { path: '/attendance', manifest: '/attendance.webmanifest', name: 'Triton Attendance', label: 'Attendance tablet' },
 }
 
@@ -361,8 +363,8 @@ export function QrGate({ role, children }) {
   if (code) return <QrSignIn role={role} code={code} onDone={() => setCode(null)} />
   return (
     <>
-      {/* The Employee app has its own install sheet, after any sign-in (InstallApp.jsx). */}
-      {role !== 'employee' && <InstallAppBanner role={role} />}
+      {/* The Employee and Accountant apps have their own install sheet, after any sign-in (InstallApp.jsx). */}
+      {!['employee', 'accountant'].includes(role) && <InstallAppBanner role={role} />}
       {children(setCode)}
     </>
   )

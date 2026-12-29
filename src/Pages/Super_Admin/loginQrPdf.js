@@ -9,6 +9,11 @@ const GAP = 4
 const COLS = 3
 const ROWS = 3
 
+// The last step on a card, on paper and in the PDF. The Accountant app signs out after 12 hours.
+export const nextTimeText = (role) => (role === 'accountant'
+  ? 'Next time, open the app from its home screen icon. It signs out after 12 hours: tap “Scan QR code” and scan this card again.'
+  : 'Next time, open the app from its home screen icon.')
+
 // jsPDF's built-in fonts only know Latin-1 punctuation.
 const plain = (text = '') => String(text).replace(/[\u202f\u00a0]/g, " ").replace(/→/g, ">").replace(/[“”]/g, '"').replace(/[‘’]/g, "'")
 
@@ -79,7 +84,7 @@ export async function downloadLoginQrPdf(cards, { appLabel, expiryText }) {
       '1. Point the phone camera at this code and tap the link: you are signed in.',
       '2. Install the app. Android (Chrome): 3-dot menu > "Install app" or "Add to Home screen".',
       '   iPhone: Share > "Add to Home Screen".',
-      '3. Next time, open the app from its home screen icon.',
+      `3. ${nextTimeText(card.role)}`,
     ].map((step) => doc.splitTextToSize(plain(step), inner))
     const stepsHeight = steps.reduce((sum, lines) => sum + lines.length * 2.5 + 0.5, 0)
     let sy = pillY - 1.5 - stepsHeight + 2

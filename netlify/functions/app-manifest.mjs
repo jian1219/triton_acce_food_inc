@@ -7,6 +7,8 @@ const APPS = {
   employee: { manifest: '/employee.webmanifest', path: '/employee' },
   branch_admin: { manifest: '/branch-admin.webmanifest', path: '/branch-app' },
   store_manager: { manifest: '/store-manager.webmanifest', path: '/store-manager' },
+  tafi_admin: { manifest: '/tafi-app.webmanifest', path: '/tafi-app' },
+  accountant: { manifest: '/accountant-app.webmanifest', path: '/accountant-app' },
   attendance_device: { manifest: '/attendance.webmanifest', path: '/attendance' },
 }
 

@@ -5,6 +5,7 @@ import { InstallAppPanel, InstallAppSheet } from '../../components/InstallApp'
 import PhoneFaceAttendance from '../../components/PhoneFaceAttendance'
 import PhoneMenu from '../../components/PhoneMenu'
 import PhoneNotifications from '../../components/PhoneNotifications'
+import { QrGate, ScanQrButton } from '../../components/QrSignIn'
 import { MySignature } from '../../components/SignaturePad'
 import { BrandMark, Button, cx } from '../../components/ui'
 import { useAuth } from '../../lib/auth'
@@ -205,6 +206,7 @@ function AccountantAppShell() {
 
 export default function AccountantApp() {
   return (
+    <QrGate role="accountant">{(scan) => (
     <DeviceGate
       roles={['accountant']}
       icon={Calculator}
@@ -215,8 +217,10 @@ export default function AccountantApp() {
       submitLabel="Sign in"
       footnote="Use your Accountant email and password. Forgot it? Ask the Super Admin to reset it."
       wrongAccountLabel="Sign out and use an Accountant account"
+      belowSignIn={<ScanQrButton onCode={scan} />}
     >
       {() => <AccountantAppShell />}
     </DeviceGate>
+    )}</QrGate>
   )
 }

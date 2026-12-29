@@ -4,9 +4,9 @@ import { Alert, Badge, Button, Card, EmptyState, Input, Select, cx } from '../..
 import { controlApi } from '../../lib/controlApi'
 import { QR_APPS } from '../../components/QrSignIn'
 import QRCode from 'qrcode'
-import { downloadLoginQrPdf } from './loginQrPdf'
+import { downloadLoginQrPdf, nextTimeText } from './loginQrPdf'
 
-// Super Admin > QR sign-in. Tick Employee, Branch Admin or Store Manager accounts, make a QR sign-in
+// Super Admin > QR sign-in. Tick phone app accounts (every role in QR_APPS), make a QR sign-in
 // code for each, and print them; each opens that account's phone app. A code works for a few hours (2 by default) and can be scanned any number of times until
 // then: with the phone camera (opens <app path>?c=<code>) or the "Scan QR code" button on the
 // app's sign-in screen (components/QrSignIn.jsx; migrations 20261218380000, 20261218390000 and
@@ -24,7 +24,9 @@ const VALIDITY = [
 const MIN_MINUTES = 15
 const MAX_MINUTES = 1440
 
-const ROLE_LABEL = { employee: 'Employee', branch_admin: 'Branch Admin', store_manager: 'Store Manager', attendance_device: 'Attendance tablet' }
+const ROLE_LABEL = { employee: 'Employee', branch_admin: 'Branch Admin', store_manager: 'Store Manager', tafi_admin: 'TAFI Admin', accountant: 'Accountant', attendance_device: 'Attendance tablet' }
+// Accounts that open payroll and the company's money: the page warns before a code without a time limit.
+const OFFICE_ROLES = ['tafi_admin', 'accountant']
 
 const shortTime = (value) => new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
 // A code that is not cancelled or expired. It may still be turned off (paused_at).
@@ -106,7 +108,7 @@ function PrintSheet({ cards, onClose }) {
               <li>1. Point the phone camera at this code and tap the link: you are signed in. (In the app, “Scan QR code” on the sign-in screen works too.)</li>
               <li>2. Install the app. <strong>Android (Chrome):</strong> tap the ⋮ menu at the top right → “Install app” or “Add to Home screen”.</li>
               <li className="pl-3"><strong>iPhone:</strong> tap Share → “Add to Home Screen”.</li>
-              <li>3. Next time, open the app from its home screen icon.</li>
+              <li>3. {nextTimeText(card.role)}</li>
             </ol>
             <p className="mt-3 rounded-full bg-slate-100 px-3 py-1 text-[10px] font-medium text-slate-600">
               Scan as many times as needed until {untilText(card.expiresAt)} · keep it private
@@ -188,6 +190,7 @@ export default function LoginQrCodes({ accounts, employees, branches }) {
 
   const chosen = rows.filter((r) => selected.has(r.auth_user_id) && r.is_active)
   const replacing = chosen.filter((r) => isActive(r.code)).length
+  const officeNoLimit = minutes === 0 && chosen.some((r) => OFFICE_ROLES.includes(r.role))
 
   const generate = async () => {
     setError('')
@@ -248,7 +251,7 @@ export default function LoginQrCodes({ accounts, employees, branches }) {
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-2 font-semibold text-slate-900"><QrCode className="size-5 text-amber-500" /> QR sign-in</p>
             <p className="mt-1 text-sm text-slate-500">
-              Tick accounts, then print their codes. A code signs that person into their phone app (Employee, Branch Admin or Store Manager), or a branch's attendance tablet into /attendance, and can be scanned any number of times until it expires.
+              Tick accounts, then print their codes. A code signs that person into their phone app (Employee, Branch Admin, Store Manager, TAFI Admin or Accountant), or a branch's attendance tablet into /attendance, and can be scanned any number of times until it expires.
               Choose <strong>No limit</strong> for a code that never expires, and use the switch to turn a code off or on.
               Making a new code cancels the old one.
             </p>
@@ -279,6 +282,12 @@ export default function LoginQrCodes({ accounts, employees, branches }) {
           </div>
         </div>
         {preset === 'custom' && !minutesOk && <p className="mt-3 text-xs text-rose-600">Choose 15 minutes to 24 hours.</p>}
+        {officeNoLimit && (
+          <div className="mt-3"><Alert tone="amber">
+            Anyone holding a TAFI Admin or Accountant card with no time limit can open payroll, sales and expenses. Keep the card
+            locked away, and turn the code off here at once if it is lost.
+          </Alert></div>
+        )}
         {replacing > 0 && <p className="mt-3 text-xs text-amber-700">{replacing} of the ticked accounts already have a code that still works. It will stop working.</p>}
         {error && <div className="mt-3"><Alert>{error}</Alert></div>}
         {loadError && <div className="mt-3"><Alert>{loadError}</Alert></div>}
@@ -309,7 +318,7 @@ export default function LoginQrCodes({ accounts, employees, branches }) {
           <Button tone="ghost" icon={RefreshCw} onClick={loadCodes} aria-label="Refresh code status" />
         </div>
         {rows.length === 0 ? (
-          <EmptyState icon={QrCode} title="No accounts here">Create Employee, Branch Admin or Store Manager accounts first (People &amp; access).</EmptyState>
+          <EmptyState icon={QrCode} title="No accounts here">Create the person's account first (People &amp; access).</EmptyState>
         ) : (
           <ul className="divide-y divide-slate-100">
             <li className="flex items-center gap-3 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-600">

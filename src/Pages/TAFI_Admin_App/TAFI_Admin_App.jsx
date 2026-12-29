@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Building2, ChevronRight, ClipboardCheck, FileText, Home, IdCard, Images, Landmark, LogOut, Monitor, ScanFace, Settings, Smartphone } from 'lucide-react'
 import DeviceGate from '../../components/DeviceGate'
 import PhoneNotifications from '../../components/PhoneNotifications'
+import { QrGate, ScanQrButton } from '../../components/QrSignIn'
 import { MySignature } from '../../components/SignaturePad'
 import { BrandMark, Button, cx } from '../../components/ui'
 import { useAuth } from '../../lib/auth'
@@ -253,6 +254,7 @@ export function TafiAppShell() {
 
 export default function TafiAdminApp() {
   return (
+    <QrGate role="tafi_admin">{(scan) => (
     <DeviceGate
       roles={['tafi_admin']}
       icon={Building2}
@@ -263,8 +265,10 @@ export default function TafiAdminApp() {
       submitLabel="Sign in"
       footnote="Use your TAFI Admin email and password. Forgot it? Ask the Super Admin to reset it."
       wrongAccountLabel="Sign out and use a TAFI Admin account"
+      belowSignIn={<ScanQrButton onCode={scan} />}
     >
       {() => <TafiAppShell />}
     </DeviceGate>
+    )}</QrGate>
   )
 }
