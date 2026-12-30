@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ImageIcon, Layers, PackagePlus, Pencil } from 'lucide-react'
 import FormModal from './FormModal'
+import { rankBatchesByItem } from '../lib/stockFifo'
 import { ReceiptDialog, ReceiptPicker, uploadReceiptPhotos } from './ReceiptPhotos'
 import {
   linkReceiptPhotos,
@@ -17,8 +18,9 @@ import {
 
   Every stock-in is its own batch: when it was received, how many, the price per item, the DR /
   reference and how many are left. Items with the same barcode from different deliveries stay
-  apart, so old and new stock can be told apart. Deliveries to branches take the oldest batch
-  first ("Goes out next"), at that batch's price (migration 20261222120000_tafi_stock_batches_fifo).
+  apart, so old and new stock can be told apart. The oldest batch of an item, across all its
+  barcodes, is marked "Goes out next" (lib/stockFifo.js). A delivery takes the oldest batch of the
+  scanned barcode, at that batch's price (migration 20261222120000_tafi_stock_batches_fifo).
 
   Prices are the Accountant's job (migration 20261222170000_accountant_batch_pricing):
   - role "tafi": receive stock (quantity + DR, no price) and edit DR / note; prices are read-only.
@@ -72,7 +74,7 @@ export default function TafiStockBatches({ sessionToken, stockItems = [], role =
       return
     }
     setError('')
-    setBatches(data ?? [])
+    setBatches(rankBatchesByItem(data ?? []))
     await loadReceipts()
   }, [sessionToken, isAccountant, loadReceipts])
 
@@ -109,8 +111,8 @@ export default function TafiStockBatches({ sessionToken, stockItems = [], role =
           <h2>Batches (first in, first out)</h2>
           <p className="text-sm text-slate-500">
             {isAccountant
-              ? <>Each stock-in is its own batch with its time and DR / reference. Deliveries to branches take the batch marked <strong>Goes out next</strong> first. Set the final price per item of each batch from its DR: deliveries and the stock card use these prices, and deliveries already sent without a price get it when you save.</>
-              : <>Each stock-in is its own batch with its time and DR / reference. Deliveries to branches take the batch marked <strong>Goes out next</strong> first. Prices are set by the Accountant.</>}
+              ? <>Each stock-in is its own batch with its time and DR / reference. The oldest batch of each item, across all its barcodes, is marked <strong>Goes out next</strong>: send that one first. Set the final price per item of each batch from its DR: deliveries and the stock card use these prices, and deliveries already sent without a price get it when you save.</>
+              : <>Each stock-in is its own batch with its time and DR / reference. The oldest batch of each item, across all its barcodes, is marked <strong>Goes out next</strong>: send that one first. Prices are set by the Accountant.</>}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

@@ -1,6 +1,7 @@
 import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AlertTriangle, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, PackageCheck, PackagePlus, Pencil, Wallet } from 'lucide-react'
+import { rankBatchesByItem } from '../lib/stockFifo'
 import { listAccountantStockBatches, listTafiAdminStockBatches } from '../lib/supabase'
 
 const StockReceivedDateModal = lazy(() => import('../Pages/Super_Admin/Stock_Received_Date_Modal'))
@@ -74,7 +75,7 @@ export default function TafiInventoryOverview({ sessionToken, stockItems = [], o
     setLoading(false)
     if (loadError) return setError(loadError.message)
     setError('')
-    setBatches(data ?? [])
+    setBatches(rankBatchesByItem(data ?? []))
   }, [sessionToken, isAccountant])
   useEffect(() => { load() }, [load])
 

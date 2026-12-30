@@ -25,6 +25,7 @@ import {
 	updateTafiAdminStockRequestPreparationQuantity,
 	listTafiAdminBranchAdminNames,
 	listTafiAdminStockInScans,
+	listTafiAdminStockBatches,
 	addTafiAdminHoitfDeliveredItem,
 	removeTafiAdminHoitfAddedItem
 } from '../../lib/supabase'
@@ -36,6 +37,7 @@ import { downloadTafiHoitfPdf } from './tafiHoitfPdf'
 import { branchAdminFor } from '../../lib/branchFormInfo'
 import { downloadTafiAdminStockRequestPdf } from './tafiAdminStockRequestPdfExport'
 import { withoutHeadOffice } from '../../lib/branches'
+import { olderStockThan } from '../../lib/stockFifo'
 
 const requestDateKeyFormatter = new Intl.DateTimeFormat('en-CA', {
 	timeZone: 'Asia/Manila',
@@ -1038,11 +1040,10 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 		setIsLookingUpBarcode(true)
 		setErrorMessage('')
 		setScannedBarcodeItem(null)
-		const { data, error } = await lookupTafiAdminStockRequestBarcode(
-			sessionToken,
-			preparationId,
-			barcodeInput.trim()
-		)
+		const [{ data, error }, batches] = await Promise.all([
+			lookupTafiAdminStockRequestBarcode(sessionToken, preparationId, barcodeInput.trim()),
+			listTafiAdminStockBatches(sessionToken, false)
+		])
 		setIsLookingUpBarcode(false)
 		if (error) {
 			setErrorMessage(error.message)
@@ -1053,7 +1054,12 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 			setErrorMessage('No matching barcode item was returned.')
 			return
 		}
-		setScannedBarcodeItem(item)
+		// First in, first out: warn (without blocking) when older stock of this item has another barcode.
+		setScannedBarcodeItem({
+			...item,
+			olderStock: batches.error ? null : olderStockThan(item.barcode, batches.data ?? [], preparationItems),
+			olderStockUnknown: Boolean(batches.error)
+		})
 		setPreparedQuantity('1')
 		setUnitPrice(item.price === null || item.price === undefined ? '' : String(item.price))
 		setBarcodeInput('')
@@ -2494,6 +2500,21 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 										{' · '}{scannedBarcodeItem.unit_of_measure}
 										{' · '}Barcode balance: {scannedBarcodeItem.barcode_available}
 									</p>
+									{scannedBarcodeItem.olderStock && (
+										<p className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" role="alert">
+											<strong>Older stock goes out first.</strong> Use barcode{' '}
+											<strong className="font-mono">{scannedBarcodeItem.olderStock.barcode}</strong> first:{' '}
+											{scannedBarcodeItem.olderStock.left.toLocaleString('en-PH')} left, received{' '}
+											{new Date(scannedBarcodeItem.olderStock.receivedAt).toLocaleDateString('en-PH', {
+												timeZone: 'Asia/Manila', month: 'short', day: 'numeric', year: 'numeric'
+											})}. You can still add this one if the older stock cannot be used.
+										</p>
+									)}
+									{scannedBarcodeItem.olderStockUnknown && (
+										<p className="mb-3 text-sm text-amber-800" role="status">
+											Could not check if there is older stock of this item. See Batches (FIFO).
+										</p>
+									)}
 									<form className="accountant-inventory-form tafi-stock-preparation-item-form fm-theme fm-card" onSubmit={handleSavePreparedItem}>
 										<label>
 											<span>Quantity to prepare</span>
