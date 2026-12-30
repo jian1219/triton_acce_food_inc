@@ -37,7 +37,7 @@ import { downloadTafiHoitfPdf } from './tafiHoitfPdf'
 import { branchAdminFor } from '../../lib/branchFormInfo'
 import { downloadTafiAdminStockRequestPdf } from './tafiAdminStockRequestPdfExport'
 import { withoutHeadOffice } from '../../lib/branches'
-import { olderStockThan } from '../../lib/stockFifo'
+import { olderStockThan, withStockAge } from '../../lib/stockFifo'
 
 const requestDateKeyFormatter = new Intl.DateTimeFormat('en-CA', {
 	timeZone: 'Asia/Manila',
@@ -246,6 +246,7 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 	const [viewingHoitfNumber, setViewingHoitfNumber] = useState('')
 	const [isDirectHoitfOpen, setIsDirectHoitfOpen] = useState(false)
 	const [hoitfBarcodeOptions, setHoitfBarcodeOptions] = useState([])
+	const [hoitfStockAgeUnknown, setHoitfStockAgeUnknown] = useState(false)
 	const [isLoadingHoitfBarcodes, setIsLoadingHoitfBarcodes] = useState(false)
 	const [isSavingHoitfItem, setIsSavingHoitfItem] = useState(false)
 	const [removingHoitfItemId, setRemovingHoitfItemId] = useState('')
@@ -491,9 +492,13 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 	// TAFI barcodes with stock, for adding delivered items to a delivered HOITF.
 	const loadHoitfBarcodeOptions = useCallback(async () => {
 		setIsLoadingHoitfBarcodes(true)
-		const { data, error } = await listTafiAdminStockInScans(sessionToken)
+		const [{ data, error }, batches] = await Promise.all([
+			listTafiAdminStockInScans(sessionToken),
+			listTafiAdminStockBatches(sessionToken, false)
+		])
 		setIsLoadingHoitfBarcodes(false)
-		if (!error) setHoitfBarcodeOptions(data ?? [])
+		setHoitfStockAgeUnknown(Boolean(batches.error))
+		if (!error) setHoitfBarcodeOptions(withStockAge(data ?? [], batches.data ?? []))
 		return error ?? null
 	}, [sessionToken])
 	const hoitfNumberSet = useMemo(() => new Set(hoitfRecords.map((record) => record.hoitfNumber)), [hoitfRecords])
@@ -1447,6 +1452,7 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 				<TafiDirectHoitfForm
 					sessionToken={sessionToken}
 					barcodeOptions={hoitfBarcodeOptions}
+					stockAgeUnknown={hoitfStockAgeUnknown}
 					isLoadingBarcodes={isLoadingHoitfBarcodes}
 					requests={requests}
 					nextNumber={nextHoitfNumber}

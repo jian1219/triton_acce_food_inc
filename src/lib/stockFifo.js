@@ -22,6 +22,32 @@ export function rankBatchesByItem(batches) {
     })
 }
 
+// Barcode options ({ barcode, stock_no, ... }) sorted by item, oldest stock first, each with
+// next_received_at (its oldest batch with stock) and stock_age: 'old' or 'new' when the item has stock
+// under several barcodes from different days, otherwise null (nothing to choose between).
+export function withStockAge(options, batches) {
+  const next = new Map() // barcode -> its oldest batch with stock
+  batches.filter((batch) => Number(batch.quantity_remaining) > 0).sort(oldestFirst).forEach((batch) => {
+    if (!next.has(batch.barcode)) next.set(batch.barcode, batch)
+  })
+  const days = new Map() // stock number -> the received days of its barcodes, oldest first
+  next.forEach((batch) => days.set(batch.stock_no, [...(days.get(batch.stock_no) ?? []), manilaDay(batch.received_at)]))
+  const byAge = (a, b) => {
+    const [first, second] = [next.get(a.barcode), next.get(b.barcode)]
+    return first && second ? oldestFirst(first, second) : Number(!first) - Number(!second)
+  }
+  return [...options].sort((a, b) => a.stock_no.localeCompare(b.stock_no) || byAge(a, b)).map((option) => {
+    const batch = next.get(option.barcode)
+    const itemDays = days.get(option.stock_no) ?? []
+    const mixed = batch && itemDays.at(-1) !== itemDays[0]
+    return {
+      ...option,
+      next_received_at: batch?.received_at ?? null,
+      stock_age: mixed ? (manilaDay(batch.received_at) === itemDays[0] ? 'old' : 'new') : null,
+    }
+  })
+}
+
 // Stock of the same item under another barcode that came in on an earlier day than the scanned
 // barcode's next batch, or null. Stock received the same day counts as the same age.
 // preparedItems: the lines already on this delivery ({ barcode, quantity }), which are used up first.

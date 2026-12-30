@@ -14,8 +14,23 @@ const OPEN_STATUSES = ['pending', 'approved', 'preparing', 'delivered']
 const MAX_RESULTS = 8
 const fieldClass = 'w-full rounded border border-slate-300 px-2 py-1.5'
 
+// Which barcode of an item is the old stock (goes out first) and which is the new one.
+function StockAge({ option }) {
+	if (!option.stock_age) return null
+	const isOld = option.stock_age === 'old'
+	return (
+		<span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${isOld ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+			{isOld ? 'Old stock' : 'New stock'}
+		</span>
+	)
+}
+const receivedOn = (option) => (option.stock_age
+	? ` · received ${new Date(option.next_received_at).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', year: 'numeric' })}`
+	: '')
+
+// barcodeOptions: from withStockAge (lib/stockFifo.js), the oldest stock of each item first.
 // requests: every branch request, to warn when the branch already asked for the item.
-export default function TafiDirectHoitfForm({ sessionToken, barcodeOptions, isLoadingBarcodes, requests, nextNumber, onClose, onSaved }) {
+export default function TafiDirectHoitfForm({ sessionToken, barcodeOptions, stockAgeUnknown = false, isLoadingBarcodes, requests, nextNumber, onClose, onSaved }) {
 	const confirm = useConfirm()
 	// Made once per form: saving again after a lost connection cannot give the items twice.
 	const [hoitfId] = useState(() => crypto.randomUUID())
@@ -140,14 +155,15 @@ export default function TafiDirectHoitfForm({ sessionToken, barcodeOptions, isLo
 							autoComplete="off"
 						/>
 					</label>
+					{stockAgeUnknown && <p className="mt-1 text-xs text-amber-800" role="status">Could not check which stock is old or new. See Batches (FIFO).</p>}
 					{search.trim() && (
 						<ul className="mt-2 divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-300 bg-white">
 							{results.slice(0, MAX_RESULTS).map((option) => (
 								<li key={option.barcode}>
 									<button type="button" className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-slate-100" onClick={() => addLine(option)}>
 										<span className="min-w-0">
-											<span className="block font-semibold">{option.item_description}</span>
-											<span className="block text-xs text-slate-600">{option.stock_no} · {option.barcode}</span>
+											<span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">{option.item_description} <StockAge option={option} /></span>
+											<span className="block text-xs text-slate-600">{option.stock_no} · {option.barcode}{receivedOn(option)}</span>
 										</span>
 										<span className="shrink-0 text-xs text-slate-600">{formatNumber.format(option.scan_count)} {option.unit_of_measure} left</span>
 									</button>
@@ -167,8 +183,8 @@ export default function TafiDirectHoitfForm({ sessionToken, barcodeOptions, isLo
 								<li key={line.barcode} className="px-3 py-2.5">
 									<div className="flex flex-wrap items-center gap-3">
 										<div className="min-w-[12rem] flex-1">
-											<p className="font-semibold">{line.item_description}</p>
-											<p className="text-xs text-slate-600">{line.stock_no} · {formatNumber.format(line.scan_count)} {line.unit_of_measure} left at TAFI</p>
+											<p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">{line.item_description} <StockAge option={line} /></p>
+											<p className="text-xs text-slate-600">{line.stock_no} · {line.barcode} · {formatNumber.format(line.scan_count)} {line.unit_of_measure} left at TAFI</p>
 										</div>
 										<label className="flex items-center gap-2">
 											<input
