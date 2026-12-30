@@ -24,6 +24,7 @@ import {
 	listTafiAdminBranches,
 	listTafiAdminEmployeeContributions,
 	listTafiAdminEmployees,
+	listTafiAdminFacialAttendanceProgress,
 	getTafiAdminEmployeePhoto,
 	saveTafiAdminEmployeePhoto,
 	updateTafiAdminEmployeeDailyRate,
@@ -45,6 +46,7 @@ import {
 import { recordLegend, statusCodeClassNames, statusCodes } from '../attendanceStatusDisplay'
 import TafiEmployeeDocuments from './TAFI_Employee_Documents'
 import { makePhotoThumb, useEmployeePhotoThumbs } from '../../lib/employeePhotoThumbs'
+import { LIVE, useLiveRefresh } from '../../lib/liveUpdates'
 import { formatShiftLabel, shiftDetailsFor } from '../../lib/attendanceShifts'
 
 // Temporary picture shown until an employee has an uploaded profile photo.
@@ -211,6 +213,29 @@ const statusTone = (label) => {
 	return 'none'
 }
 
+const manilaToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(new Date())
+
+// Employee IDs are matched within their own branch.
+const todayKey = (branchId, employeeCode) => `${branchId}|${employeeCode}`
+
+// Today's status from the attendance record or, while that is still empty, from the face scans:
+// the record is only written at time out, but whoever timed in is already present.
+const todayLabelOf = (record) => {
+	const status = record?.attendance_status ?? record?.status ?? 'not_marked'
+	if (status === 'not_marked' && (record?.shift_1_in_at || record?.shift_2_in_at)) {
+		return todayStatusLabels[Number(record.late_minutes ?? 0) > 0 ? 'present_late' : 'present']
+	}
+	return todayStatusLabels[status] ?? todayStatusLabels.not_marked
+}
+
+// Present is everyone who came in, so it includes the late ones; Late shows which of them were late.
+const matchesTodayFilter = (tone, filter) => {
+	if (filter === 'all') return true
+	if (filter === 'present') return ['present', 'half', 'late'].includes(tone)
+	if (filter === 'leave') return ['leave', 'off'].includes(tone)
+	return tone === filter
+}
+
 // Headcounts are for people still working: a terminated, resigned, AWOL, suspended or inactive employee
 // stays in the list (with a tag) but is not counted.
 const isActiveEmployee = (employee) => (employee.employment_status ?? 'active') === 'active'
@@ -220,8 +245,7 @@ const statusFilters = [
 	{ value: 'present', label: 'Present' },
 	{ value: 'late', label: 'Late' },
 	{ value: 'absent', label: 'Absent' },
-	{ value: 'leave', label: 'On leave' },
-	{ value: 'none', label: 'Not marked' }
+	{ value: 'leave', label: 'On leave' }
 ]
 
 function StatusPill({ label }) {
@@ -261,7 +285,9 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 	const [employmentStatusFilter, setEmploymentStatusFilter] = useState('all')
 	const [employeeSortOrder, setEmployeeSortOrder] = useState('asc')
 	const [statusFilter, setStatusFilter] = useState('all')
-	const [todayStatusByCode, setTodayStatusByCode] = useState(() => new Map())
+	const [todayRecords, setTodayRecords] = useState(() => new Map())
+	const [todayError, setTodayError] = useState('')
+	const [todayReload, setTodayReload] = useState(0)
 	const [isLoading, setIsLoading] = useState(true)
 	const [errorMessage, setErrorMessage] = useState('')
 	const [isAddFormOpen, setIsAddFormOpen] = useState(false)
@@ -331,22 +357,36 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 		}
 	}, [sessionToken, readOnly])
 
-	// Today's attendance of every branch, for the status on each employee card.
+	// Today's time ins and attendance of every branch, asked per branch. Guests have no access to the
+	// face scans, so they see the saved attendance only.
 	useEffect(() => {
+		if (!sessionToken || !branches.length) return undefined
 		let isCurrent = true
-		const loadTodayAttendance = async () => {
-			const { data } = readOnly
-				? await listGuestEmployeeAttendance(sessionToken, null, todayDateKey, todayDateKey)
-				: await listTafiAdminAttendance(sessionToken, null, todayDateKey, todayDateKey)
+		const loadToday = async () => {
+			const date = manilaToday()
+			const results = await Promise.all(branches.map(({ branch_id: branchId }) => (
+				readOnly
+					? listGuestEmployeeAttendance(sessionToken, branchId, date, date)
+					: listTafiAdminFacialAttendanceProgress(sessionToken, branchId, date)
+			)))
 			if (!isCurrent) return
-			setTodayStatusByCode(new Map((data ?? []).map((record) => [record.employee_code, record.status])))
+			setTodayRecords(new Map(results.flatMap(({ data }, index) => (data ?? []).map((record) => (
+				[todayKey(branches[index].branch_id, record.employee_code), record]
+			)))))
+			setTodayError(results.find(({ error }) => error)?.error.message ?? '')
 		}
-		if (sessionToken) loadTodayAttendance()
+		loadToday()
 		return () => {
 			isCurrent = false
 		}
-	}, [sessionToken, readOnly])
-	const todayStatusOf = (employee) => todayStatusLabels[todayStatusByCode.get(employee.employee_code)] ?? 'Not marked'
+	}, [sessionToken, readOnly, branches, todayReload])
+	// Only the scans: loading the progress also touches employee_attendance, so listening to that
+	// table here would make this screen reload itself forever.
+	useLiveRefresh(sessionToken ? [LIVE.faceScans] : null, () => setTodayReload((count) => count + 1))
+	const todayStatusOf = useCallback(
+		(employee) => todayLabelOf(todayRecords.get(todayKey(employee.branch_id, employee.employee_code))),
+		[todayRecords]
+	)
 
 	const selectedBranch = branches.find((branch) => branch.branch_id === selectedBranchId)
 	const filteredEmployees = useMemo(
@@ -367,11 +407,7 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 			const matchesSearch = `${employee.employee_name} ${employee.employee_code} ${employee.employee_position ?? ''}`
 				.toLowerCase()
 				.includes(normalizedSearch)
-			const tone = statusTone(todayStatusLabels[todayStatusByCode.get(employee.employee_code)] ?? 'Not marked')
-			const matchesStatus = statusFilter === 'all'
-				|| tone === statusFilter
-				|| (statusFilter === 'present' && tone === 'half')
-				|| (statusFilter === 'leave' && tone === 'off')
+			const matchesStatus = matchesTodayFilter(statusTone(todayStatusOf(employee)), statusFilter)
 			const matchesPosition = positionFilter === 'All positions'
 				|| employee.employee_position === positionFilter
 			const matchesEmploymentStatus = employmentStatusFilter === 'all'
@@ -388,18 +424,13 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 				? first.employee_code.localeCompare(second.employee_code, undefined, { numeric: true }) * order
 				: nameOrder * order
 		})
-	}, [filteredEmployees, searchTerm, positionFilter, employmentStatusFilter, employeeSortOrder, statusFilter, todayStatusByCode])
+	}, [filteredEmployees, searchTerm, positionFilter, employmentStatusFilter, employeeSortOrder, statusFilter, todayStatusOf])
 	const activeEmployees = filteredEmployees.filter(isActiveEmployee)
 	const notCounted = filteredEmployees.length - activeEmployees.length
-	const todayCounts = activeEmployees.reduce((counts, employee) => {
-		const tone = statusTone(todayStatusLabels[todayStatusByCode.get(employee.employee_code)] ?? 'Not marked')
-		if (tone === 'present' || tone === 'half') counts.present += 1
-		else if (tone === 'late') counts.late += 1
-		else if (tone === 'absent') counts.absent += 1
-		else if (tone === 'leave' || tone === 'off') counts.leave += 1
-		else counts.none += 1
-		return counts
-	}, { present: 0, late: 0, absent: 0, leave: 0, none: 0 })
+	const todayCounts = Object.fromEntries(statusFilters.map(({ value }) => [
+		value,
+		activeEmployees.filter((employee) => matchesTodayFilter(statusTone(todayStatusOf(employee)), value)).length
+	]))
 	const selectedEmployee = filteredEmployees.find((employee) => employee.employee_id === selectedEmployeeId)
 	const selectedEmployeeBranchId = selectedEmployee?.branch_id
 	const selectedEmployeeCode = selectedEmployee?.employee_code
@@ -1672,7 +1703,7 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 										</button>
 									)}
 								</div>
-								<div className="bei-hero-stats">
+								<div className="bei-hero-stats is-five">
 									<div className="bei-hero-stat is-total">
 										<Users size={16} aria-hidden="true" />
 										<strong>{activeEmployees.length}</strong>
@@ -1682,12 +1713,12 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 									<div className="bei-hero-stat is-late"><strong>{todayCounts.late}</strong><span>Late</span></div>
 									<div className="bei-hero-stat is-absent"><strong>{todayCounts.absent}</strong><span>Absent</span></div>
 									<div className="bei-hero-stat is-leave"><strong>{todayCounts.leave}</strong><span>Leave / off</span></div>
-									<div className="bei-hero-stat is-none"><strong>{todayCounts.none}</strong><span>Not marked</span></div>
 								</div>
 							</header>
 
 							{isLoading && <p className="contribution-message" role="status">Loading employees from the database…</p>}
 							{errorMessage && <p className="contribution-message error" role="alert">{errorMessage}</p>}
+							{todayError && <p className="contribution-message error" role="alert">Today’s attendance could not be loaded: {todayError}</p>}
 							{!readOnly && isAddFormOpen && (
 								<FormModal
 									title="Add employee"
@@ -1798,7 +1829,7 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 										>
 											{filter.label}
 											<span className="bei-chip-count">
-												{filter.value === 'all' ? activeEmployees.length : todayCounts[filter.value] ?? 0}
+												{todayCounts[filter.value]}
 											</span>
 										</button>
 									))}

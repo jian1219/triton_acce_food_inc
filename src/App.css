@@ -22216,6 +22216,10 @@ fieldset.employee-emergency-contact-box {
   gap: 8px;
 }
 
+@media (min-width: 1101px) {
+  .bei-hero-stats.is-five { grid-template-columns: repeat(5, minmax(72px, auto)); }
+}
+
 .bei-hero-stat {
   display: grid;
   justify-items: center;
