@@ -563,7 +563,7 @@ export default function TafiStockInventory({ sessionToken, role }) {
 		}
 	}
 
-	// Prices are read-only here: the Accountant sets them per batch.
+	// Prices are read-only here: they are set per batch under Batches (FIFO).
 	const renderBarcodePriceCell = (item, mode) => {
 		const price = mode === 'per-item' ? item.price : item.total_price
 		return <td className="tafi-barcode-price-cell">{formatBarcodePrice(price)}</td>

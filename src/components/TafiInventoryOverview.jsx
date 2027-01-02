@@ -52,7 +52,7 @@ const FILTERS = [
 ]
 
 // canEditDate: Super Admin only, a button to correct the day a batch came in.
-// role "tafi" (TAFI Admin) or "accountant"; onOpenTab opens Batches (FIFO), where the TAFI Admin receives stock and the Accountant sets prices.
+// role "tafi" (TAFI Admin) or "accountant"; onOpenTab opens Batches (FIFO), where the TAFI Admin receives stock and both can set prices.
 export default function TafiInventoryOverview({ sessionToken, stockItems = [], onOpenTab, role = 'tafi', canEditDate = false }) {
   const isAccountant = role === 'accountant'
   const [batches, setBatches] = useState([])
@@ -247,7 +247,7 @@ export default function TafiInventoryOverview({ sessionToken, stockItems = [], o
           note={`${totals.itemsInStock} of ${totals.items} items in stock`} />
         <Tile icon={Wallet} label="Stock value" value={peso(totals.value)}
           note={totals.noPriceQty
-            ? `${qty(totals.noPriceQty)} pcs ${isAccountant ? 'still need your price' : 'waiting for the Accountant price'}`
+            ? `${qty(totals.noPriceQty)} pcs still need a price`
             : 'Every batch has a price'}
           warn={totals.noPriceQty > 0} />
         <Tile icon={CalendarDays} label={`Received in ${monthLabel(month.y, month.m)}`} value={qty(calendar.received)}

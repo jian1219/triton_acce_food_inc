@@ -175,7 +175,7 @@ export default function TafiHoitfView({
 					</div>
 					<p className="mt-2 text-xs text-slate-500">
 						{rows.length} item{rows.length === 1 ? '' : 's'}
-						{missingCost ? ' · Items with “—” have no price yet; the Accountant sets batch prices.' : ''}
+						{missingCost ? ' · Items with “—” have no price yet; set the batch price under TAFI Stock Inventory, Batches (FIFO).' : ''}
 					</p>
 				</div>
 

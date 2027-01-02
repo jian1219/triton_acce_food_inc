@@ -204,7 +204,7 @@ export default function TafiStockCard({ loadItems, loadCard, onSaveEntry }) {
 
       {summary.missing && (
         <p className="accountant-inventory-error" role="status">
-          Some batches have no price yet, so the values are incomplete. The Accountant sets prices under Batches (FIFO).
+          Some batches have no price yet, so the values are incomplete. Prices are set under Batches (FIFO).
         </p>
       )}
       {error && <p className="accountant-inventory-error" role="alert">{error}</p>}
