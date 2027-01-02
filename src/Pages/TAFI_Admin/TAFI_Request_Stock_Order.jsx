@@ -765,8 +765,14 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 				: `Request from ${batch.branchName} rejected. The branch can see the reason.`)
 	}
 
-	// One click on purpose, no confirmation. The database keeps a copy in the audit log.
+	// Asks first, so a wrong click deletes nothing. The database keeps a copy in the audit log.
 	const handleDeleteRequest = async (batch) => {
+		if (!await confirm({
+			title: `Are you sure you want to delete the request from ${batch.branchName}?`,
+			message: `All ${batch.items.length} item${batch.items.length === 1 ? '' : 's'} requested on ${requestDateLabelFormatter.format(new Date(`${batch.dateKey}T12:00:00+08:00`))} will be deleted. The branch must send a new request if it still needs them.`,
+			confirmLabel: 'Yes, delete',
+			cancelLabel: 'No, keep it'
+		})) return
 		setDeletingReviewKey(batch.key)
 		setErrorMessage('')
 		setNotice('')
