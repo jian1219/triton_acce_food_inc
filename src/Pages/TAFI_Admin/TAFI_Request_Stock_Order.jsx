@@ -9,6 +9,7 @@ import {
 	clearTafiAdminStockRequestPreparationItems,
 	completeTafiAdminStockRequestPreparation,
 	deleteTafiAdminStockRequestPreparationItem,
+	deleteTafiAdminStockRequests,
 	getOrAssignTafiAdminHoitfNumber,
 	getTafiAdminNextHoitfNumber,
 	listTafiAdminStockRequestPreparationItems,
@@ -66,7 +67,7 @@ const formatPreparationTotalPrice = (quantity, unitPrice) => {
 }
 
 // One branch + request date waiting for review. Each line: approve (quantity editable) or reject (reason).
-function ReviewBatchCard({ batch, saving, disabled, onSave, downloadingFormat, downloadDisabled, onDownload }) {
+function ReviewBatchCard({ batch, saving, deleting, disabled, onSave, onDelete, downloadingFormat, downloadDisabled, onDownload }) {
 	const [drafts, setDrafts] = useState(() => Object.fromEntries(batch.items.map((request) => [
 		request.request_id,
 		{ action: 'approve', quantity: String(Number(request.quantity_requested)), note: '' }
@@ -110,6 +111,10 @@ function ReviewBatchCard({ batch, saving, disabled, onSave, downloadingFormat, d
 					</button>
 					<button type="button" className="stock-flow-review-toggle" onClick={() => setAll('reject')} disabled={disabled}>
 						Reject all
+					</button>
+					<button type="button" className="stock-flow-review-toggle delete" onClick={() => onDelete(batch)} disabled={disabled}>
+						<Trash2 size={14} aria-hidden="true" />
+						{deleting ? 'Deleting…' : 'Delete'}
 					</button>
 				</div>
 			</div>
@@ -283,6 +288,7 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 	const [errorMessage, setErrorMessage] = useState('')
 	const [notice, setNotice] = useState('')
 	const [savingReviewKey, setSavingReviewKey] = useState('')
+	const [deletingReviewKey, setDeletingReviewKey] = useState('')
 	const [resolvingRequestId, setResolvingRequestId] = useState('')
 	const [writeOffDraft, setWriteOffDraft] = useState({ requestId: '', note: '' })
 
@@ -735,6 +741,24 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 			: approvedCount
 				? `Review saved for ${batch.branchName}. The approved items are ready in the Purchase Order Request Form tab.`
 				: `Request from ${batch.branchName} rejected. The branch can see the reason.`)
+	}
+
+	// One click on purpose, no confirmation. The database keeps a copy in the audit log.
+	const handleDeleteRequest = async (batch) => {
+		setDeletingReviewKey(batch.key)
+		setErrorMessage('')
+		setNotice('')
+		const { error } = await deleteTafiAdminStockRequests(sessionToken, batch.items.map((request) => request.request_id))
+		if (error) {
+			setDeletingReviewKey('')
+			setErrorMessage(error.message)
+			return
+		}
+		const refreshError = await loadRequests()
+		setDeletingReviewKey('')
+		setNotice(refreshError
+			? 'Request deleted, but the list could not be refreshed.'
+			: `Request from ${batch.branchName} deleted.`)
 	}
 
 	const handleResolveDiscrepancy = async (request, action, note = '') => {
@@ -1686,8 +1710,10 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 							<ReviewBatchCard
 								batch={batch}
 								saving={savingReviewKey === batch.key}
-								disabled={Boolean(savingReviewKey)}
+								deleting={deletingReviewKey === batch.key}
+								disabled={Boolean(savingReviewKey || deletingReviewKey)}
 								onSave={handleSaveReview}
+								onDelete={handleDeleteRequest}
 								downloadingFormat={downloadingRequest?.key === batch.key ? downloadingRequest.format : ''}
 								downloadDisabled={Boolean(downloadingRequest)}
 								onDownload={handleDownloadRequest}

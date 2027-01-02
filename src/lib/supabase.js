@@ -4895,6 +4895,14 @@ export function reviewTafiAdminStockRequests(sessionToken, decisions) {
   }, 'Unable to save the stock request review.')
 }
 
+// Deletes a branch request that is still waiting for review. Returns the number of lines deleted.
+export function deleteTafiAdminStockRequests(sessionToken, requestIds) {
+  return callStockFlowRpc('tafi_admin_delete_stock_requests', {
+    p_session_token: sessionToken,
+    p_request_ids: requestIds
+  }, 'Unable to delete the stock request.')
+}
+
 // action: 'redeliver' | 'write_off'
 export function resolveTafiAdminStockDeliveryDiscrepancy(sessionToken, requestId, action, note) {
   return callStockFlowRpc('tafi_admin_resolve_stock_delivery_discrepancy', {

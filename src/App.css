@@ -19508,6 +19508,8 @@ fieldset.employee-emergency-contact-box {
 }
 .stock-flow-review-toggle[aria-pressed='true'].approve { color: #fff; border-color: #059669; background: #059669; }
 .stock-flow-review-toggle[aria-pressed='true'].reject { color: #fff; border-color: #dc2626; background: #dc2626; }
+.stock-flow-review-toggle.delete { color: #b91c1c; border-color: #fca5a5; }
+.stock-flow-review-toggle.delete:hover:not(:disabled) { color: #fff; border-color: #dc2626; background: #dc2626; }
 .stock-flow-reject-button { color: #fff; background: #dc2626; }
 .stock-flow-reject-button:hover:not(:disabled) { background: #b91c1c; }
 
