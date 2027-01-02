@@ -154,6 +154,13 @@ export const WORKSPACE_SECTIONS = {
   },
 }
 
+// The Owner has the TAFI Admin's pages, for viewing. Filing a leave request is not there for them.
+WORKSPACE_SECTIONS.owner = {
+  ...WORKSPACE_SECTIONS.tafi_admin,
+  'leave-credits': WORKSPACE_SECTIONS.tafi_admin['leave-credits']
+    .map((entry) => ({ ...entry, items: entry.items.filter((item) => item.id !== 'requests') })),
+}
+
 // { [workspace]: { [tabs id]: [tab ids] } }
 const TAB_IDS = Object.fromEntries(Object.entries(WORKSPACE_SECTIONS).map(([workspace, pages]) => [
   workspace,

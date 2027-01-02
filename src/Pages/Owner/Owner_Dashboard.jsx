@@ -7,6 +7,7 @@ import { useAuth } from '../../lib/auth'
 import { supabase } from '../../lib/client'
 import { LIVE } from '../../lib/liveUpdates'
 import { getWorkspaceProfile } from '../../lib/session'
+import useHiddenPages from '../../lib/useHiddenPages'
 import useRoleSessionExpiry from '../../lib/useRoleSessionExpiry'
 import useSessionStorageState from '../../lib/useSessionStorageState'
 import useSideSession from '../../lib/useSideSession'
@@ -46,6 +47,7 @@ export default function OwnerDashboard() {
 	const { signOut } = useAuth()
 	const [owner] = useState(() => getWorkspaceProfile())
 	const isSessionActive = useRoleSessionExpiry(owner, '/login')
+	const canDecideLeaves = !useHiddenPages().includes('requests-forms')
 	const [activePage, setActivePage] = useSessionStorageState('tafi-owner-dashboard-page', overviewPage.id, pageIds)
 	const { session, error, retry } = useSideSession(openTafiSession)
 
@@ -53,6 +55,7 @@ export default function OwnerDashboard() {
 
 	return (
 		<WorkspaceShell
+			workspace="owner"
 			workspaceLabel="Owner"
 			contextTitle="Triton Ace Food Inc."
 			contextSubtitle="Owner · all branches · view only"
@@ -67,7 +70,7 @@ export default function OwnerDashboard() {
 		>
 			{session ? (
 				<ViewOnly>
-					{activePage === overviewPage.id && <WaitingForOwner onOpen={() => setActivePage('requests-forms')} />}
+					{activePage === overviewPage.id && canDecideLeaves && <WaitingForOwner onOpen={() => setActivePage('requests-forms')} />}
 					<TafiPage page={activePage} sessionToken={session.session_token} role="owner" onNavigate={setActivePage} />
 				</ViewOnly>
 			) : error ? (

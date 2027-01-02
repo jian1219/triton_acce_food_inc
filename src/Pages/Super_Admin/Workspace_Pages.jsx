@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Building2, Calculator, ChevronDown, Eye, EyeOff, PanelLeft, Store } from 'lucide-react'
+import { Building2, Calculator, ChevronDown, Eye, EyeOff, PanelLeft, Store, UserRound } from 'lucide-react'
 import { Alert, Badge, Button, Card, cx } from '../../components/ui'
 import { controlApi } from '../../lib/controlApi'
 import { WORKSPACE_SECTIONS } from '../../lib/workspaceSections'
 
-// Super Admin > Workspace pages: hide sidebar pages from the TAFI Admin, Accountant and Branch Admin
-// workspaces (for example pages that wait for hardware), and show them again later. Hiding only
+// Super Admin > Workspace pages: hide sidebar pages from the TAFI Admin, Accountant, Branch Admin and
+// Owner workspaces (for example pages that wait for hardware), and show them again later. Hiding only
 // takes the page out of the sidebar and page search; no data is touched. Migration 20261223100000.
 // A page can also stay while some of its tabs and boxes are hidden (lib/workspaceSections.js).
 
@@ -14,6 +14,14 @@ const WORKSPACES = [
   { id: 'tafi_admin', label: 'TAFI Admin', overview: 'overview', icon: Building2, load: () => import('../TAFI_Admin/TAFI_Dashboard') },
   { id: 'accountant', label: 'Accountant', overview: 'overview', icon: Calculator, load: () => import('../Accountant/Accountant_Dashboard') },
   { id: 'branch_admin', label: 'Branch Admin', overview: 'Overview', icon: Store, load: () => import('../Branch_admin/Branch_admin_dashboard') },
+  {
+    id: 'owner',
+    label: 'Owner',
+    overview: 'overview',
+    icon: UserRound,
+    load: () => import('../TAFI_Admin/tafiNavigation'),
+    notes: { 'requests-forms': 'The Owner accepts or denies leave requests here. If you hide it, leave requests stop at that step.' },
+  },
 ]
 
 function ShowBox({ checked, disabled, onChange, label }) {
@@ -56,7 +64,7 @@ function SectionBlock({ entry, hiddenNames, busy, onToggle }) {
   )
 }
 
-function PageRow({ item, blocks = [], hiddenNames, busy, onToggle, fixed = false }) {
+function PageRow({ item, blocks = [], hiddenNames, busy, onToggle, note, fixed = false }) {
   const [open, setOpen] = useState(false)
   const hidden = hiddenNames.has(item.name)
   // Boxes of a hidden tab are not listed: they are gone with it.
@@ -67,6 +75,7 @@ function PageRow({ item, blocks = [], hiddenNames, busy, onToggle, fixed = false
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
           <span className={cx('block text-sm', hidden ? 'text-slate-400 line-through' : 'text-slate-800')}>{item.label}</span>
+          {note && <span className="block text-xs text-slate-500">{note}</span>}
           {blocks.length > 0 && !hidden && (
             <button
               type="button"
@@ -129,7 +138,7 @@ export default function WorkspacePages() {
 
   const groups = navigation[workspace]
   const hiddenHere = useMemo(() => hidden?.[workspace] ?? new Set(), [hidden, workspace])
-  const { label, overview } = WORKSPACES.find((w) => w.id === workspace)
+  const { label, overview, notes } = WORKSPACES.find((w) => w.id === workspace)
   const sectionsOf = WORKSPACE_SECTIONS[workspace]
   const pageCount = groups?.reduce((sum, g) => sum + g.items.length, 0) ?? 0
 
@@ -228,7 +237,7 @@ export default function WorkspacePages() {
                     )}
                     <ul className="divide-y divide-slate-100">
                       {section.items.map((item) => (
-                        <PageRow key={`${workspace}:${item.name}`} item={item} blocks={sectionsOf[item.name]} hiddenNames={hiddenHere} busy={busy} onToggle={toggle} />
+                        <PageRow key={`${workspace}:${item.name}`} item={item} blocks={sectionsOf[item.name]} note={notes?.[item.name]} hiddenNames={hiddenHere} busy={busy} onToggle={toggle} />
                       ))}
                     </ul>
                   </div>
