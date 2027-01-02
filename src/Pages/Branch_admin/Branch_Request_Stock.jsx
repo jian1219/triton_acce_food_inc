@@ -12,6 +12,7 @@ import {
 import {
 	StatusBadge,
 	StockFlowProgress,
+	autoReceiveAt,
 	deliveryRecordStatus,
 	downloadDeliveryRecordHoitf,
 	formatPeso,
@@ -206,6 +207,10 @@ const loadRequestData = async (sessionToken) => {
 	}
 }
 
+const autoReceiveLabel = new Intl.DateTimeFormat('en-PH', {
+	timeZone: 'Asia/Manila', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'
+})
+
 // Counted quantities for one delivery card, keyed by request id. Defaults to the delivered quantity.
 const initialCounts = (items) => Object.fromEntries(items.map((item) => [
 	item.request_id,
@@ -248,6 +253,9 @@ function DeliveryCountCard({ record, isConfirming, disabled, onConfirm }) {
 			</div>
 			<p className="accountant-inventory-field-note">
 				Count each item when it arrives. If an item is short, enter the number you actually counted and say what happened. TAFI Admin is told about anything missing.
+			</p>
+			<p className="accountant-inventory-field-note">
+				<strong>Count it before {autoReceiveLabel.format(autoReceiveAt(record.deliveredAt))}.</strong> After that it is received automatically as complete, and missing items can no longer be reported here.
 			</p>
 			<div className="accountant-inventory-table-wrap">
 				<table className="accountant-inventory-table">

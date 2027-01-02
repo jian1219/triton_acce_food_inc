@@ -26,6 +26,18 @@ export const missingQuantity = (row) => (
     : Math.max(0, Number(row.quantity_delivered ?? 0) - Number(row.quantity_received))
 )
 
+// A delivery not counted by 9:00 PM of its delivery day is received automatically, as complete
+// (private.auto_receive_deliveries in the database, which writes this note on each line).
+const AUTO_RECEIVED_NOTE = 'Not counted. Received automatically at 9:00 PM.'
+
+// When that happens: 9:00 PM Manila, or 9:00 PM the next day if it was delivered at 9:00 PM or later.
+export function autoReceiveAt(deliveredAt) {
+  const manila = 8 * 3600000
+  const day = 24 * 3600000
+  const dayStart = Math.floor((new Date(deliveredAt).getTime() + manila + 3 * 3600000) / day) * day
+  return new Date(dayStart + 21 * 3600000 - manila)
+}
+
 // { label, tone } for one request line. tone: neutral | info | success | warning | danger
 export function stockRequestStatus(row) {
   switch (row.status) {
@@ -45,7 +57,7 @@ export function stockRequestStatus(row) {
       if (row.discrepancy_status === 'reported') return { label: `${formatQuantity(missingQuantity(row))} missing — reported`, tone: 'danger' }
       if (row.discrepancy_status === 'redelivered') return { label: `${formatQuantity(missingQuantity(row))} missing — re-delivering`, tone: 'warning' }
       if (row.discrepancy_status === 'written_off') return { label: `${formatQuantity(missingQuantity(row))} missing — written off`, tone: 'neutral' }
-      return { label: 'Received complete', tone: 'success' }
+      return { label: row.receipt_note === AUTO_RECEIVED_NOTE ? 'Received automatically' : 'Received complete', tone: 'success' }
     default:
       return { label: row.status ?? '—', tone: 'neutral' }
   }
@@ -107,6 +119,7 @@ export function groupDeliveryRecords(rows) {
     return {
       ...record,
       isReceived: received,
+      isAutoReceived: record.items.some((item) => item.receipt_note === AUTO_RECEIVED_NOTE),
       amountDelivered: sum('amount_delivered'),
       amountReceived: received ? sum('amount_received') : null,
       missingLines,
@@ -117,6 +130,7 @@ export function groupDeliveryRecords(rows) {
 
 export function deliveryRecordStatus(record) {
   if (!record.isReceived) return { label: 'Waiting for branch count', tone: 'warning' }
+  if (record.isAutoReceived) return { label: 'Received automatically, not counted', tone: 'neutral' }
   if (!record.missingLines.length) return { label: 'Received complete', tone: 'success' }
   if (record.openReports) return { label: `${record.missingLines.length} item${record.missingLines.length === 1 ? '' : 's'} short — waiting for TAFI`, tone: 'danger' }
   return { label: `${record.missingLines.length} item${record.missingLines.length === 1 ? '' : 's'} short — resolved`, tone: 'neutral' }

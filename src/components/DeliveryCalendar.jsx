@@ -175,7 +175,7 @@ export default function DeliveryCalendar({ records = [], onEditDate, openDay }) 
                       <span className="whitespace-nowrap text-xs text-slate-500">{timeOf(record.deliveredAt)}</span>
                     </div>
                     <div className="text-xs text-slate-500">
-                      HOITF {record.hoitfNumber ?? '—'} · {record.isReceived ? 'Counted by branch' : 'Waiting for branch count'}
+                      HOITF {record.hoitfNumber ?? '—'} · {record.isAutoReceived ? 'Received automatically, not counted' : record.isReceived ? 'Counted by branch' : 'Waiting for branch count'}
                     </div>
                     {onEditDate && (
                       <button
