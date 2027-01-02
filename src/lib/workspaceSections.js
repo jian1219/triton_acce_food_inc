@@ -50,6 +50,7 @@ export const WORKSPACE_SECTIONS = {
       branchAnalyticsParts('Parts of Branch Analytics', 'tafi-overview#branch-analytics'),
       parts('alerts', 'Parts of Alerts & Tasks', {
         'tafi-alert-requests': 'Stock requests',
+        'tafi-alert-time': 'Time requests',
         'tafi-alert-out': 'Out of stock',
         'tafi-alert-low': 'Low stock',
         'tafi-alert-price': 'Price not set',
@@ -58,7 +59,7 @@ export const WORKSPACE_SECTIONS = {
     ],
     'requests-forms': [requestTabs],
     attendance: [tabs('tafi-attendance', { ...attendanceTabs, history: 'Submitted History', access: 'Period Access' })],
-    'automatic-facial-attendance': [parts('tafi-faces', 'Parts of this page', { today: 'Today’s attendance', enroll: 'Enroll employee on tablet' })],
+    'automatic-facial-attendance': [parts('tafi-faces', 'Parts of this page', { 'time-requests': 'Time adjustment requests', today: 'Today’s attendance', enroll: 'Enroll employee on tablet' })],
     'leave-credits': [tabs('tafi-leave', { credits: 'Earned Credits', requests: 'Filed Leave Request', records: 'Filed Leaves Records', employeeHistory: 'Employee Leave History' })],
     'payroll-all': [parts('payroll-all', 'Parts of this page', { finished: 'Finished payrolls' })],
     'other-additions': [tabs('tafi-additions', { holiday_regular_pay: 'Holiday Regular Pay', overtime_pay: 'Overtime Pay', special_nonworking_holiday: 'Special Non-working Holiday' })],

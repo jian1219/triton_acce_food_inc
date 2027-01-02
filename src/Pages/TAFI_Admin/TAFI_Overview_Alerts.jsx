@@ -5,6 +5,7 @@ import {
   CalendarX,
   CheckCircle2,
   ClipboardList,
+  Clock,
   PackageMinus,
   PackageX,
   RefreshCw,
@@ -17,6 +18,7 @@ import {
   listTafiAdminStockRequests
 } from '../../lib/supabase'
 import { withoutHeadOffice } from '../../lib/branches'
+import { clockTime, requestDay, timeRequestApi, useTimeRequests } from '../../lib/attendanceTimeRequests'
 
 const PREVIEW_COUNT = 6
 
@@ -103,6 +105,8 @@ function AlertCard({ id, tone, icon: Icon, eyebrow, title, count, countLabel, de
 
 export default function TafiOverviewAlerts({ sessionToken, onNavigate }) {
   const [reloadKey, setReloadKey] = useState(0)
+  const timeRequests = useTimeRequests(timeRequestApi.tafiList, sessionToken)
+  const waitingTimes = (timeRequests.rows ?? []).filter((row) => row.status === 'pending')
   const [state, setState] = useState({
     isLoading: true,
     stock: [], stockError: '',
@@ -182,6 +186,7 @@ export default function TafiOverviewAlerts({ sessionToken, onNavigate }) {
   const requestTasks = view.pending.length + view.approved.length + view.preparing.length + view.reported.length
   const summary = [
     { id: 'tafi-alert-requests', label: 'Stock requests', count: requestTasks, tone: 'urgent', error: state.requestError },
+    { id: 'tafi-alert-time', label: 'Time requests', count: waitingTimes.length, tone: 'urgent', error: timeRequests.error },
     { id: 'tafi-alert-out', label: 'Out of stock', count: view.outOfStock.length, tone: 'urgent', error: state.stockError },
     { id: 'tafi-alert-low', label: 'Low stock', count: view.lowStock.length, tone: 'warning', error: state.stockError },
     { id: 'tafi-alert-price', label: 'Price not set', count: view.unpriced.length, tone: 'warning', error: state.barcodeError },
@@ -212,7 +217,7 @@ export default function TafiOverviewAlerts({ sessionToken, onNavigate }) {
                 : `${totalOpen} thing${totalOpen === 1 ? '' : 's'} need${totalOpen === 1 ? 's' : ''} your attention.`}
           </p>
         </div>
-        <button type="button" className="tafi-alerts-refresh" onClick={() => setReloadKey((k) => k + 1)} disabled={state.isLoading}>
+        <button type="button" className="tafi-alerts-refresh" onClick={() => { setReloadKey((k) => k + 1); timeRequests.reload() }} disabled={state.isLoading}>
           <RefreshCw size={15} aria-hidden="true" className={state.isLoading ? 'finance-spin' : ''} />
           {state.loadedAt && !state.isLoading
             ? `Updated ${state.loadedAt.toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' })}`
@@ -258,6 +263,28 @@ export default function TafiOverviewAlerts({ sessionToken, onNavigate }) {
             </p>
           )}
         </AlertCard>
+
+        <AlertCard
+          id="tafi-alert-time"
+          tone="urgent"
+          icon={Clock}
+          eyebrow="Attendance"
+          title="Time requests"
+          count={waitingTimes.length}
+          countLabel="waiting"
+          description="Employees who could not scan on time. Accept or reject the time the branch typed."
+          items={waitingTimes.map((row) => ({
+            key: row.request_id,
+            title: row.employee_name,
+            detail: `${row.branch_name} · ${requestDay(row.attendance_date)} · ${row.reason}`,
+            value: row.times.filter(Boolean).map(clockTime).join(', ')
+          }))}
+          emptyText="No time request is waiting."
+          error={timeRequests.error}
+          isLoading={!timeRequests.rows && !timeRequests.error}
+          actionLabel="Open Automatic Facial Attendance"
+          onAction={go('automatic-facial-attendance')}
+        />
 
         <AlertCard
           id="tafi-alert-out"

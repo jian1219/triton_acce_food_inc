@@ -28,7 +28,7 @@ const punchLabel = (scan) => scan.overtime_id ? `Overtime time ${scan.punch_type
 
 function ScanCard({ scan, onOpen, onDelete, deleting }) {
   const isIn = scan.punch_type === 'in'
-  const bySuperAdmin = scan.source === 'super_admin'
+  const bySuperAdmin = scan.source === 'super_admin' || scan.source === 'time_request' // typed, not scanned
   return (
     <div className="relative w-28 shrink-0">
     <button type="button" onClick={() => scan.photo && onOpen(scan)} disabled={!scan.photo}
@@ -50,8 +50,9 @@ function ScanCard({ scan, onOpen, onDelete, deleting }) {
       <div className="px-2 py-1.5">
         <p className="text-xs font-semibold tabular-nums text-slate-900">{timeOf(scan.recorded_at)}</p>
         <p className="truncate text-[10px] text-slate-500">{punchLabel(scan)}{scan.source === 'phone' ? ' · Phone' : ''}</p>
+        {scan.source === 'time_request' && <p className="text-[10px] font-semibold text-brand-700" title={scan.note ?? ''}>Time request accepted</p>}
         {scan.overtime_id && !isIn && <p className="text-[10px] font-semibold text-amber-700">{overtimeHoursText(scan.hours)}</p>}
-        {bySuperAdmin && <p className="text-[10px] font-semibold text-brand-700">By Super Admin</p>}
+        {scan.source === 'super_admin' && <p className="text-[10px] font-semibold text-brand-700">By Super Admin</p>}
       </div>
     </button>
     <button type="button" onClick={() => onDelete(scan)} disabled={deleting}

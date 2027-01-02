@@ -30,7 +30,9 @@ import { getBranchEmployees } from './branchEmployees'
 import { isSingleShift, shiftChoices, useBranchShifts } from '../../lib/attendanceShifts'
 import { clockLabel, useAttendanceScanRules } from '../../lib/attendanceScanRules'
 import { FaceOvertimeTimes } from '../../components/FaceOvertime'
+import { BranchTimeRequests } from '../../components/AttendanceTimeRequests'
 import { useFaceOvertime } from '../../lib/faceOvertime'
+import { LIVE, useLiveRefresh } from '../../lib/liveUpdates'
 import AssignedShiftLock, { useAssignedShiftLock } from './AssignedShiftLock'
 
 const FACE_CENTER_MAX_YAW = 0.18
@@ -144,6 +146,10 @@ export default function BranchAutomaticFacialAttendance({
     month: 'long',
     day: 'numeric'
   }).format(new Date(`${attendanceDate}T00:00:00+08:00`))
+  const shownDateRef = useRef(attendanceDate)
+  useEffect(() => {
+    shownDateRef.current = attendanceDate
+  }, [attendanceDate])
   const isViewingPastDate = !tabletLayout && attendanceDate < getManilaDateKey()
   const videoRef = useRef(null)
   const cameraFrameRef = useRef(null)
@@ -158,6 +164,16 @@ export default function BranchAutomaticFacialAttendance({
     () => listBranchFaceOvertime(sessionToken, attendanceDate, attendanceDate),
     sessionToken ? `${sessionToken}:${attendanceDate}` : ''
   )
+  // A time request was accepted: show the new times.
+  useLiveRefresh(tabletLayout || !sessionToken ? null : [LIVE.timeRequests, LIVE.faceScans], async () => {
+    const [progressResult, attendanceResult] = await Promise.all([
+      listBranchFacialAttendanceProgress(sessionToken, attendanceDate),
+      listBranchAttendance(sessionToken, attendanceDate, attendanceDate)
+    ])
+    if (progressResult.error || attendanceResult.error || shownDateRef.current !== attendanceDate) return
+    setFacialAttendanceProgress(progressResult.data ?? [])
+    setAttendanceRecords(attendanceResult.data ?? [])
+  })
   const [assignedShifts, setAssignedShifts] = useState(() => new Map())
   const [savingShiftCode, setSavingShiftCode] = useState('')
   const [attendanceMode, setAttendanceMode] = useState(null)
@@ -969,6 +985,10 @@ export default function BranchAutomaticFacialAttendance({
       )}
       {errorMessage && <p className="branch-face-message error" role="alert">{errorMessage}</p>}
       {statusMessage && <p className="branch-face-message success" role="status">{statusMessage}</p>}
+
+      {!tabletLayout && (
+        <BranchTimeRequests sessionToken={sessionToken} employees={employees} shiftCodes={shiftCodes} date={attendanceDate} />
+      )}
 
       <div className={`branch-face-grid${tabletLayout ? ` branch-face-grid-tablet${isTodayAttendanceVisible ? ' has-today-attendance' : ''}` : ' branch-face-grid-admin'}`}>
         {tabletLayout && (

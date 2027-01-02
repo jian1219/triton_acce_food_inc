@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { CheckCircle2, LoaderCircle, Pencil, Send, Trash2 } from 'lucide-react'
 import ChangeShiftModal from '../Super_Admin/Change_Shift_Modal'
 import { FaceOvertimeTimes } from '../../components/FaceOvertime'
+import { TafiTimeRequests } from '../../components/AttendanceTimeRequests'
 import { useFaceOvertime } from '../../lib/faceOvertime'
 import { useConfirm } from '../../lib/ConfirmationContext'
 import {
@@ -326,6 +327,8 @@ export default function TafiAutomaticFacialAttendance({ sessionToken, role }) {
 			{statusMessage && (
 				<p className="branch-face-message success" role="status">{statusMessage}</p>
 			)}
+
+			<TafiTimeRequests sessionToken={sessionToken} onChanged={() => setRefreshCount((count) => count + 1)} />
 
 			<section data-part="tafi-faces#today" className="branch-face-card branch-face-record-card">
 				<div className="branch-face-today-list">

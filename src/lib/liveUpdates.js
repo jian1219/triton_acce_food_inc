@@ -19,6 +19,7 @@ export const LIVE = {
   attendance: 'employee_attendance',
   faceScans: 'branch_facial_attendance_punch',
   overtime: 'branch_facial_overtime',
+  timeRequests: 'attendance_time_request',
   shiftLock: 'branch_shift_lock',
   shiftUnlockRequests: 'branch_shift_unlock_request',
   orderSlips: 'branch_order_slip_photo',
