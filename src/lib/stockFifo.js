@@ -22,14 +22,33 @@ export function rankBatchesByItem(batches) {
     })
 }
 
-// Barcode options ({ barcode, stock_no, ... }) sorted by item, oldest stock first, each with
-// next_received_at (its oldest batch with stock) and stock_age: 'old' or 'new' when the item has stock
-// under several barcodes from different days, otherwise null (nothing to choose between).
-export function withStockAge(options, batches) {
-  const next = new Map() // barcode -> its oldest batch with stock
+// barcode -> its batches with stock left, oldest first: the order a delivery takes them.
+export function openBatchesByBarcode(batches) {
+  const open = new Map()
   batches.filter((batch) => Number(batch.quantity_remaining) > 0).sort(oldestFirst).forEach((batch) => {
-    if (!next.has(batch.barcode)) next.set(batch.barcode, batch)
+    open.set(batch.barcode, [...(open.get(batch.barcode) ?? []), batch])
   })
+  return open
+}
+
+// The prices of the batches a delivery of this quantity would take; null is a batch without a price.
+// batches: of one barcode, oldest first. No quantity yet: the batch that goes out next.
+export function pricesTaken(batches, quantity) {
+  let left = Math.max(Number(quantity) || 0, 1)
+  const taken = batches.filter((batch) => {
+    const isTaken = left > 0
+    left -= Number(batch.quantity_remaining)
+    return isTaken
+  })
+  return [...new Set(taken.map((batch) => (batch.unit_cost === null ? null : Number(batch.unit_cost))))]
+}
+
+// Barcode options ({ barcode, stock_no, ... }) sorted by item, oldest stock first, each with
+// its batches with stock (oldest first), next_received_at (the oldest of them) and stock_age: 'old' or
+// 'new' when the item has stock under several barcodes from different days, otherwise null (nothing to choose between).
+export function withStockAge(options, batches) {
+  const open = openBatchesByBarcode(batches)
+  const next = new Map([...open].map(([barcode, list]) => [barcode, list[0]])) // barcode -> its oldest batch with stock
   const days = new Map() // stock number -> the received days of its barcodes, oldest first
   next.forEach((batch) => days.set(batch.stock_no, [...(days.get(batch.stock_no) ?? []), manilaDay(batch.received_at)]))
   const byAge = (a, b) => {
@@ -42,6 +61,7 @@ export function withStockAge(options, batches) {
     const mixed = batch && itemDays.at(-1) !== itemDays[0]
     return {
       ...option,
+      batches: open.get(option.barcode) ?? [],
       next_received_at: batch?.received_at ?? null,
       stock_age: mixed ? (manilaDay(batch.received_at) === itemDays[0] ? 'old' : 'new') : null,
     }

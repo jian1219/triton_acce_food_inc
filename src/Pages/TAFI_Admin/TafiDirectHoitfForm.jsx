@@ -2,12 +2,13 @@ import { useEffect, useMemo, useState } from 'react'
 import { FilePlus2, Trash2 } from 'lucide-react'
 import FormModal from '../../components/FormModal'
 import { useConfirm } from '../../lib/ConfirmationContext'
-import { createTafiAdminHoitfWithoutRequest, listTafiAdminBranches } from '../../lib/supabase'
+import { createTafiAdminHoitfWithoutRequest, listTafiAdminBranches, listTafiAdminStockBatches } from '../../lib/supabase'
+import { openBatchesByBarcode, pricesTaken } from '../../lib/stockFifo'
 import { withoutHeadOffice } from '../../lib/branches'
 
 // A HOITF for items given to a branch that sent no request (for example, its Branch Admin was off
 // duty). Saving makes a delivered HOITF: TAFI stock goes down and the branch has the items as
-// received. Migration 20261228150000.
+// received. Migration 20261228150000. It is saved only when every item has a price (20270102170000).
 
 const formatNumber = new Intl.NumberFormat('en-PH', { maximumFractionDigits: 3 })
 const OPEN_STATUSES = ['pending', 'approved', 'preparing', 'delivered']
@@ -23,6 +24,14 @@ function StockAge({ option }) {
 			{isOld ? 'Old stock' : 'New stock'}
 		</span>
 	)
+}
+const peso = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' })
+const hasNoPrice = (line) => pricesTaken(line.batches ?? [], line.quantity).includes(null)
+// Price of the stock that goes out (two prices when the quantity takes an old and a new batch).
+function LinePrice({ option }) {
+	if (!option.batches?.length) return null
+	if (hasNoPrice(option)) return <span className="font-semibold text-red-700">No price yet</span>
+	return <span>{pricesTaken(option.batches, option.quantity).map((price) => peso.format(price)).join(' and ')} each</span>
 }
 const receivedOn = (option) => (option.stock_age
 	? ` · received ${new Date(option.next_received_at).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', year: 'numeric' })}`
@@ -80,20 +89,37 @@ export default function TafiDirectHoitfForm({ sessionToken, barcodeOptions, stoc
 		else if (results.length === 1) addLine(results[0])
 	}
 
-	const problem = (() => {
+	const findProblem = (items) => {
 		if (!branchId) return 'Choose the branch.'
 		if (!lines.length) return 'Add at least one item.'
-		for (const line of lines) {
+		for (const line of items) {
 			const quantity = Number(line.quantity)
 			if (!Number.isInteger(quantity) || quantity <= 0) return `${line.stock_no}: enter a whole number greater than zero.`
 			if (quantity > Number(line.scan_count)) return `${line.stock_no}: only ${formatNumber.format(line.scan_count)} left at TAFI.`
 		}
+		const noPrice = items.filter(hasNoPrice)
+		if (noPrice.length) {
+			return `Cannot save: no price yet for ${noPrice.map((line) => `${line.item_description} (${line.stock_no})`).join(', ')}. Set the price under TAFI Stock Inventory > Batches (FIFO), then save again.`
+		}
 		return ''
-	})()
+	}
 
 	const handleSubmit = async (event) => {
 		event.preventDefault()
 		if (saving) return
+		// The prices as they are now: one may have been set in another window while this form was open.
+		let items = lines
+		if (lines.some(hasNoPrice)) {
+			setSaving(true)
+			const { data: batches } = await listTafiAdminStockBatches(sessionToken, false)
+			setSaving(false)
+			if (batches) {
+				const open = openBatchesByBarcode(batches)
+				items = lines.map((line) => ({ ...line, batches: open.get(line.barcode) ?? [] }))
+				setLines(items)
+			}
+		}
+		const problem = findProblem(items)
 		if (problem) {
 			setError(problem)
 			return
@@ -164,6 +190,7 @@ export default function TafiDirectHoitfForm({ sessionToken, barcodeOptions, stoc
 										<span className="min-w-0">
 											<span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">{option.item_description} <StockAge option={option} /></span>
 											<span className="block text-xs text-slate-600">{option.stock_no} · {option.barcode}{receivedOn(option)}</span>
+											<span className="block text-xs text-slate-600"><LinePrice option={option} /></span>
 										</span>
 										<span className="shrink-0 text-xs text-slate-600">{formatNumber.format(option.scan_count)} {option.unit_of_measure} left</span>
 									</button>
@@ -185,6 +212,7 @@ export default function TafiDirectHoitfForm({ sessionToken, barcodeOptions, stoc
 										<div className="min-w-[12rem] flex-1">
 											<p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">{line.item_description} <StockAge option={line} /></p>
 											<p className="text-xs text-slate-600">{line.stock_no} · {line.barcode} · {formatNumber.format(line.scan_count)} {line.unit_of_measure} left at TAFI</p>
+											<p className="text-xs text-slate-600"><LinePrice option={line} /></p>
 										</div>
 										<label className="flex items-center gap-2">
 											<input
