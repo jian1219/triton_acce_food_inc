@@ -254,6 +254,8 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 	const [isDirectHoitfOpen, setIsDirectHoitfOpen] = useState(false)
 	const [hoitfBarcodeOptions, setHoitfBarcodeOptions] = useState([])
 	const [hoitfStockAgeUnknown, setHoitfStockAgeUnknown] = useState(false)
+	// Pieces at TAFI per stock no. (all its barcodes) while preparing; null when not known.
+	const [stockAtTafi, setStockAtTafi] = useState(null)
 	const [isLoadingHoitfBarcodes, setIsLoadingHoitfBarcodes] = useState(false)
 	const [isSavingHoitfItem, setIsSavingHoitfItem] = useState(false)
 	const [removingHoitfItemId, setRemovingHoitfItemId] = useState('')
@@ -567,12 +569,19 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 			if (current) current.prepared += Number(item.quantity)
 		})
 		return [...grouped.values()]
-			.map((item) => ({
-				...item,
-				minimumRequested: item.requestCount + item.buffer
-			}))
+			.map((item) => {
+				// Prepared items are still counted at TAFI: stock goes down only at Mark Delivered.
+				const atTafi = stockAtTafi ? stockAtTafi.get(item.stockNo) ?? 0 : null
+				return {
+					...item,
+					minimumRequested: item.requestCount + item.buffer,
+					atTafi,
+					short: atTafi === null ? 0 : Math.max(item.requested - atTafi, 0)
+				}
+			})
 			.sort((first, second) => first.stockNo.localeCompare(second.stockNo))
-	}, [activePreparationRequests, preparationItems])
+	}, [activePreparationRequests, preparationItems, stockAtTafi])
+	const shortItemCount = requiredPreparationByStock.filter((item) => item.short > 0).length
 	const requestedStockInventoryIds = useMemo(
 		() => new Set(activePreparationRequests.map((request) => request.stock_inventory_id)),
 		[activePreparationRequests]
@@ -627,11 +636,20 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 			return null
 		}
 		setIsLoadingPreparationItems(true)
-		const { data, error } = await listTafiAdminStockRequestPreparationItems(
-			sessionToken,
-			nextPreparationId
-		)
+		const [{ data, error }, stock] = await Promise.all([
+			listTafiAdminStockRequestPreparationItems(sessionToken, nextPreparationId),
+			listTafiAdminStockInScans(sessionToken)
+		])
 		setIsLoadingPreparationItems(false)
+		if (stock.error) {
+			setStockAtTafi(null)
+		} else {
+			const counts = new Map()
+			for (const scan of stock.data ?? []) {
+				counts.set(scan.stock_no, (counts.get(scan.stock_no) ?? 0) + Number(scan.scan_count))
+			}
+			setStockAtTafi(counts)
+		}
 		if (error) {
 			setErrorMessage(error.message)
 			return error
@@ -2366,6 +2384,13 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 									)}
 								</div>
 							)}
+							{shortItemCount > 0 && (
+								<p className="tafi-stock-preparation-short-note" role="status">
+									{shortItemCount === 1
+										? '1 item does not have enough stock at TAFI. It is red in the list below.'
+										: `${shortItemCount} items do not have enough stock at TAFI. They are red in the list below.`}
+								</p>
+							)}
 							<div className="accountant-inventory-table-wrap">
 								<table className="accountant-inventory-table">
 									<thead>
@@ -2374,6 +2399,7 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 											<th scope="col">Description</th>
 											<th scope="col">Unit</th>
 											<th scope="col">Requested</th>
+											<th scope="col">Stock at TAFI</th>
 											<th scope="col">Prepared</th>
 											<th scope="col">Remaining</th>
 										</tr>
@@ -2398,9 +2424,11 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 											return (
 											<tr
 												key={item.stockInventoryId}
-												className={canEditRequestedQuantity
-													? 'tafi-stock-preparation-row-editable'
-													: undefined}
+												className={item.short > 0
+													? 'tafi-stock-preparation-row-short'
+													: canEditRequestedQuantity
+														? 'tafi-stock-preparation-row-editable'
+														: undefined}
 											>
 												<td>{item.stockNo}</td>
 												<td>{item.description}</td>
@@ -2483,6 +2511,14 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 																<Trash2 size={15} aria-hidden="true" />
 															</button>
 														</div>
+													)}
+												</td>
+												<td>
+													{item.atTafi ?? '—'}
+													{item.short > 0 && (
+														<span className="tafi-stock-preparation-short-badge">
+															{item.atTafi === 0 ? 'No stock' : `Not enough, short ${item.short}`}
+														</span>
 													)}
 												</td>
 												<td>{item.prepared}</td>

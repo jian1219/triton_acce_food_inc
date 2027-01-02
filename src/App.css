@@ -9633,6 +9633,35 @@ fieldset.employee-emergency-contact-box {
   border-bottom-color: #bbf7d0;
 }
 
+/* Not enough stock at TAFI for the requested quantity. */
+.accountant-inventory-table tbody tr.tafi-stock-preparation-row-short td {
+  color: #7f1d1d;
+  background: #fee2e2;
+  border-bottom-color: #fca5a5;
+}
+
+.tafi-stock-preparation-short-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  color: #ffffff;
+  background: #b91c1c;
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.tafi-stock-preparation-short-note {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid #fca5a5;
+  border-radius: 8px;
+  color: #7f1d1d;
+  background: #fee2e2;
+  font-weight: 600;
+}
+
 .tafi-stock-preparation-editable-badge {
   padding: 3px 7px;
   border: 1px solid #bbf7d0;
