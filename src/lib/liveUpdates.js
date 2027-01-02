@@ -18,6 +18,7 @@ export const LIVE = {
   inventoryLog: 'branch_inventory_daily_log',
   attendance: 'employee_attendance',
   faceScans: 'branch_facial_attendance_punch',
+  overtime: 'branch_facial_overtime',
   shiftLock: 'branch_shift_lock',
   shiftUnlockRequests: 'branch_shift_unlock_request',
   orderSlips: 'branch_order_slip_photo',

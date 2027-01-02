@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
 import { CheckCircle2, LoaderCircle, Pencil, Send, Trash2 } from 'lucide-react'
 import ChangeShiftModal from '../Super_Admin/Change_Shift_Modal'
+import { FaceOvertimeTimes } from '../../components/FaceOvertime'
+import { useFaceOvertime } from '../../lib/faceOvertime'
 import { useConfirm } from '../../lib/ConfirmationContext'
 import {
 	createTafiAdminFacialEnrollmentRequest,
 	deleteTafiAdminFaceTemplate,
 	listTafiAdminBranches,
+	listTafiAdminFaceOvertime,
 	listTafiAdminFacialAttendanceProgress,
 	listTafiAdminFaceEnrollmentEmployees,
 	listTafiAdminFaceEnrollments
@@ -196,6 +199,10 @@ export default function TafiAutomaticFacialAttendance({ sessionToken, role }) {
 		}
 	}, [attendanceDate, selectedBranchId, sessionToken, refreshCount])
 
+	const { rows: overtimeRows } = useFaceOvertime(
+		() => listTafiAdminFaceOvertime(sessionToken, selectedBranchId, attendanceDate, attendanceDate),
+		sessionToken && selectedBranchId ? `${sessionToken}:${selectedBranchId}:${attendanceDate}` : ''
+	)
 	const selectedBranch = branches.find((branch) => branch.branch_id === selectedBranchId)
 	const selectedEmployee = employees.find(
 		(employee) => employee.employee_code === selectedEmployeeCode
@@ -344,6 +351,7 @@ export default function TafiAutomaticFacialAttendance({ sessionToken, role }) {
 										<th scope="col">Shift 1 OUT</th>
 										<th scope="col">Shift 2 IN</th>
 										<th scope="col">Shift 2 OUT</th>
+										<th scope="col">Overtime</th>
 										<th scope="col">Attendance</th>
 									</tr>
 								</thead>
@@ -377,6 +385,7 @@ export default function TafiAutomaticFacialAttendance({ sessionToken, role }) {
 												<td>{formatManilaTime(progress.shift_1_out_at)}</td>
 												<td>{formatManilaTime(progress.shift_2_in_at)}</td>
 												<td>{formatManilaTime(progress.shift_2_out_at)}</td>
+												<td><FaceOvertimeTimes rows={overtimeRows.filter((row) => row.employee_code === progress.employee_code)} /></td>
 												<td>
 													<span className={`branch-face-status${isInvalid ? ' invalid' : isRecorded ? ' marked' : ''}`}>
 														{isInvalid

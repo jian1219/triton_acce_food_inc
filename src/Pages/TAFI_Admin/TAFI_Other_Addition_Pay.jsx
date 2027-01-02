@@ -1,5 +1,7 @@
 import { useShownTab } from '../../lib/hiddenSections'
 import { useEffect, useMemo, useState } from 'react'
+import { mergeOvertimeHours } from '../../lib/faceOvertime'
+import { LIVE, useLiveRefresh } from '../../lib/liveUpdates'
 import { useConfirm } from '../../lib/ConfirmationContext'
 import { Pencil, Trash2 } from 'lucide-react'
 import {
@@ -288,6 +290,23 @@ export default function TafiOtherAdditionPay({ sessionToken }) {
 			isCurrent = false
 		}
 	}, [sessionToken, selectedBranchId, selectedMonth, directoryStatus, reloadVersion, activeType])
+
+	// Overtime from the face attendance adds hours by itself: show them without losing typed hours.
+	useLiveRefresh(activeType === 'overtime_pay' && loadStatus === 'ready' && !isSaving ? [LIVE.overtime] : [], async () => {
+		const [year, month] = selectedMonth.split('-').map(Number)
+		const { data, error: loadError } = await listTafiAdminOvertimeHistory(
+			sessionToken,
+			selectedBranchId,
+			getLocalDateKey(new Date(year, month - 1, 1)),
+			getLocalDateKey(new Date(year, month, 0))
+		)
+		if (loadError) return
+		const toHoursMap = (entries) => Object.fromEntries(entries.map((entry) => [
+			getOvertimeKey(selectedBranchId, entry.employee_code, entry.overtime_date), String(entry.hours)
+		]))
+		setOvertimeHours((current) => mergeOvertimeHours(current, toHoursMap(overtimeEntries), toHoursMap(data ?? [])))
+		setOvertimeEntries(data ?? [])
+	})
 
 	const saveAddition = async (event) => {
 		event.preventDefault()

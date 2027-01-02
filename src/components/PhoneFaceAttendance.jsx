@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { AlertTriangle, CheckCircle2, ChevronRight, Clock3, Loader2, ScanFace, WifiOff, X } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ChevronRight, Clock3, Loader2, ScanFace, Timer, WifiOff, X } from 'lucide-react'
 import { supabase } from '../lib/client'
 import { combineFaceEmbeddings } from '../lib/localFaceRecognition'
 import { LIVE } from '../lib/liveUpdates'
 import { useFaceCamera } from '../Pages/Devices/attendance/faceCapture'
-import { NEXT_TEXT, RESULT_TEXT, manilaTime } from '../Pages/Devices/attendance/tabletApi'
+import { NEXT_TEXT, RESULT_TEXT, manilaTime, overtimeAction, overtimeHours } from '../Pages/Devices/attendance/tabletApi'
 import { useLoad } from '../Pages/Employee_Account/employeeUi'
 import { cx } from './ui'
 
@@ -31,6 +31,8 @@ const CONFIRM_FRAMES = 5
 // A reading that does not match is not the end: the phone keeps scanning and checks again until
 // this time is up (migration 20261222090000_phone_face_attendance_retry).
 const TIMEOUT_MS = 25_000
+// The Overtime button only works for a fresh scan; after this the face is read again.
+const OVERTIME_MS = 30_000
 const percent = (value) => `${Math.round(Number(value ?? 0) * 100)}%`
 const wait = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms))
 const clock = (value) => {
@@ -63,9 +65,10 @@ function FaceScan({ onDone, onClose }) {
   const camera = useFaceCamera({ facingMode: 'user' })
   const { videoRef, status, read, start } = camera
   const [hint, setHint] = useState('Starting the camera…')
-  const [phase, setPhase] = useState('scanning') // scanning | saving | done | error
+  const [phase, setPhase] = useState('scanning') // scanning | saving | overtime | done | error
   const [outcome, setOutcome] = useState(null) // { result } or { error }
   const [round, setRound] = useState(0)
+  const [overtime, setOvertime] = useState(null) // Overtime button: { action, name, startedAt, reading, photo, saving }
   const ready = status === 'ready'
   // Read through a ref: a refresh of the card behind the camera must not restart the scan.
   const onDoneRef = useRef(onDone)
@@ -115,7 +118,7 @@ function FaceScan({ onDone, onClose }) {
             let result
             try {
               result = await rpc('phone_face_attendance_punch', {
-                p_embedding: reading, p_photo_base64: photo, p_retry: true, p_identify: true,
+                p_embedding: reading, p_photo_base64: photo, p_retry: true, p_identify: true, p_overtime: 'ask',
               })
             } catch (err) {
               if (cancelled) return
@@ -133,6 +136,15 @@ function FaceScan({ onDone, onClose }) {
               continue
             }
             navigator.vibrate?.(60)
+            // Already timed out: show the name and the Overtime button. Nothing is recorded yet.
+            const action = overtimeAction(result?.result)
+            if (action) {
+              phaseRef.current = 'overtime'
+              setOvertime({ action, name: result.employee_name, startedAt: result.started_at, reading, photo, saving: false })
+              setHint('')
+              setPhase('overtime')
+              return
+            }
             setOutcome({ result: result?.result, at: result?.recorded_at, name: result?.employee_name })
             setPhase('done')
             onDoneRef.current()
@@ -156,6 +168,36 @@ function FaceScan({ onDone, onClose }) {
     })()
     return () => { cancelled = true }
   }, [ready, read, videoRef, round])
+
+  useEffect(() => {
+    if (phase !== 'overtime' || overtime?.saving) return undefined
+    const timer = window.setTimeout(() => {
+      setOutcome({ error: 'The overtime button was not tapped. Scan your face again.' })
+      setPhase('error')
+    }, OVERTIME_MS)
+    return () => window.clearTimeout(timer)
+  }, [phase, overtime])
+
+  const pressOvertime = async () => {
+    if (overtime.saving) return
+    setOvertime({ ...overtime, saving: true })
+    try {
+      const saved = await rpc('phone_face_attendance_punch', {
+        p_embedding: overtime.reading, p_photo_base64: overtime.photo, p_retry: true, p_identify: true, p_overtime: overtime.action,
+      })
+      setOutcome({
+        result: saved.result, name: saved.employee_name,
+        note: overtime.action === 'in'
+          ? `Started at ${manilaTime(saved.started_at)}. Scan again when you finish to time out your overtime.`
+          : `${manilaTime(saved.started_at)} – ${manilaTime(saved.ended_at)} · ${overtimeHours(saved.hours)} of overtime.${saved.time_in_open ? ' Scan again now for your time in.' : ''}`,
+      })
+      setPhase('done')
+      onDoneRef.current()
+    } catch (err) {
+      setOutcome({ error: err.message })
+      setPhase('error')
+    }
+  }
 
   const retry = () => {
     phaseRef.current = 'scanning'
@@ -189,6 +231,23 @@ function FaceScan({ onDone, onClose }) {
             </div>
           </div>
         )}
+        {phase === 'overtime' && (
+          <div className="absolute inset-0 grid place-items-center overflow-y-auto bg-slate-950/85 p-6 text-center">
+            <div className="w-full max-w-sm">
+              <p className="text-sm font-semibold uppercase tracking-wider text-gold-300">{overtime.action === 'out' ? 'Overtime is running' : 'Already timed out'}</p>
+              <p className="mt-2 text-xl font-semibold">{overtime.name}</p>
+              {overtime.action === 'out' && <p className="mt-1 text-sm text-slate-300">Overtime time in: {manilaTime(overtime.startedAt)}</p>}
+              <button type="button" onClick={pressOvertime} disabled={overtime.saving}
+                className="mt-5 flex w-full flex-col items-center gap-1.5 rounded-3xl bg-gold-400 px-4 py-6 text-brand-950 active:scale-[0.98] disabled:opacity-70">
+                {overtime.saving ? <Loader2 className="size-9 animate-spin" /> : <Timer className="size-9" />}
+                <span className="text-xl font-bold">{overtime.action === 'out' ? 'Overtime time out' : 'Overtime'}</span>
+                <span className="font-semibold">{overtime.name}</span>
+              </button>
+              <p className="mt-3 text-sm text-slate-300">{overtime.action === 'out' ? 'Tap the button to end your overtime.' : 'Working overtime? Tap the button to start.'}</p>
+              <button type="button" onClick={onClose} disabled={overtime.saving} className="mt-4 rounded-full bg-white/10 px-6 py-2.5 text-sm font-semibold">Not now</button>
+            </div>
+          </div>
+        )}
         {(phase === 'done' || phase === 'error') && (
           <div className="absolute inset-0 grid place-items-center bg-slate-950/80 p-6 text-center">
             <div className="max-w-sm">
@@ -200,7 +259,7 @@ function FaceScan({ onDone, onClose }) {
               </p>
               {phase === 'done' && outcome?.name && <p className="mt-1 text-lg font-semibold text-white">{outcome.name}</p>}
               <p className="mt-2 text-sm text-slate-300">
-                {phase === 'done' ? (text.note ?? `Recorded at ${manilaTime(outcome.at)}.`) : outcome.error}
+                {phase === 'done' ? (outcome.note ?? text.note ?? `Recorded at ${manilaTime(outcome.at)}.`) : outcome.error}
               </p>
               <div className="mt-5 flex justify-center gap-2">
                 {phase === 'error' && <button type="button" onClick={retry} className="rounded-full bg-gold-400 px-5 py-2.5 text-sm font-semibold text-brand-950">Try again</button>}
@@ -219,7 +278,7 @@ function FaceScan({ onDone, onClose }) {
 
 // Home-screen card. Shows nothing while phone face attendance is off for the branch.
 export default function PhoneFaceAttendance() {
-  const status = useLoad(() => rpc('phone_face_attendance_status'), [], { live: [LIVE.attendance] })
+  const status = useLoad(() => rpc('phone_face_attendance_status'), [], { live: [LIVE.attendance, LIVE.overtime] })
   const [scanning, setScanning] = useState(false)
   const [checking, setChecking] = useState(false)
   const wifiRequired = Boolean(status.data?.wifi_required)
@@ -249,8 +308,9 @@ export default function PhoneFaceAttendance() {
   const hours = `${clock(s.start_time)} – ${clock(s.end_time)}`
   const sub = !s.open_now ? `Works from ${hours} only`
     : needsWifi ? (checking ? 'Checking the WiFi…' : 'Connect to the store WiFi and turn off mobile data, then tap here')
+    : s.overtime_state === 'open' ? 'Overtime is running · scan again to time out'
     : !s.enrolled ? `Scan any enrolled face · open ${hours}`
-      : done ? (s.next === 'INVALID' ? 'Today needs TAFI Admin review' : 'All scans for today are done')
+      : done ? (s.next === 'INVALID' ? 'Today needs TAFI Admin review' : 'All scans for today are done · scan again for overtime')
         : `${NEXT_TEXT[s.next] ?? 'Scan your face'} · open ${hours}`
 
   // The phone may have left or joined the store WiFi since this card loaded, so ask again first.
@@ -281,7 +341,10 @@ export default function PhoneFaceAttendance() {
           <span className={cx('mt-0.5 block text-sm', canScan ? 'text-brand-100' : 'text-slate-500')}>{sub}</span>
           {s.punches?.length > 0 && (
             <span className={cx('mt-1 block text-xs', canScan ? 'text-brand-100' : 'text-slate-500')}>
-              Today: {s.punches.map((p) => `${p.punch_type === 'in' ? 'In' : 'Out'} ${manilaTime(p.recorded_at)}`).join(' · ')}
+              Today: {[
+                ...s.punches.map((p) => `${p.punch_type === 'in' ? 'In' : 'Out'} ${manilaTime(p.recorded_at)}`),
+                ...(s.overtime ?? []).map((o) => `Overtime ${manilaTime(o.time_in_at)} – ${o.time_out_at ? `${manilaTime(o.time_out_at)} (${overtimeHours(o.hours)})` : 'now'}`),
+              ].join(' · ')}
             </span>
           )}
         </span>

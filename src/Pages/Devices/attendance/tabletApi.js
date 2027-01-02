@@ -34,8 +34,16 @@ export const tabletApi = {
     const rows = await call('branch_admin_get_attendance_period_control', { p_session_token: token, p_attendance_date: date })
     return rows?.[0]?.is_locked === true
   },
-  mark: (token, date, employeeCode) =>
-    call('branch_admin_mark_facial_attendance', { p_session_token: token, p_attendance_date: date, p_employee_code: employeeCode }),
+  // One scan. result is a RESULT_TEXT key, or overtime_ready / overtime_open when the employee has timed
+  // out (nothing is recorded yet: the tablet shows the Overtime button).
+  scan: (token, date, employeeCode) =>
+    call('attendance_tablet_scan', { p_session_token: token, p_attendance_date: date, p_employee_code: employeeCode }),
+  // action 'in' | 'out'
+  overtime: (token, employeeCode, action, photo, similarity) =>
+    call('attendance_tablet_overtime', {
+      p_session_token: token, p_employee_code: employeeCode, p_action: action, p_photo_base64: photo ?? null, p_similarity: similarity ?? null,
+    }),
+  overtimeToday: (token, date) => call('branch_admin_list_face_overtime', { p_session_token: token, p_start_date: date, p_end_date: date }),
 
   // Manager unlock and enrollment on the tablet
   unlock: async (token, email, password) => {
@@ -84,8 +92,14 @@ export const RESULT_TEXT = {
   present: { title: 'Time out · Present', tone: 'green' },
   present_late: { title: 'Time out · Present (Late)', tone: 'amber' },
   invalid: { title: 'Needs review', tone: 'red', note: 'This day needs TAFI Admin review.' },
+  overtime_in: { title: 'Overtime time in', tone: 'green' },
+  overtime_out: { title: 'Overtime time out', tone: 'green' },
   already_recorded: { title: 'Already complete', tone: 'slate', note: 'All scans for today are done.' },
 }
+
+// Overtime button: 'overtime_ready' -> time in, 'overtime_open' -> time out
+export const overtimeAction = (result) => ({ overtime_ready: 'in', overtime_open: 'out' })[result] ?? null
+export const overtimeHours = (hours) => `${Number(hours)} ${Number(hours) === 1 ? 'hour' : 'hours'}`
 
 export const NEXT_TEXT = {
   IN_SHIFT_1: 'Next: time in',

@@ -4,6 +4,7 @@ import { Alert, Badge, Button, Card, EmptyState, Input, Modal, Select, cx } from
 import { controlApi } from '../../lib/controlApi'
 import { useConfirm } from '../../lib/ConfirmationContext'
 import { LIVE, useLiveRefresh } from '../../lib/liveUpdates'
+import { overtimeHoursText } from '../../lib/faceOvertime'
 import TimeOutModal from './Time_Out_Modal'
 import ChangeShiftModal from './Change_Shift_Modal'
 
@@ -21,8 +22,9 @@ function shiftDay(date, days) {
 }
 
 const timeOf = (value) => new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit', second: '2-digit' }).format(new Date(value))
+const shiftScans = (employee) => employee.scans.filter((scan) => !scan.overtime_id) // without the overtime
 const longDate = (date) => new Intl.DateTimeFormat('en-PH', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))
-const punchLabel = (scan) => `${scan.punch_type === 'in' ? 'Time in' : 'Time out'}${scan.shift_block === 2 ? ' · 2nd shift' : ''}`
+const punchLabel = (scan) => scan.overtime_id ? `Overtime time ${scan.punch_type}` : `${scan.punch_type === 'in' ? 'Time in' : 'Time out'}${scan.shift_block === 2 ? ' · 2nd shift' : ''}`
 
 function ScanCard({ scan, onOpen, onDelete, deleting }) {
   const isIn = scan.punch_type === 'in'
@@ -41,20 +43,21 @@ function ScanCard({ scan, onOpen, onDelete, deleting }) {
             </span>
           ) : <span className="grid size-full place-items-center text-slate-400"><ImageOff className="size-6" /></span>}
         <span className={cx('absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold text-white',
-          isIn ? 'bg-emerald-600' : 'bg-sky-600')}>
-          {isIn ? <LogIn className="size-3" /> : <LogOut className="size-3" />} {isIn ? 'IN' : 'OUT'}
+          scan.overtime_id ? 'bg-amber-600' : isIn ? 'bg-emerald-600' : 'bg-sky-600')}>
+          {isIn ? <LogIn className="size-3" /> : <LogOut className="size-3" />} {scan.overtime_id ? 'OT ' : ''}{isIn ? 'IN' : 'OUT'}
         </span>
       </div>
       <div className="px-2 py-1.5">
         <p className="text-xs font-semibold tabular-nums text-slate-900">{timeOf(scan.recorded_at)}</p>
         <p className="truncate text-[10px] text-slate-500">{punchLabel(scan)}{scan.source === 'phone' ? ' · Phone' : ''}</p>
+        {scan.overtime_id && !isIn && <p className="text-[10px] font-semibold text-amber-700">{overtimeHoursText(scan.hours)}</p>}
         {bySuperAdmin && <p className="text-[10px] font-semibold text-brand-700">By Super Admin</p>}
       </div>
     </button>
     <button type="button" onClick={() => onDelete(scan)} disabled={deleting}
       className="absolute right-1.5 top-1.5 grid size-7 place-items-center rounded-full bg-white/90 text-rose-600 shadow ring-1 ring-rose-200 transition hover:bg-rose-600 hover:text-white disabled:opacity-60"
-      aria-label={`Delete ${punchLabel(scan)} and later scans for ${scan.employee_name}`}
-      title={scan.punch_number === 1 ? 'Delete this and later scans (restart the day)' : 'Delete this and later scans'}>
+      aria-label={scan.overtime_id ? `Delete the overtime of ${scan.employee_name}` : `Delete ${punchLabel(scan)} and later scans for ${scan.employee_name}`}
+      title={scan.overtime_id ? 'Delete this overtime and its hours' : scan.punch_number === 1 ? 'Delete this and later scans (restart the day)' : 'Delete this and later scans'}>
       {deleting ? <LoaderCircle className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
     </button>
     </div>
@@ -73,18 +76,42 @@ export default function AttendanceScans({ branches }) {
   const [timingOut, setTimingOut] = useState(null) // the open time in
   const [changingShift, setChangingShift] = useState(null) // { branchId, code, name }
   const confirm = useConfirm()
-  useLiveRefresh([LIVE.faceScans], () => setReload((n) => n + 1))
+  useLiveRefresh([LIVE.faceScans, LIVE.overtime], () => setReload((n) => n + 1))
 
   useEffect(() => {
     let active = true
-    controlApi.attendanceScans(date, branchId)
-      .then((rows) => active && setState({ loading: false, error: '', rows: rows ?? [] }))
+    Promise.all([controlApi.attendanceScans(date, branchId), controlApi.overtimeScans(date, branchId)])
+      .then(([scans, overtime]) => active && setState({
+        loading: false, error: '',
+        rows: [...(scans ?? []), ...(overtime ?? []).map((o) => ({ ...o, punch_id: `overtime-${o.overtime_id}-${o.punch_type}` }))],
+      }))
       .catch((error) => active && setState({ loading: false, error: error.message, rows: [] }))
     return () => { active = false }
   }, [date, branchId, reload])
 
+  const deleteOvertime = async (scan) => {
+    if (!await confirm({
+      title: 'Delete this overtime?',
+      message: `Delete ${scan.employee_name}'s overtime on ${longDate(date)}, both the time in and the time out? Its hours are taken off their overtime. This cannot be undone.`,
+      confirmLabel: 'Delete overtime',
+    })) return
+    setDeletingId(scan.punch_id)
+    setNotice('')
+    setState((s) => ({ ...s, error: '' }))
+    try {
+      await controlApi.deleteOvertime(scan.overtime_id)
+      setNotice(`${scan.employee_name}'s overtime was deleted.`)
+      setReload((n) => n + 1)
+    } catch (error) {
+      setState((s) => ({ ...s, error: error.message }))
+    } finally {
+      setDeletingId(null)
+    }
+  }
+
   // Deletes this punch and every later punch of the employee that day, so scanning starts again from it.
   const deleteScan = async (scan) => {
+    if (scan.overtime_id) return deleteOvertime(scan)
     const restart = scan.punch_number === 1
     const accepted = await confirm({
       title: restart ? 'Restart this employee’s day?' : 'Delete this scan and later scans?',
@@ -192,8 +219,8 @@ export default function AttendanceScans({ branches }) {
                 <div className="flex shrink-0 gap-2 self-start md:ml-auto md:flex-col md:self-center">
                 <Button tone="subtle" icon={Pencil} aria-label={`Change shift of ${employee.name}`}
                   onClick={() => { setNotice(''); setChangingShift({ branchId: employee.scans[0].branch_id, code: employee.code, name: employee.name }) }}>Change shift</Button>
-                {employee.scans.at(-1).punch_type === 'in' && (
-                  <Button tone="subtle" icon={LogOut} onClick={() => { setNotice(''); setTimingOut(employee.scans.at(-1)) }}
+                {shiftScans(employee).at(-1)?.punch_type === 'in' && (
+                  <Button tone="subtle" icon={LogOut} onClick={() => { setNotice(''); setTimingOut(shiftScans(employee).at(-1)) }}
                     aria-label={`Time out ${employee.name}`}>Time out</Button>
                 )}
                 </div>

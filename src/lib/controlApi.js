@@ -94,6 +94,8 @@ export const controlApi = {
       p_in_opens_minutes: inOpens, p_in_closes_minutes: inCloses, p_out_opens_minutes: outOpens,
       p_break_out_closes_minutes: breakOutCloses, p_last_out_until: lastOutUntil,
     }),
+  overtimeScans: (date, branchId) => call('sa_list_face_overtime', { p_date: date, p_branch_id: branchId || null }),
+  deleteOvertime: (overtimeId) => call('sa_delete_face_overtime', { p_overtime_id: overtimeId }),
   attendanceScans: (date, branchId) => call('sa_list_attendance_scans', { p_date: date, p_branch_id: branchId || null }),
   faceEnrollment: (branchId) => call('sa_list_face_enrollment', { p_branch_id: branchId }),
   enrolledFaces: (branchId) => call('sa_list_enrolled_faces', { p_branch_id: branchId }),

@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useConfirm } from '../../lib/ConfirmationContext'
 import { Pencil, Trash2 } from 'lucide-react'
 import {
+  deleteBranchFaceOvertime,
   deleteBranchOvertimeHours,
+  listBranchFaceOvertime,
   listBranchOvertimeHours,
   saveBranchOvertimeHours
 } from '../../lib/supabase'
@@ -10,6 +12,9 @@ import { getBranchEmployees } from './branchEmployees'
 import { getLocalDateKey } from './branchAttendanceRecords'
 import { getPayrollPeriodDates, getPayrollPeriodsForFrequency } from '../../lib/payrollPeriods'
 import { useBranchPayrollFrequency } from '../../lib/useBranchPayrollFrequency'
+import { mergeOvertimeHours, overtimeHoursText, useFaceOvertime } from '../../lib/faceOvertime'
+import { LIVE, useLiveRefresh } from '../../lib/liveUpdates'
+import { FaceOvertimeTable } from '../../components/FaceOvertime'
 
 const today = new Date()
 const currentMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`
@@ -35,6 +40,9 @@ const formatWeekdayDate = (dateKey) => new Date(`${dateKey}T12:00:00`).toLocaleD
 
 
 const getOvertimeKey = (employeeCode, date) => `${employeeCode}:${date}`
+const toHoursMap = (entries) => Object.fromEntries(entries.map((entry) => [
+  getOvertimeKey(entry.employee_code, entry.overtime_date), String(entry.hours)
+]))
 
 export default function BranchOtherAdditionPay({ branchName = 'Bansasi Branch', branchAdmin }) {
   const confirm = useConfirm()
@@ -108,6 +116,43 @@ export default function BranchOtherAdditionPay({ branchName = 'Bansasi Branch', 
       isCurrent = false
     }
   }, [sessionToken, selectedMonth, fetchData])
+
+  // Overtime from the face attendance: listed below, and its hours show up in the form by themselves.
+  const [year, month] = selectedMonth.split('-').map(Number)
+  const faceOvertime = useFaceOvertime(
+    () => listBranchFaceOvertime(sessionToken, `${selectedMonth}-01`, getLocalDateKey(new Date(year, month, 0))),
+    sessionToken ? `${sessionToken}:${selectedMonth}` : ''
+  )
+  const [deletingOvertimeId, setDeletingOvertimeId] = useState(null)
+  const refreshHours = async () => {
+    const result = await fetchData(selectedMonth)
+    if (result.error) return
+    setOvertimeHours((current) => mergeOvertimeHours(current, toHoursMap(savedOvertimeHours), toHoursMap(result.overtimeHours)))
+    setSavedOvertimeHours(result.overtimeHours)
+  }
+  useLiveRefresh(status === 'ready' && !isSaving ? [LIVE.overtime] : [], refreshHours)
+
+  const deleteFaceOvertime = async (row) => {
+    const hours = row.time_out_at ? overtimeHoursText(row.hours) : ''
+    if (!await confirm({
+      title: 'Delete this overtime?',
+      message: hours
+        ? `Delete ${row.employee_name}'s overtime on ${formatWeekdayDate(row.overtime_date)}? Its ${hours} will be taken off that day's overtime. This cannot be undone.`
+        : `Delete ${row.employee_name}'s overtime time in on ${formatWeekdayDate(row.overtime_date)}? This cannot be undone.`,
+      confirmLabel: 'Delete'
+    })) return
+    setError('')
+    setMessage('')
+    setDeletingOvertimeId(row.overtime_id)
+    const { error: deleteError } = await deleteBranchFaceOvertime(sessionToken, row.overtime_id)
+    if (deleteError) setError(deleteError.message)
+    else {
+      setMessage(`${row.employee_name}'s overtime was deleted.`)
+      await refreshHours()
+      faceOvertime.reload()
+    }
+    setDeletingOvertimeId(null)
+  }
 
   const selectedWeek = payrollWeeks[weekIndex] ?? payrollWeeks[0]
   const monthLabel = new Date(`${selectedMonth}-01T12:00:00`).toLocaleDateString(undefined, {
@@ -450,6 +495,8 @@ export default function BranchOtherAdditionPay({ branchName = 'Bansasi Branch', 
             </tbody>
           </table>
       </div>
+
+      <FaceOvertimeTable rows={faceOvertime.rows} error={faceOvertime.error} onDelete={deleteFaceOvertime} busyId={deletingOvertimeId} />
     </section>
   )
 }

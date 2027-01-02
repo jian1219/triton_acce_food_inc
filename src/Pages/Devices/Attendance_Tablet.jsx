@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle, ArrowLeftRight, Camera, CheckCircle2, Clock3, Expand, Loader2, ScanFace, Search, ShieldCheck,
-  Shrink, UserRoundX, Users, Wifi, WifiOff, X,
+  Shrink, Timer, UserRoundX, Users, Wifi, WifiOff, X,
 } from 'lucide-react'
 import DeviceGate from '../../components/DeviceGate'
 import { QrGate, ScanQrButton } from '../../components/QrSignIn'
@@ -11,11 +11,12 @@ import { writeWorkspace } from '../../lib/session'
 import { combineFaceEmbeddings, findFaceMatch, findFrameCandidate } from '../../lib/localFaceRecognition'
 import ManagerDrawer from './attendance/ManagerDrawer'
 import { ENROLL_STEPS, captureEnrollment, useFaceCamera } from './attendance/faceCapture'
-import { NEXT_TEXT, RESULT_TEXT, STATUS_TEXT, beep, manilaTime, manilaToday, tabletApi } from './attendance/tabletApi'
+import { NEXT_TEXT, RESULT_TEXT, STATUS_TEXT, beep, manilaTime, manilaToday, overtimeAction, overtimeHours, tabletApi } from './attendance/tabletApi'
 import { LIVE, useLiveRefresh } from '../../lib/liveUpdates'
 
 const SCAN_COOLDOWN_MS = 60_000 // the same person is not scanned twice within a minute
 const ERROR_COOLDOWN_MS = 20_000
+const OVERTIME_CARD_SECONDS = 15 // the Overtime button closes on its own
 
 // The database writes scan windows as '2026-12-28 10:45:00'; show them as '10:45 AM'.
 const friendlyError = (message) => String(message ?? '').replace(/\d{4}-\d{2}-\d{2} (\d{2}):(\d{2})(:\d{2}(\.\d+)?)?/g, (_, h, m) =>
@@ -169,6 +170,34 @@ function ResultCard({ result, onClose }) {
   )
 }
 
+// The employee has already timed out: their name and one big Overtime button in the middle.
+function OvertimeCard({ overtime, busy, onPress, onClose }) {
+  const [left, setLeft] = useState(OVERTIME_CARD_SECONDS)
+  useEffect(() => {
+    if (busy) return undefined
+    const timer = window.setTimeout(() => (left > 1 ? setLeft(left - 1) : onClose()), 1000)
+    return () => window.clearTimeout(timer)
+  }, [left, busy, onClose])
+  const ending = overtime.action === 'out'
+  return (
+    <div className="absolute inset-0 z-20 grid place-items-center overflow-y-auto bg-slate-950/80 p-5 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={`Overtime ${overtime.name}`}>
+      <div className="w-full max-w-md rounded-[2rem] bg-brand-900 p-6 text-center text-white shadow-2xl ring-4 ring-gold-400 sm:p-8">
+        <p className="text-sm font-semibold uppercase tracking-wider text-gold-300">{ending ? 'Overtime is running' : 'Already timed out'}</p>
+        <p className="mt-2 text-2xl font-semibold">{overtime.name}</p>
+        {ending && <p className="mt-2 text-base text-slate-300">Overtime time in: <span className="font-semibold text-white">{manilaTime(overtime.startedAt)}</span></p>}
+        <button type="button" onClick={onPress} disabled={busy}
+          className="mt-6 flex w-full flex-col items-center gap-2 rounded-3xl bg-gold-400 px-5 py-7 text-brand-950 shadow-lg transition hover:bg-gold-300 active:scale-[0.98] disabled:opacity-70">
+          {busy ? <Loader2 className="size-10 animate-spin" /> : <Timer className="size-10" />}
+          <span className="text-2xl font-bold">{ending ? 'Overtime time out' : 'Overtime'}</span>
+          <span className="text-lg font-semibold">{overtime.name}</span>
+        </button>
+        <p className="mt-4 text-sm text-slate-300">{ending ? 'Tap the button to end your overtime.' : 'Working overtime? Tap the button to start.'}</p>
+        <button type="button" onClick={onClose} disabled={busy} className="mt-4 rounded-full bg-white/10 px-6 py-3 text-sm font-semibold hover:bg-white/15 disabled:opacity-60">Not now ({left})</button>
+      </div>
+    </div>
+  )
+}
+
 function EnrollOverlay({ target, phase, step, hint, error, photo, onStart, onCancel, onRetry }) {
   const [agreed, setAgreed] = useState(false)
   return (
@@ -255,7 +284,7 @@ function EnrollOverlay({ target, phase, step, hint, error, photo, onStart, onCan
   )
 }
 
-const DtrRow = memo(function DtrRow({ employee, progress, record }) {
+const DtrRow = memo(function DtrRow({ employee, progress, record, overtime }) {
   const status = progress?.attendance_status ?? record?.status ?? 'not_marked'
   const invalid = progress?.is_invalid
   const times = [
@@ -263,6 +292,7 @@ const DtrRow = memo(function DtrRow({ employee, progress, record }) {
     ['In', progress?.shift_2_in_at], ['Out', progress?.shift_2_out_at],
   ].filter(([, at]) => at)
   const inside = times.length % 2 === 1
+  const onOvertime = overtime?.some((o) => !o.time_out_at)
   return (
     <li className="flex items-center gap-3 px-4 py-3">
       <span className={cx('relative grid size-10 shrink-0 place-items-center rounded-2xl text-xs font-bold',
@@ -279,12 +309,18 @@ const DtrRow = memo(function DtrRow({ employee, progress, record }) {
         ) : (
           <p className="text-xs text-slate-500">{employee.profile_count ? 'No scan yet' : 'Face not enrolled'}</p>
         )}
+        {overtime?.map((o) => (
+          <p key={o.overtime_id} className="text-xs text-gold-300">
+            Overtime {manilaTime(o.time_in_at)} – {o.time_out_at ? `${manilaTime(o.time_out_at)} · ${overtimeHours(o.hours)}` : 'now'}
+          </p>
+        ))}
       </div>
       <span className={cx('shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold',
         invalid ? 'bg-rose-500/15 text-rose-300'
+          : onOvertime ? 'bg-gold-400/20 text-gold-300'
           : inside ? 'bg-emerald-500/15 text-emerald-300'
             : status !== 'not_marked' ? 'bg-sky-500/15 text-sky-300' : 'bg-white/5 text-slate-500')}>
-        {invalid ? 'Review' : inside ? 'On duty' : STATUS_TEXT[status] ?? status}
+        {invalid ? 'Review' : onOvertime ? 'Overtime' : inside ? 'On duty' : STATUS_TEXT[status] ?? status}
       </span>
     </li>
   )
@@ -304,6 +340,7 @@ function AttendanceKiosk({ workspace }) {
   const [templates, setTemplates] = useState([])
   const [progress, setProgress] = useState([])
   const [records, setRecords] = useState([])
+  const [overtimes, setOvertimes] = useState([])
   const [locked, setLocked] = useState(false)
   const [loadError, setLoadError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -319,6 +356,7 @@ function AttendanceKiosk({ workspace }) {
   const [faceSeen, setFaceSeen] = useState(false)
   const [hint, setHint] = useState('')
   const [result, setResult] = useState(null)
+  const [overtime, setOvertime] = useState(null) // Overtime button: { code, name, action, startedAt, photo, similarity }
   const [recent, setRecent] = useState([])
   const [busy, setBusy] = useState(false)
   const [query, setQuery] = useState('')
@@ -336,7 +374,7 @@ function AttendanceKiosk({ workspace }) {
   const lastMatch = useRef({ code: null, count: 0, misses: 0, embeddings: [] })
 
   const idleRef = useRef(true)
-  useEffect(() => { idleRef.current = !busy && !result && !enroll && !managerOpen }, [busy, result, enroll, managerOpen])
+  useEffect(() => { idleRef.current = !busy && !result && !overtime && !enroll && !managerOpen }, [busy, result, overtime, enroll, managerOpen])
 
   useWakeLock(cameraStatus === 'ready')
 
@@ -354,6 +392,7 @@ function AttendanceKiosk({ workspace }) {
 
   // ---- data ---------------------------------------------------------------------------------
   const refreshDay = useCallback(async () => {
+    tabletApi.overtimeToday(token, date).then((rows) => setOvertimes(rows ?? [])).catch(() => {})
     const [nextProgress, nextRecords] = await Promise.all([tabletApi.progress(token, date), tabletApi.attendance(token, date)])
     setProgress(nextProgress ?? [])
     setRecords(nextRecords ?? [])
@@ -456,6 +495,12 @@ function AttendanceKiosk({ workspace }) {
   const progressByCode = useMemo(() => new Map(progress.map((p) => [p.employee_code, p])), [progress])
   const recordByCode = useMemo(() => new Map(records.map((r) => [r.employee_code, r])), [records])
 
+  const overtimeByCode = useMemo(() => {
+    const map = new Map()
+    ;[...overtimes].reverse().forEach((o) => map.set(o.employee_code, [...(map.get(o.employee_code) ?? []), o]))
+    return map
+  }, [overtimes])
+
   // ---- scanning -------------------------------------------------------------------------------
   const punch = useCallback(async (code, match = null, embedding = null) => {
     const employee = rosterByCode.get(code)
@@ -464,7 +509,15 @@ function AttendanceKiosk({ workspace }) {
     busyRef.current = true
     setBusy(true)
     try {
-      const outcome = await tabletApi.mark(token, date, code)
+      const scan = await tabletApi.scan(token, date, code)
+      const outcome = scan?.result
+      // Already timed out: ask before anything is recorded.
+      const action = overtimeAction(outcome)
+      if (action) {
+        if (settings.sound) beep('ok')
+        setOvertime({ code, name, action, startedAt: scan.started_at, photo, similarity: match?.similarity })
+        return
+      }
       if (photo && !['already_recorded', 'invalid'].includes(outcome)) {
         tabletApi.savePunchPhoto(token, code, photo, match?.similarity).catch(() => {})
       }
@@ -503,6 +556,46 @@ function AttendanceKiosk({ workspace }) {
       setBusy(false)
     }
   }, [date, rosterByCode, settings.sound, token, refreshFaces, videoRef])
+
+  const closeOvertime = useCallback(() => {
+    setOvertime((current) => {
+      if (current) cooldown.current.set(current.code, { until: Date.now() + SCAN_COOLDOWN_MS, refused: '' })
+      return null
+    })
+  }, [])
+
+  const pressOvertime = async () => {
+    if (!overtime || busyRef.current) return
+    const { code, name, action, photo, similarity } = overtime
+    busyRef.current = true
+    setBusy(true)
+    try {
+      const saved = await tabletApi.overtime(token, code, action, photo, similarity)
+      const text = RESULT_TEXT[saved.result]
+      // The next part of the shift is already open: let them scan again right away to time in.
+      if (saved.time_in_open) cooldown.current.delete(code)
+      else cooldown.current.set(code, { until: Date.now() + SCAN_COOLDOWN_MS, refused: '' })
+      if (settings.sound) beep('ok')
+      setOvertime(null)
+      setResult({
+        tone: text.tone, title: text.title, name, time: manilaTime(saved.recorded_at),
+        note: action === 'in' ? 'Scan again when you finish to time out your overtime.'
+          : `${manilaTime(saved.started_at)} – ${manilaTime(saved.ended_at)} · ${overtimeHours(saved.hours)} of overtime`,
+        next: saved.time_in_open ? 'Next: scan again for your time in (2nd shift)' : '',
+      })
+      setRecent((list) => [{ code, name, title: text.title, tone: text.tone, at: new Date().toISOString() }, ...list].slice(0, 6))
+      refreshDay().catch(() => {})
+    } catch (error) {
+      if (SESSION_ERROR.test(error.message) && recoverSession()) return
+      cooldown.current.set(code, { until: Date.now() + ERROR_COOLDOWN_MS, refused: friendlyError(error.message) })
+      if (settings.sound) beep('error')
+      setOvertime(null)
+      setResult({ tone: 'red', title: 'Not recorded', name, note: friendlyError(error.message) })
+    } finally {
+      busyRef.current = false
+      setBusy(false)
+    }
+  }
 
   // Close the result card on its own.
   useEffect(() => {
@@ -560,7 +653,7 @@ function AttendanceKiosk({ workspace }) {
       if (!alive) return
       let delay = 300
       try {
-        const canMatch = settings.autoScan && !busyRef.current && !result && !locked && templates.length > 0
+        const canMatch = settings.autoScan && !busyRef.current && !result && !overtime && !locked && templates.length > 0
         const frame = closeFace && canMatch ? await read() : await readPresence()
         if (!alive) return
         placeBox(frame?.box ?? null)
@@ -621,10 +714,10 @@ function AttendanceKiosk({ workspace }) {
       alive = false
       window.clearTimeout(timer)
     }
-  }, [scanning, enroll, read, readPresence, placeBox, settings.autoScan, result, locked, templates.length, matchFrame, frameCandidate, punch, rosterByCode])
+  }, [scanning, enroll, read, readPresence, placeBox, settings.autoScan, result, overtime, locked, templates.length, matchFrame, frameCandidate, punch, rosterByCode])
 
   const scanNow = async () => {
-    if (busyRef.current) return
+    if (busyRef.current || overtime) return
     const frame = await read()
     if (!frame || frame.count !== 1) {
       setResult({ tone: 'red', title: frame?.count > 1 ? 'More than one face' : 'No face found', note: 'Stand in front of the camera, one person at a time.' })
@@ -748,12 +841,13 @@ function AttendanceKiosk({ workspace }) {
     .filter((e) => !query.trim() || `${e.employee_name} ${e.employee_code}`.toLowerCase().includes(query.trim().toLowerCase()))
     .sort((a, b) => {
     const rank = (e) => {
+      if (overtimeByCode.get(e.employee_code)?.some((o) => !o.time_out_at)) return 0
       const p = progressByCode.get(e.employee_code)
       const count = [p?.shift_1_in_at, p?.shift_1_out_at, p?.shift_2_in_at, p?.shift_2_out_at].filter(Boolean).length
       return count % 2 === 1 ? 0 : count ? 1 : 2
     }
     return rank(a) - rank(b) || a.employee_name.localeCompare(b.employee_name)
-  }), [roster, query, progressByCode])
+  }), [roster, query, progressByCode, overtimeByCode])
 
   const stats = (
     <div className="grid grid-cols-3 gap-2 md:landscape:grid-cols-1">
@@ -925,6 +1019,8 @@ function AttendanceKiosk({ workspace }) {
               onStart={runEnroll} onRetry={runEnroll} onCancel={closeEnroll} />
           )}
 
+          {overtime && <OvertimeCard key={`${overtime.code}-${overtime.action}`} overtime={overtime} busy={busy} onPress={pressOvertime} onClose={closeOvertime} />}
+
           {result && <ResultCard result={result} onClose={() => setResult(null)} />}
 
           {request && !enroll && (
@@ -963,7 +1059,8 @@ function AttendanceKiosk({ workspace }) {
                 <li className="flex flex-col items-center gap-2 p-8 text-center text-sm text-slate-500"><UserRoundX className="size-6" /> No employees</li>
               ) : sortedRoster.map((employee) => (
                 <DtrRow key={employee.employee_code} employee={employee}
-                  progress={progressByCode.get(employee.employee_code)} record={recordByCode.get(employee.employee_code)} />
+                  progress={progressByCode.get(employee.employee_code)} record={recordByCode.get(employee.employee_code)}
+                  overtime={overtimeByCode.get(employee.employee_code)} />
               ))}
             </ul>
           </aside>

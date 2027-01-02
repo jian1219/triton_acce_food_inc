@@ -10,6 +10,7 @@ import {
   listBranchEmployeeShifts,
   listBranchFacialAttendanceProgress,
   listBranchFaceEnrollments,
+  listBranchFaceOvertime,
   listBranchFaceTemplates,
   markBranchFacialAttendance,
   saveBranchFaceTemplateForTabletRequest,
@@ -28,6 +29,8 @@ import {
 import { getBranchEmployees } from './branchEmployees'
 import { isSingleShift, shiftChoices, useBranchShifts } from '../../lib/attendanceShifts'
 import { clockLabel, useAttendanceScanRules } from '../../lib/attendanceScanRules'
+import { FaceOvertimeTimes } from '../../components/FaceOvertime'
+import { useFaceOvertime } from '../../lib/faceOvertime'
 import AssignedShiftLock, { useAssignedShiftLock } from './AssignedShiftLock'
 
 const FACE_CENTER_MAX_YAW = 0.18
@@ -151,6 +154,10 @@ export default function BranchAutomaticFacialAttendance({
   const [templates, setTemplates] = useState([])
   const [attendanceRecords, setAttendanceRecords] = useState([])
   const [facialAttendanceProgress, setFacialAttendanceProgress] = useState([])
+  const { rows: overtimeRows } = useFaceOvertime(
+    () => listBranchFaceOvertime(sessionToken, attendanceDate, attendanceDate),
+    sessionToken ? `${sessionToken}:${attendanceDate}` : ''
+  )
   const [assignedShifts, setAssignedShifts] = useState(() => new Map())
   const [savingShiftCode, setSavingShiftCode] = useState('')
   const [attendanceMode, setAttendanceMode] = useState(null)
@@ -293,6 +300,7 @@ export default function BranchAutomaticFacialAttendance({
                 <th scope="col">Shift 1 OUT</th>
                 <th scope="col">Shift 2 IN</th>
                 <th scope="col">Shift 2 OUT</th>
+                <th scope="col">Overtime</th>
                 <th scope="col">Attendance</th>
               </tr>
             </thead>
@@ -331,6 +339,7 @@ export default function BranchAutomaticFacialAttendance({
                     <td>{renderPunchTime(employee, progress, 2, 'shift_1_out_at', 'Shift 1 OUT')}</td>
                     <td>{renderPunchTime(employee, progress, 3, 'shift_2_in_at', 'Shift 2 IN')}</td>
                     <td>{renderPunchTime(employee, progress, 4, 'shift_2_out_at', 'Shift 2 OUT')}</td>
+                    <td><FaceOvertimeTimes rows={overtimeRows.filter((row) => row.employee_code === employee.id)} /></td>
                     <td>
                       <span className={`branch-face-status${isInvalid ? ' invalid' : isRecorded ? ' marked' : ''}`}>
                         {isInvalid ? 'Invalid' : attendanceStatusLabels[status] ?? 'Not marked'}

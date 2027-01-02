@@ -6568,6 +6568,31 @@ export async function deleteBranchOvertimeHours(sessionToken, overtime) {
   }
 }
 
+async function callFaceOvertime(rpcName, args, message) {
+  try {
+    const supabaseClient = await getSupabaseClient()
+    return await supabaseClient.rpc(rpcName, args)
+  } catch (error) {
+    return { data: null, error: error instanceof Error ? error : new Error(message) }
+  }
+}
+
+// Overtime time in / time out from the face attendance
+export const listBranchFaceOvertime = (sessionToken, startDate, endDate) =>
+  callFaceOvertime('branch_admin_list_face_overtime', {
+    p_session_token: sessionToken, p_start_date: startDate, p_end_date: endDate
+  }, 'Unable to load the face attendance overtime.')
+
+export const deleteBranchFaceOvertime = (sessionToken, overtimeId) =>
+  callFaceOvertime('branch_admin_delete_face_overtime', {
+    p_session_token: sessionToken, p_overtime_id: overtimeId
+  }, 'Unable to delete the overtime.')
+
+export const listTafiAdminFaceOvertime = (sessionToken, branchId, startDate, endDate) =>
+  callFaceOvertime('tafi_admin_list_face_overtime', {
+    p_session_token: sessionToken, p_branch_id: branchId, p_start_date: startDate, p_end_date: endDate
+  }, 'Unable to load the face attendance overtime.')
+
 export async function listBranchHolidayPay(sessionToken, periodStart, periodEnd) {
   try {
     const supabaseClient = await getSupabaseClient()
