@@ -4896,6 +4896,15 @@ export function reviewTafiAdminStockRequests(sessionToken, decisions) {
 }
 
 // Deletes a branch request that is still waiting for review. Returns the number of lines deleted.
+// Cancel a preparation (preparationId), or take back approved lines (requestIds): they wait in Review Requests again.
+export function returnTafiAdminStockRequestsToReview(sessionToken, { preparationId = null, requestIds = null }) {
+  return callStockFlowRpc('tafi_admin_return_requests_to_review', {
+    p_session_token: sessionToken,
+    p_preparation_id: preparationId,
+    p_request_ids: requestIds
+  }, 'Unable to send the request back to review.')
+}
+
 export function deleteTafiAdminStockRequests(sessionToken, requestIds) {
   return callStockFlowRpc('tafi_admin_delete_stock_requests', {
     p_session_token: sessionToken,

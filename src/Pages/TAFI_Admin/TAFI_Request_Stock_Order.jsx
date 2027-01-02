@@ -1,6 +1,6 @@
 import { useShownTab } from '../../lib/hiddenSections'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Check, Download, Eye, FilePlus2, Hash, Pencil, Plus, Printer, RefreshCw, Trash2, X } from 'lucide-react'
+import { Check, Download, Eye, FilePlus2, Hash, Pencil, Plus, Printer, RefreshCw, Trash2, Undo2, X } from 'lucide-react'
 import FormModal from '../../components/FormModal'
 import { useConfirm } from '../../lib/ConfirmationContext'
 import {
@@ -10,6 +10,7 @@ import {
 	completeTafiAdminStockRequestPreparation,
 	deleteTafiAdminStockRequestPreparationItem,
 	deleteTafiAdminStockRequests,
+	returnTafiAdminStockRequestsToReview,
 	getOrAssignTafiAdminHoitfNumber,
 	getTafiAdminNextHoitfNumber,
 	listTafiAdminStockRequestPreparationItems,
@@ -293,6 +294,7 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 	const [notice, setNotice] = useState('')
 	const [savingReviewKey, setSavingReviewKey] = useState('')
 	const [deletingReviewKey, setDeletingReviewKey] = useState('')
+	const [returningKey, setReturningKey] = useState('') // batch going back to review
 	const [resolvingRequestId, setResolvingRequestId] = useState('')
 	const [writeOffDraft, setWriteOffDraft] = useState({ requestId: '', note: '' })
 
@@ -779,6 +781,48 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 		setNotice(refreshError
 			? 'Request deleted, but the list could not be refreshed.'
 			: `Request from ${batch.branchName} deleted.`)
+	}
+
+	// Cancel: the lines wait in Review Requests again. batch.preparationId is set when it was being prepared.
+	const handleBackToReview = async (batch) => {
+		const isPreparing = Boolean(batch.preparationId)
+		if (!await confirm({
+			title: `Send ${batch.branchName} back to review?`,
+			message: `${isPreparing ? 'This cancels the preparation and removes the items already scanned. ' : ''}All ${batch.items.length} item${batch.items.length === 1 ? '' : 's'} go back to Review Requests with their current quantities. TAFI stock does not change.`,
+			confirmLabel: 'Back to review',
+			cancelLabel: 'Keep it'
+		})) return
+		setReturningKey(batch.key)
+		setErrorMessage('')
+		setNotice('')
+		const { data, error } = await returnTafiAdminStockRequestsToReview(sessionToken, isPreparing
+			? { preparationId: batch.preparationId }
+			: { requestIds: batch.items.map((request) => request.request_id) })
+		if (error) {
+			setReturningKey('')
+			setErrorMessage(error.message)
+			return
+		}
+		if (isPreparing && batch.preparationId === preparationId) {
+			setPreparationId('')
+			setPreparationHoitfNumber('')
+			setPreparationItems([])
+			setScannedBarcodeItem(null)
+			setEditingRequestedStockInventoryId('')
+			setRequestedQuantityDraft('')
+			setIsAddPreparationItemFormOpen(false)
+		}
+		const refreshError = await loadRequests()
+		if (isPreparing) await refreshHoitfNumbering()
+		setReturningKey('')
+		const moved = Array.isArray(data) ? data[0] : data
+		if (Number(moved?.to_review)) setActiveTab('review')
+		setNotice(refreshError
+			? 'Sent back to review, but the list could not be refreshed.'
+			: [
+				Number(moved?.to_review) ? `The request from ${batch.branchName} is back in review.` : '',
+				Number(moved?.to_approved) ? `${moved.to_approved} re-delivered item${Number(moved.to_approved) === 1 ? ' is' : 's are'} back in the approved orders.` : ''
+			].filter(Boolean).join(' '))
 	}
 
 	const handleResolveDiscrepancy = async (request, action, note = '') => {
@@ -2020,8 +2064,17 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 											</button>
 											<button data-write
 												type="button"
+												className="accountant-inventory-add-toggle"
+												disabled={Boolean(preparingBatchKey || returningKey)}
+												onClick={() => handleBackToReview(batch)}
+											>
+												<Undo2 size={16} aria-hidden="true" />
+												{returningKey === batch.key ? 'Sending back...' : 'Back to review'}
+											</button>
+											<button data-write
+												type="button"
 												className="accountant-inventory-submit"
-												disabled={Boolean(preparingBatchKey)}
+												disabled={Boolean(preparingBatchKey || returningKey)}
 												onClick={() => handleStartPreparation(batch)}
 											>
 												{preparingBatchKey === batch.key ? 'Starting preparation...' : 'Preparing'}
@@ -2050,14 +2103,25 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 												</p>
 											</div>
 										</div>
-										<button data-write
-											type="button"
-											className="accountant-inventory-add-toggle"
-											onClick={() => openPreparation(batch.preparationId)}
-											disabled={!batch.preparationId}
-										>
-											Continue preparing
-										</button>
+										<div className="tafi-stock-inventory-actions">
+											<button data-write
+												type="button"
+												className="accountant-inventory-add-toggle"
+												onClick={() => handleBackToReview(batch)}
+												disabled={!batch.preparationId || Boolean(returningKey)}
+											>
+												<Undo2 size={16} aria-hidden="true" />
+												{returningKey === batch.key ? 'Sending back...' : 'Cancel, back to review'}
+											</button>
+											<button data-write
+												type="button"
+												className="accountant-inventory-submit"
+												onClick={() => openPreparation(batch.preparationId)}
+												disabled={!batch.preparationId || Boolean(returningKey)}
+											>
+												Continue preparing
+											</button>
+										</div>
 									</section>
 								))}
 							</section>
