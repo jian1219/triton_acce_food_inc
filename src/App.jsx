@@ -12,7 +12,7 @@ const load = {
   tafi: () => import('./Pages/TAFI_Admin/TAFI_Dashboard'),
   branchAdmin: () => import('./Pages/Branch_admin/Branch_admin_dashboard'),
   accountant: () => import('./Pages/Accountant/Accountant_Dashboard'),
-  guest: () => import('./Pages/Owner/Guest_Dashboard'),
+  owner: () => import('./Pages/Owner/Owner_Dashboard'),
   attendance: () => import('./Pages/Devices/Attendance_Tablet'),
   scanner: () => import('./Pages/Devices/Phone_Scanner'),
   storeManager: () => import('./Pages/Store_Manager/Store_Manager_Dashboard'),
@@ -26,7 +26,7 @@ const ControlCenter = lazy(load.control)
 const TafiDashboard = lazy(load.tafi)
 const BranchAdminDashboard = lazy(load.branchAdmin)
 const AccountantDashboard = lazy(load.accountant)
-const GuestDashboard = lazy(load.guest)
+const OwnerDashboard = lazy(load.owner)
 const AttendanceTablet = lazy(load.attendance)
 const PhoneScanner = lazy(load.scanner)
 const StoreManagerDashboard = lazy(load.storeManager)
@@ -40,7 +40,7 @@ const AccountantApp = lazy(load.accountantApp)
 // reaches it sooner (the lazy() above then gets the same, already loading, module).
 const loadForPath = {
   '/control': load.control, '/tafi-dashboard': load.tafi, '/branch-admin-dashboard': load.branchAdmin,
-  '/accountant-dashboard': load.accountant, '/guest-dashboard': load.guest, '/attendance': load.attendance,
+  '/accountant-dashboard': load.accountant, '/guest-dashboard': load.owner, '/attendance': load.attendance,
   '/scanner': load.scanner, '/store-manager': load.storeManager, '/employee': load.employee,
   '/branch-app': load.branchApp, '/tafi-app': load.tafiApp, '/admin-app': load.superAdminApp,
   '/accountant-app': load.accountantApp,
@@ -72,7 +72,7 @@ function App() {
               <Route path="/tafi-dashboard" element={<TafiDashboard />} />
               <Route path="/branch-admin-dashboard" element={<RequireRole roles={['branch_admin']}><BranchAdminDashboard /></RequireRole>} />
               <Route path="/accountant-dashboard" element={<RequireRole roles={['accountant']}><AccountantDashboard /></RequireRole>} />
-              <Route path="/guest-dashboard" element={<RequireRole roles={['owner']}><GuestDashboard /></RequireRole>} />
+              <Route path="/guest-dashboard" element={<RequireRole roles={['owner']}><OwnerDashboard /></RequireRole>} />
               <Route path="/store-manager" element={<StoreManagerDashboard />} />
 
               {/* Device links: each has its own sign-in screen. */}

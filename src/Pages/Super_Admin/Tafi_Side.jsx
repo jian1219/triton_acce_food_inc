@@ -3,6 +3,7 @@ import { Building2, ChevronDown, ClipboardList, PackageCheck, Search, Store, X }
 import { Alert, Button, Field, Select, cx } from '../../components/ui'
 import { useWorkspaceTheme } from '../../components/WorkspaceShell'
 import { controlApi } from '../../lib/controlApi'
+import useSideSession from '../../lib/useSideSession'
 import { navigationGroups, overviewPage } from '../TAFI_Admin/tafiNavigation'
 
 // The Control Center's right side: every TAFI Admin page, with Inventory first (and the Super
@@ -115,29 +116,6 @@ export function TafiSideNav({ section, onSelect, open, onClose }) {
       {open && <div className="fixed inset-0 z-30 bg-slate-950/40 xl:hidden" onClick={onClose} />}
     </>
   )
-}
-
-// The session the pages work with: opened with `open`, and again before it runs out.
-function useSideSession(open) {
-  const [session, setSession] = useState(null)
-  const [error, setError] = useState('')
-  const [attempt, setAttempt] = useState(0)
-
-  useEffect(() => {
-    let active = true
-    let timer
-    open()
-      .then((data) => {
-        if (!active) return
-        setSession((current) => (current?.session_token === data.session_token ? current : data))
-        const left = new Date(data.expires_at).getTime() - Date.now()
-        timer = window.setTimeout(() => setAttempt((count) => count + 1), Math.max(60_000, left - 60 * 60_000))
-      })
-      .catch((err) => active && setError(err.message))
-    return () => { active = false; window.clearTimeout(timer) }
-  }, [open, attempt])
-
-  return { session, error, retry: () => { setError(''); setAttempt((count) => count + 1) } }
 }
 
 // A TAFI page in the middle of the Control Center.

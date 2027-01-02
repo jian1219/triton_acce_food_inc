@@ -39,7 +39,9 @@ function TafiRequestsForms({ role }) {
 	return (
 		<RequestsBoard
 			role={role}
-			intro={role === 'super_admin'
+			intro={role === 'owner'
+				? 'All employee cash advance and leave requests by branch. Leave reaches you after the Branch Admin prepared, TAFI Admin certified and the Store Manager approved it: accept or deny it here. You also approve the Store Managers\' own requests. Filter by branch or status, and download any form as PDF.'
+				: role === 'super_admin'
 				? 'All employee cash advance and leave requests by branch. View only: each approval belongs to the person of that step. Filter by branch or status, and download any form as PDF.'
 				: 'All employee cash advance and leave requests by branch. Approve TAFI - HO cash advances, certify leave prepared by the Branch Admin, filter by branch or status, and download any form as PDF.'}
 		/>
@@ -86,7 +88,7 @@ const allPages = navigationGroups.flatMap((group) => group.items)
 
 const pageLoading = <p className="other-deduction-message" role="status">Loading…</p>
 
-// One TAFI Admin page. role: 'tafi_admin', or 'super_admin' in the Control Center.
+// One TAFI Admin page. role: 'tafi_admin', 'super_admin' in the Control Center, or 'owner' in the Owner dashboard.
 export default function TafiPage({ page, sessionToken, onNavigate, role = 'tafi_admin' }) {
 	const [selectedSalesBranchId, setSelectedSalesBranchId] = useState('')
 
