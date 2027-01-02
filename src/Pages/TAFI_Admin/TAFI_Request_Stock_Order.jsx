@@ -68,7 +68,7 @@ const formatPreparationTotalPrice = (quantity, unitPrice) => {
 	return Number.isFinite(totalPrice) ? preparationPriceFormatter.format(totalPrice) : '—'
 }
 
-// One branch + request date waiting for review. Each line: approve (quantity editable) or reject (reason).
+// One branch + request date waiting for review. Every line goes to the preparation (quantity editable) unless it is rejected (reason).
 function ReviewBatchCard({ batch, saving, deleting, disabled, onSave, onDelete, downloadingFormat, downloadDisabled, onDownload }) {
 	const [drafts, setDrafts] = useState(() => Object.fromEntries(batch.items.map((request) => [
 		request.request_id,
@@ -92,10 +92,6 @@ function ReviewBatchCard({ batch, saving, deleting, disabled, onSave, onDelete, 
 		line.draft.action === 'approve' && line.quantity !== Number(line.request.quantity_requested)
 	)).length
 
-	const setAll = (action) => setDrafts((current) => Object.fromEntries(
-		Object.entries(current).map(([id, draft]) => [id, { ...draft, action }])
-	))
-
 	return (
 		<section className="accountant-inventory-panel tafi-stock-delivery-branch">
 			<div className="accountant-inventory-list-heading">
@@ -107,12 +103,6 @@ function ReviewBatchCard({ batch, saving, deleting, disabled, onSave, onDelete, 
 					<button type="button" className="stock-flow-review-toggle" onClick={() => onDownload(batch, 'pdf')} disabled={downloadDisabled}>
 						<Download size={14} aria-hidden="true" />
 						{downloadingFormat === 'pdf' ? 'Preparing PDF...' : 'Download PDF'}
-					</button>
-					<button data-write type="button" className="stock-flow-review-toggle" onClick={() => setAll('approve')} disabled={disabled}>
-						Approve all
-					</button>
-					<button data-write type="button" className="stock-flow-review-toggle" onClick={() => setAll('reject')} disabled={disabled}>
-						Reject all
 					</button>
 					<button data-write type="button" className="stock-flow-review-toggle delete" onClick={() => onDelete(batch)} disabled={disabled}>
 						<Trash2 size={14} aria-hidden="true" />
@@ -154,24 +144,17 @@ function ReviewBatchCard({ batch, saving, deleting, disabled, onSave, onDelete, 
 									<td>{formatQuantity(request.branch_current_stock)}</td>
 									<td className={short ? 'stock-flow-missing' : undefined}>{formatQuantity(request.current_available)}</td>
 									<td data-write>
-										<div className="stock-flow-review-actions" role="group" aria-label={`Decision for ${request.item_description}`}>
+										<div className="stock-flow-review-actions">
+											{draft.action === 'reject' && <span className="stock-flow-review-rejected">Rejected</span>}
 											<button
 												type="button"
-												className="stock-flow-review-toggle approve"
-												aria-pressed={draft.action === 'approve'}
+												className={`stock-flow-review-toggle${draft.action === 'reject' ? '' : ' delete'}`}
+												aria-label={`${draft.action === 'reject' ? 'Keep' : 'Reject'} ${request.item_description}`}
+												title={draft.action === 'reject' ? 'Put this item back in the request' : 'Leave this item out of the preparation'}
 												disabled={disabled}
-												onClick={() => update(request.request_id, { action: 'approve' })}
+												onClick={() => update(request.request_id, { action: draft.action === 'reject' ? 'approve' : 'reject' })}
 											>
-												Approve
-											</button>
-											<button
-												type="button"
-												className="stock-flow-review-toggle reject"
-												aria-pressed={draft.action === 'reject'}
-												disabled={disabled}
-												onClick={() => update(request.request_id, { action: 'reject' })}
-											>
-												Reject
+												{draft.action === 'reject' ? 'Keep' : 'Reject'}
 											</button>
 										</div>
 									</td>
@@ -209,8 +192,8 @@ function ReviewBatchCard({ batch, saving, deleting, disabled, onSave, onDelete, 
 			</div>
 			<div data-write className="stock-flow-actions">
 				<span>
-					{approvedCount} to approve{changedCount ? ` (${changedCount} with a changed quantity)` : ''}
-					{rejectedCount ? ` · ${rejectedCount} to reject` : ''}
+					{approvedCount} for preparation{changedCount ? ` (${changedCount} with a changed quantity)` : ''}
+					{rejectedCount ? ` · ${rejectedCount} rejected, not included` : ''}
 					{!allValid && <span className="stock-flow-missing"> · Fix the highlighted lines (rejections need a reason).</span>}
 				</span>
 				<button
@@ -1760,7 +1743,7 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 				<div className="accountant-inventory-list-heading">
 					<div>
 						<h2>Review branch requests</h2>
-						<p>Approve each item (change the quantity if needed) or reject it with a reason. Approved items move to the Purchase Order Request Form for scanning out.</p>
+						<p>All items go to the preparation (Purchase Order Request Form) when you save. Change the quantity if needed. Click Reject on an item, with a reason for the branch, to leave it out.</p>
 					</div>
 					<button type="button" className="accountant-inventory-add-toggle" onClick={loadRequests} disabled={isLoading}>
 						<RefreshCw size={16} aria-hidden="true" />
