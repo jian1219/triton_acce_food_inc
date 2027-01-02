@@ -590,7 +590,7 @@ export default function TafiLeaveCredits({ sessionToken }) {
 				>
 					Earned Credits
 				</button>
-				<button
+				<button data-write
 					data-part="tafi-leave#requests"
 					type="button"
 					role="tab"
@@ -639,7 +639,7 @@ export default function TafiLeaveCredits({ sessionToken }) {
 						<div><span>Pending requests</span><strong>{isLoadingCredits ? '—' : formatCredits(total('pending_credits'))}</strong></div>
 					</div>
 
-					<div className="leave-request-content">
+					<div data-write className="leave-request-content">
 						<form className="leave-request-form fm-theme fm-card" onSubmit={addCredits}>
 							<div className="leave-request-form-heading">
 								<div>
@@ -965,7 +965,7 @@ export default function TafiLeaveCredits({ sessionToken }) {
 												{request.status === 'approved' ? 'Filed' : request.status === 'pending' && !isLegacyLeave(request) ? leaveStatus(request).label : request.status}
 											</span>
 											{request.status === 'approved' && (
-												<div className="leave-request-actions">
+												<div data-write className="leave-request-actions">
 													{editingRequestId === request.id ? (
 														<>
 															<button
@@ -1006,7 +1006,7 @@ export default function TafiLeaveCredits({ sessionToken }) {
 											)}
 											{request.status === 'pending' && !isLegacyLeave(request) && (<p className="leave-request-flow-note">Act on it in Requests &amp; Forms</p>)}
 {request.status === 'pending' && isLegacyLeave(request) && (
-												<div className="leave-request-actions">
+												<div data-write className="leave-request-actions">
 													<button
 														type="button"
 														aria-label={`Approve request for ${request.employee_name}`}

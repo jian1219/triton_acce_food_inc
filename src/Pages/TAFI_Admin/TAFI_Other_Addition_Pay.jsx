@@ -565,7 +565,7 @@ export default function TafiOtherAdditionPay({ sessionToken }) {
 			{error && <p className="other-deduction-message error" role="alert">{error}</p>}
 			{message && <p className="other-deduction-message" role="status">{message}</p>}
 
-			<section className="other-deduction-panel">
+			<section data-write className="other-deduction-panel">
 				<h4>{activeType === 'overtime_pay'
 					? 'Enter daily overtime hours'
 					: isHolidayPayType ? `Enter ${selectedType.label} percentage` : `Enter ${selectedType.label}`}</h4>
@@ -789,7 +789,7 @@ export default function TafiOtherAdditionPay({ sessionToken }) {
 					<table className="other-deduction-table">
 						<thead>
 							<tr>
-								<th>Employee</th><th>Holiday date</th><th>Percentage</th><th>Daily rate</th><th>Added pay</th><th>Actions</th>
+								<th>Employee</th><th>Holiday date</th><th>Percentage</th><th>Daily rate</th><th>Added pay</th><th data-write>Actions</th>
 							</tr>
 						</thead>
 						<tbody>
@@ -801,7 +801,7 @@ export default function TafiOtherAdditionPay({ sessionToken }) {
 									<td>{formatCurrency(entry.daily_rate)}</td>
 									<td>{formatCurrency(entry.amount)}</td>
 									{isHolidayPayType ? (
-										<td>
+										<td data-write>
 											<div className="holiday-pay-row-actions">
 												<button
 													type="button"
@@ -837,7 +837,7 @@ export default function TafiOtherAdditionPay({ sessionToken }) {
 				<div className="other-deduction-table-wrap" role="region" aria-label="Overtime hours history" tabIndex="0">
 					<table className="other-deduction-table">
 						<thead>
-							<tr><th>Employee</th><th>Payroll period</th><th>Daily overtime hours</th><th>Total hours</th><th>Actions</th></tr>
+							<tr><th>Employee</th><th>Payroll period</th><th>Daily overtime hours</th><th>Total hours</th><th data-write>Actions</th></tr>
 						</thead>
 						<tbody>
 							{overtimeHistoryGroups.map((group) => (
@@ -852,7 +852,7 @@ export default function TafiOtherAdditionPay({ sessionToken }) {
 										))}
 									</td>
 									<td>{group.totalHours.toFixed(2)} hours</td>
-									<td>
+									<td data-write>
 										<div className="overtime-history-row-actions">
 											<button
 												type="button"

@@ -200,7 +200,7 @@ export function RoyaltyReceipts({ billingId, sessionToken, onReceiptsChanged = (
           <h4>Receipts · {receipts.length}</h4>
           <p>Deposit slips, check photos and other proof of payment. Click an image to view it.</p>
         </div>
-        <div className="royalty-receipts-upload">
+        <div data-write className="royalty-receipts-upload">
           <PartSelect value={uploadPart} onChange={setUploadPart} disabled={isBusy} />
           <input
             ref={fileInputRef}
@@ -236,7 +236,7 @@ export function RoyaltyReceipts({ billingId, sessionToken, onReceiptsChanged = (
                   <strong title={receipt.file_name}>{receipt.file_name}</strong>
                   <small>{formatSize(receipt.size_bytes)} · {receipt.uploaded_by_role} · {formatDateTime(receipt.uploaded_at)}</small>
                 </div>
-                <button
+                <button data-write
                   type="button"
                   className="royalty-icon-button royalty-receipt-delete"
                   onClick={() => deleteReceipt(receipt)}
@@ -263,7 +263,7 @@ export function RoyaltyReceipts({ billingId, sessionToken, onReceiptsChanged = (
               {viewingImage?.src && (
                 <a className="tuna-button small ghost" href={viewingImage.src} download={viewing.file_name}><Download size={14} aria-hidden="true" /> Download</a>
               )}
-              <button type="button" className="tuna-button small danger" onClick={() => deleteReceipt(viewing)} disabled={isBusy}><Trash2 size={14} aria-hidden="true" /> Delete</button>
+              <button data-write type="button" className="tuna-button small danger" onClick={() => deleteReceipt(viewing)} disabled={isBusy}><Trash2 size={14} aria-hidden="true" /> Delete</button>
               <button type="button" className="royalty-icon-button" onClick={() => setViewerIndex(-1)} aria-label="Close image"><X size={18} /></button>
             </div>
           </div>
@@ -423,7 +423,7 @@ export default function RoyaltyBillingDetails({ row, sessionToken, breakdownView
             <h3 id="royalty-details-title">{monthLabel(row.monthKey)} · {row.branch_name}</h3>
           </div>
           <div className="royalty-details-head-actions">
-            <button type="button" className="tuna-button small ghost" onClick={onEdit} disabled={isBusy}>
+            <button data-write type="button" className="tuna-button small ghost" onClick={onEdit} disabled={isBusy}>
               <Pencil size={14} aria-hidden="true" /> Edit billing
             </button>
             <button type="button" className="royalty-icon-button" onClick={onClose} disabled={isBusy} aria-label="Close"><X size={18} /></button>

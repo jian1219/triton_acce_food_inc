@@ -3,6 +3,7 @@ import {
   createTafiAdminTafiCDJEntry,
   listTafiAdminTafiCDJEntries
 } from '../../lib/supabase'
+import { useViewOnly } from '../../lib/viewOnly'
 
 export default function TafiTafiCDJ({ sessionToken }) {
   return (
@@ -11,6 +12,7 @@ export default function TafiTafiCDJ({ sessionToken }) {
       createEntry={createTafiAdminTafiCDJEntry}
       listEntries={listTafiAdminTafiCDJEntries}
       sessionRoleLabel="TAFI Admin"
+      readOnly={useViewOnly()}
     />
   )
 }

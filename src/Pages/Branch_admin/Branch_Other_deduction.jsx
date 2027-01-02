@@ -19,6 +19,7 @@ import { getBranchEmployees } from './branchEmployees'
 import { getLocalDateKey } from './branchAttendanceRecords'
 import { getPayrollPeriodsForFrequency } from '../../lib/payrollPeriods'
 import { useBranchPayrollFrequency } from '../../lib/useBranchPayrollFrequency'
+import { useViewOnly } from '../../lib/viewOnly'
 
 const today = new Date()
 const currentMonthKey = getLocalDateKey(today).slice(0, 7)
@@ -115,7 +116,8 @@ export default function BranchOtherDeduction({
   const otherMonthRange = getMonthRange(otherMonth)
   const hdmfPayrollWeeks = getPayrollWeeks(hdmfMonth, payrollFrequency)
   const otherPayrollWeeks = getPayrollWeeks(otherMonth, payrollFrequency)
-  const canDeleteRecords = Boolean(deductionApi.deleteHdmfPayment)
+  const viewOnly = useViewOnly()
+  const canDeleteRecords = Boolean(deductionApi.deleteHdmfPayment) && !viewOnly
 
   useEffect(() => {
     if (!editingOtherDeduction) return undefined
@@ -507,7 +509,7 @@ export default function BranchOtherDeduction({
 
       {activeTab === 'hdmf' ? (
         <>
-      <section className="other-deduction-panel">
+      <section data-write className="other-deduction-panel">
         <h4>Record an HDMF loan</h4>
         <form className="other-deduction-form fm-theme fm-card" onSubmit={handleCreateLoan}>
           <label>
@@ -541,7 +543,7 @@ export default function BranchOtherDeduction({
         </form>
       </section>
 
-      <section className="other-deduction-panel">
+      <section data-write className="other-deduction-panel">
         <h4>Record an HDMF repayment for a payroll {periodWord}</h4>
         <p className="other-deduction-help">The employee may pay a chosen weekly amount or the full remaining balance. A loan cannot be overpaid.</p>
         <form className="other-deduction-form fm-theme fm-card" onSubmit={handleCreatePayment}>
@@ -697,7 +699,7 @@ export default function BranchOtherDeduction({
         </>
       ) : activeTab === 'undertime' ? (
         <>
-          <section className="other-deduction-panel">
+          <section data-write className="other-deduction-panel">
             <h4>Record employee undertime</h4>
             <p className="other-deduction-help">
               Enter the date and minutes of undertime. The deduction is calculated as daily rate ÷ 8 ÷ 60 × undertime minutes.
@@ -825,7 +827,7 @@ export default function BranchOtherDeduction({
         </>
       ) : (
         <>
-          <section className="other-deduction-panel">
+          <section data-write className="other-deduction-panel">
             <h4>Record an employee deduction</h4>
             <p className="other-deduction-help">
               Add a description and amount for the selected employee and payroll {periodWord}. Each saved entry appears in payroll under Others.
@@ -909,7 +911,7 @@ export default function BranchOtherDeduction({
               <thead>
             <tr>
               <th>Employee</th><th>Payroll period</th><th>Description</th><th>Deduction</th><th>Recorded</th>
-              <th>Actions</th>
+              <th data-write>Actions</th>
             </tr>
               </thead>
               <tbody>
@@ -920,7 +922,7 @@ export default function BranchOtherDeduction({
                     <td>{deduction.description}</td>
                     <td>{formatCurrency(deduction.amount)}</td>
                     <td>{formatDate(deduction.created_at.slice(0, 10))}</td>
-                    <td>
+                    <td data-write>
                       <div className="other-deduction-row-actions">
                         <button
                           type="button"

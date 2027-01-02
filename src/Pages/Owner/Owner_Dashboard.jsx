@@ -10,14 +10,16 @@ import { getWorkspaceProfile } from '../../lib/session'
 import useRoleSessionExpiry from '../../lib/useRoleSessionExpiry'
 import useSessionStorageState from '../../lib/useSessionStorageState'
 import useSideSession from '../../lib/useSideSession'
+import { ViewOnly } from '../../lib/viewOnly'
 import { workflowApi } from '../../lib/workflowApi'
 import { useLoad } from '../Employee_Account/employeeUi'
 import TafiPage from '../TAFI_Admin/TafiPages'
 import { navigationGroups, overviewPage, pageIds } from '../TAFI_Admin/tafiNavigation'
 
-// The Owner dashboard: the same pages as the TAFI Admin dashboard, for all branches. They work with a
-// TAFI session of the Owner's own, so what the Owner saves is recorded under their name
-// (migration 20270102110000_owner_tafi_pages).
+// The Owner dashboard: the same pages as the TAFI Admin dashboard, for all branches, for viewing only.
+// The Owner's own TAFI session may only call functions that read (migration 20270102120000_owner_view_only),
+// and <ViewOnly> takes the add, edit and delete controls off the pages. The one thing the Owner decides
+// is the last step of leave requests, in Requests & Forms.
 async function openTafiSession() {
 	const { data, error } = await supabase.rpc('owner_open_tafi_session', { p_user_agent: navigator.userAgent })
 	if (error) throw new Error(error.message)
@@ -53,7 +55,7 @@ export default function OwnerDashboard() {
 		<WorkspaceShell
 			workspaceLabel="Owner"
 			contextTitle="Triton Ace Food Inc."
-			contextSubtitle="Owner · all branches"
+			contextSubtitle="Owner · all branches · view only"
 			person={{ name: owner?.guest_name || 'Owner', detail: owner?.guest_email }}
 			overview={overviewPage}
 			groups={navigationGroups}
@@ -64,10 +66,10 @@ export default function OwnerDashboard() {
 			signOutInHeader
 		>
 			{session ? (
-				<>
+				<ViewOnly>
 					{activePage === overviewPage.id && <WaitingForOwner onOpen={() => setActivePage('requests-forms')} />}
 					<TafiPage page={activePage} sessionToken={session.session_token} role="owner" onNavigate={setActivePage} />
-				</>
+				</ViewOnly>
 			) : error ? (
 				<div className="space-y-3">
 					<Alert>The pages could not be opened: {error}</Alert>

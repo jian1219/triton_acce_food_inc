@@ -200,7 +200,7 @@ export default function TafiConnectDiscovery({ sessionToken }) {
 							<span className="tafi-connect-discovery-count">
 								{isLoading ? 'Loading…' : loadError ? 'Unavailable' : `${directors.length} ${directors.length === 1 ? 'director' : 'directors'}`}
 							</span>
-							<button
+							<button data-write
 								type="button"
 								className="tafi-connect-discovery-add"
 								onClick={openCreateForm}
@@ -260,7 +260,7 @@ export default function TafiConnectDiscovery({ sessionToken }) {
 									{director.description || 'No description available.'}
 								</p>
 								<div className="tafi-connect-director-actions">
-									<button
+									<button data-write
 										type="button"
 										className="tafi-connect-director-action"
 										aria-label={`Edit ${director.name}`}
@@ -269,7 +269,7 @@ export default function TafiConnectDiscovery({ sessionToken }) {
 										<Pencil size={15} aria-hidden="true" />
 										Edit
 									</button>
-									<button
+									<button data-write
 										type="button"
 										className="tafi-connect-director-action is-delete"
 										aria-label={`Delete ${director.name}`}

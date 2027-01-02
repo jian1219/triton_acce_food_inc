@@ -15,6 +15,7 @@ import {
 	getPayrollPeriodsForFrequency,
 	normalizePayrollFrequency
 } from '../../lib/payrollPeriods'
+import { useViewOnly } from '../../lib/viewOnly'
 
 const contributionFields = [
 	{ key: 'sss', label: 'SSS' },
@@ -35,6 +36,7 @@ const formatDate = (dateKey) => new Date(`${dateKey}T12:00:00`).toLocaleDateStri
 })
 
 export default function TafiEmployeeContributions({ sessionToken }) {
+	const viewOnly = useViewOnly()
 	const [activeTab, setActiveTab] = useShownTab('contributions', useState('amounts'))
 	const [branches, setBranches] = useState([])
 	const [employees, setEmployees] = useState([])
@@ -376,7 +378,7 @@ export default function TafiEmployeeContributions({ sessionToken }) {
 									<th>Employee</th>
 									<th>Employee ID</th>
 									{contributionFields.map(({ key, label }) => <th key={key}>{label} / week (PHP)</th>)}
-									<th>Action</th>
+									<th data-write>Action</th>
 								</tr>
 							</thead>
 							<tbody>
@@ -398,6 +400,7 @@ export default function TafiEmployeeContributions({ sessionToken }) {
 														step="0.01"
 														required
 														value={values[field]}
+														readOnly={viewOnly}
 														disabled={loadStatus !== 'ready' || Boolean(savingEmployeeKey)}
 														onChange={(event) => updateContribution(
 															employee.employee_code,
@@ -408,7 +411,7 @@ export default function TafiEmployeeContributions({ sessionToken }) {
 													/>
 												</td>
 											))}
-											<td>
+											<td data-write>
 												<form onSubmit={(event) => saveContribution(event, employee)}>
 													<button
 														type="submit"
@@ -492,6 +495,7 @@ export default function TafiEmployeeContributions({ sessionToken }) {
 										<input
 											type="checkbox"
 											checked={isEnabled}
+											inert={viewOnly}
 											disabled={scheduleStatus !== 'ready' || isSavingSchedule}
 											onChange={() => toggleContributionPeriod(period.startDate)}
 											aria-label={`${period.label}: mandatory contributions`}
@@ -505,7 +509,7 @@ export default function TafiEmployeeContributions({ sessionToken }) {
 								)
 							})}
 						</div>
-						<button
+						<button data-write
 							type="submit"
 							className="add-employee-submit contribution-schedule-save"
 							disabled={scheduleStatus !== 'ready' || isSavingSchedule}

@@ -255,7 +255,7 @@ export default function TafiConnectAnnouncement({ sessionToken }) {
 					<h2>Announcements</h2>
 					<p>Share important updates with employees in the TAFI Connect app and the Branch Admin, Store Manager and Employee phone apps.</p>
 				</div>
-				<button type="button" className="tafi-announcement-new-post" onClick={openComposer}>
+				<button data-write type="button" className="tafi-announcement-new-post" onClick={openComposer}>
 					<Plus size={18} aria-hidden="true" />
 					New post
 				</button>
@@ -279,7 +279,7 @@ export default function TafiConnectAnnouncement({ sessionToken }) {
 						<span className="tafi-announcement-empty-icon"><Megaphone size={22} aria-hidden="true" /></span>
 						<h4>No announcements yet</h4>
 						<p>Your posts will appear here after you publish or schedule them.</p>
-						<button type="button" className="tafi-announcement-empty-action" onClick={openComposer}>
+						<button data-write type="button" className="tafi-announcement-empty-action" onClick={openComposer}>
 							<Plus size={16} aria-hidden="true" />
 							Create your first post
 						</button>
@@ -314,7 +314,7 @@ export default function TafiConnectAnnouncement({ sessionToken }) {
 										</div>
 									)}
 									<div className="tafi-announcement-card-actions">
-										<button
+										<button data-write
 											type="button"
 											className="tafi-announcement-delete"
 											disabled={deletingId === announcement.announcement_id}

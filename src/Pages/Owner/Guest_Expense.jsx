@@ -37,6 +37,7 @@ export default function GuestExpense({ sessionToken, section }) {
 		<AccountantAPSubsidiaryLedger
 			sessionToken={sessionToken}
 			listEntries={listGuestTafiAPSubsidiaryLedger}
+			listSuppliers={null}
 			sessionRoleLabel="Owner"
 			readOnly
 		/>

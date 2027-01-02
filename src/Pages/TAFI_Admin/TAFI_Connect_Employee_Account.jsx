@@ -471,7 +471,7 @@ export default function TafiConnectEmployeeAccount({ sessionToken }) {
 														<th>Purpose</th>
 														<th>Submitted</th>
 														<th>Status</th>
-														<th>Actions</th>
+														<th data-write>Actions</th>
 													</tr>
 												</thead>
 												<tbody>
@@ -494,7 +494,7 @@ export default function TafiConnectEmployeeAccount({ sessionToken }) {
 																			: 'Pending'}
 																</span>
 															</td>
-															<td>
+															<td data-write>
 																{(!request.status || request.status === 'pending') ? (
 																	<div className="tafi-connect-ca-actions">
 																		<button

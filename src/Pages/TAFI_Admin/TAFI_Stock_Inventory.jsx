@@ -807,7 +807,7 @@ export default function TafiStockInventory({ sessionToken, role }) {
 													) : (
 														<div className="tafi-stock-reorder-level-display">
 															<span>{item.re_order_level ?? 0}</span>
-															<button
+															<button data-write
 																type="button"
 																className="tafi-barcode-price-action"
 																aria-label={`Edit re-order level for ${item.stock_no}`}
@@ -1090,7 +1090,7 @@ export default function TafiStockInventory({ sessionToken, role }) {
 											<th scope="col">Item count</th>
 											<th scope="col">Per item price</th>
 											<th scope="col">Total Price</th>
-											<th scope="col">Actions</th>
+											<th data-write scope="col">Actions</th>
 										</tr>
 									</thead>
 									<tbody>
@@ -1107,7 +1107,7 @@ export default function TafiStockInventory({ sessionToken, role }) {
 												{renderBarcodeCountCell(item)}
 												{renderBarcodePriceCell(item, 'per-item')}
 												{renderBarcodePriceCell(item, 'total')}
-												<td>
+												<td data-write>
 													{(role === 'super_admin' || Number(item.scan_count) === 0) && (
 														<button
 															type="button"

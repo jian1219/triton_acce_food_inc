@@ -48,6 +48,7 @@ import TafiEmployeeDocuments from './TAFI_Employee_Documents'
 import { makePhotoThumb, useEmployeePhotoThumbs } from '../../lib/employeePhotoThumbs'
 import { LIVE, useLiveRefresh } from '../../lib/liveUpdates'
 import { formatShiftLabel, shiftDetailsFor } from '../../lib/attendanceShifts'
+import { useViewOnly } from '../../lib/viewOnly'
 
 // Temporary picture shown until an employee has an uploaded profile photo.
 const EMPLOYEE_PLACEHOLDER_PHOTO = '/employee-placeholder.svg'
@@ -276,6 +277,7 @@ function InfoField({ label, value, icon: Icon, wide = false }) {
 }
 
 export default function TafiEmployee({ sessionToken, readOnly = false }) {
+	const noWrites = useViewOnly() || readOnly
 	const [branches, setBranches] = useState([])
 	const [employees, setEmployees] = useState([])
 	const [selectedBranchId, setSelectedBranchId] = useState('all')
@@ -986,7 +988,7 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 									) : (
 										<span className={`bei-profile-avatar ${photoThumbs[selectedEmployee.employee_id] ? 'is-face' : 'is-placeholder'}`}><img src={photoThumbs[selectedEmployee.employee_id]?.url ?? EMPLOYEE_PLACEHOLDER_PHOTO} alt="" /></span>
 									)}
-									{!readOnly && (
+									{!noWrites && (
 										<label className="bei-photo-upload">
 											<input
 												type="file"
@@ -1011,7 +1013,7 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 										<span className={`bei-chip is-employment-${selectedEmployee.employment_status}`}>
 											{employmentStatusTag(selectedEmployee)}
 										</span>
-										{!readOnly && !isEditingIdentity && (
+										{!noWrites && !isEditingIdentity && (
 											<button
 												type="button"
 												className="bei-chip is-action"
@@ -1064,7 +1066,7 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 							</div>
 						)}
 
-						{!readOnly && isEditingIdentity && (
+						{!noWrites && isEditingIdentity && (
 							<InfoCard icon={IdCard} title="Edit name, employee ID and position" className="is-ids">
 								<form className="employee-personal-form fm-theme" onSubmit={saveEmployeeIdentity}>
 									<label>
@@ -1152,7 +1154,7 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 							</div>
 						</div>
 
-						{!readOnly && isEditingProfile ? (
+						{!noWrites && isEditingProfile ? (
 							<InfoCard icon={User} title="Edit personal and employment information" className="is-personal">
 							<form className="employee-personal-form fm-theme" onSubmit={saveEmployeeProfile}>
 								<label className="employee-personal-address">
@@ -1396,7 +1398,7 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 										icon={User}
 										title="Personal information"
 										className="is-personal"
-										action={!readOnly && (
+										action={!noWrites && (
 											<button
 												type="button"
 												className="bei-card-action"
@@ -1503,7 +1505,7 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 										icon={Wallet}
 										title="Payroll"
 										className="is-payroll"
-										action={!readOnly && !isEditingDailyRate && (
+										action={!noWrites && !isEditingDailyRate && (
 											<button
 												type="button"
 												className="bei-card-action"
@@ -1520,7 +1522,7 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 											</button>
 										)}
 									>
-										{!readOnly && isEditingDailyRate ? (
+										{!noWrites && isEditingDailyRate ? (
 										<form className="daily-rate-form fm-theme" onSubmit={saveEmployeeDailyRate}>
 											<label htmlFor="tafi-employee-daily-rate">Daily rate</label>
 											<div className="daily-rate-input-row">
@@ -1688,7 +1690,7 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 									<p className="bei-eyebrow">{selectedBranch?.branch_name === 'TAFI - HO' ? 'TAFI' : selectedBranch?.branch_name ?? 'All branches'}</p>
 									<h3 id="tafi-employee-heading">Employee Information</h3>
 									<p>{selectedBranchId === 'all' ? 'Every branch roster' : 'Branch roster'} and today’s attendance. Click an employee to see the full profile.</p>
-									{!readOnly && (
+									{!noWrites && (
 										<button
 											type="button"
 											className="add-employee-button"
@@ -1719,7 +1721,7 @@ export default function TafiEmployee({ sessionToken, readOnly = false }) {
 							{isLoading && <p className="contribution-message" role="status">Loading employees from the database…</p>}
 							{errorMessage && <p className="contribution-message error" role="alert">{errorMessage}</p>}
 							{todayError && <p className="contribution-message error" role="alert">Today’s attendance could not be loaded: {todayError}</p>}
-							{!readOnly && isAddFormOpen && (
+							{!noWrites && isAddFormOpen && (
 								<FormModal
 									title="Add employee"
 									subtitle="Create the employee record. More details can be added on their profile afterwards."

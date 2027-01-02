@@ -12,6 +12,7 @@ import {
   setAccountantStockBatchCost,
   updateTafiAdminStockBatchDetails,
 } from '../lib/supabase'
+import { useViewOnly } from '../lib/viewOnly'
 
 /*
   TAFI Admin > TAFI Stock Inventory > Batches (FIFO).
@@ -43,6 +44,7 @@ function statusOf(batch) {
 }
 
 export default function TafiStockBatches({ sessionToken, stockItems = [], role = 'tafi' }) {
+  const viewOnly = useViewOnly()
   const isAccountant = role === 'accountant'
   const [batches, setBatches] = useState([])
   const [loading, setLoading] = useState(true)
@@ -117,7 +119,7 @@ export default function TafiStockBatches({ sessionToken, stockItems = [], role =
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {!isAccountant && (
-            <button type="button" className="accountant-inventory-add-toggle" onClick={() => setReceiveOpen(true)}>
+            <button data-write type="button" className="accountant-inventory-add-toggle" onClick={() => setReceiveOpen(true)}>
               <PackagePlus size={16} aria-hidden="true" /> Receive stock
             </button>
           )}
@@ -179,7 +181,7 @@ export default function TafiStockBatches({ sessionToken, stockItems = [], role =
                 <th scope="col">Value left</th>
                 <th scope="col">DR / reference</th>
                 <th scope="col">Status</th>
-                {!isAccountant && <th scope="col"><span className="sr-only">Edit</span></th>}
+                {!isAccountant && <th data-write scope="col"><span className="sr-only">Edit</span></th>}
               </tr>
             </thead>
             <tbody>
@@ -226,7 +228,7 @@ export default function TafiStockBatches({ sessionToken, stockItems = [], role =
                       ) : b.source === 'receive' && (isAccountant ? (
                         <span className="mt-1 block text-xs text-slate-500">No receipt photo</span>
                       ) : (
-                        <button type="button" onClick={() => setReceiptBatch(b)} aria-label={`Add a receipt photo to ${b.batch_no}`}
+                        <button data-write type="button" onClick={() => setReceiptBatch(b)} aria-label={`Add a receipt photo to ${b.batch_no}`}
                           className="mt-1 inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold text-amber-800 ring-1 ring-amber-300 hover:bg-amber-50">
                           <ImageIcon size={14} aria-hidden="true" /> Add receipt
                         </button>
@@ -234,7 +236,7 @@ export default function TafiStockBatches({ sessionToken, stockItems = [], role =
                     </td>
                     <td><span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${status.tone}`}>{status.label}</span></td>
                     {!isAccountant && (
-                      <td>
+                      <td data-write>
                         <button type="button" className="accountant-inventory-add-toggle" onClick={() => setEditing(b)} aria-label={`Edit ${b.batch_no}`}>
                           <Pencil size={14} aria-hidden="true" /> Edit
                         </button>
@@ -258,7 +260,7 @@ export default function TafiStockBatches({ sessionToken, stockItems = [], role =
         />
       )}
       {receiptBatch && (
-        <ReceiptDialog sessionToken={sessionToken} batch={receiptBatch} photos={receiptsOf(receiptBatch)} canAdd={!isAccountant}
+        <ReceiptDialog sessionToken={sessionToken} batch={receiptBatch} photos={receiptsOf(receiptBatch)} canAdd={!isAccountant && !viewOnly}
           onChanged={loadReceipts} onClose={() => setReceiptBatch(null)} />
       )}
       {editing && (

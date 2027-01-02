@@ -221,7 +221,7 @@ export default function TafiMenuRecipes({ sessionToken }) {
           <p className="text-2xl font-semibold tracking-tight text-slate-900">Menu &amp; Recipes</p>
           <p className="text-sm text-slate-500">Set the menu and what each serving uses. Branches record their daily sales from this menu.</p>
         </div>
-        <Button icon={Plus} onClick={() => setModal({ item: null })}>Add menu item</Button>
+        <Button data-write icon={Plus} onClick={() => setModal({ item: null })}>Add menu item</Button>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
@@ -264,7 +264,7 @@ export default function TafiMenuRecipes({ sessionToken }) {
           <EmptyState icon={ChefHat} title="No menu items yet">
             Add your first menu item and its recipe. Branches will then see it in their daily sales.
           </EmptyState>
-          <div className="flex justify-center pb-8"><Button icon={Plus} onClick={() => setModal({ item: null })}>Add menu item</Button></div>
+          <div data-write className="flex justify-center pb-8"><Button icon={Plus} onClick={() => setModal({ item: null })}>Add menu item</Button></div>
         </Card>
       ) : visible.length === 0 ? (
         <Card><EmptyState icon={Search} title="Nothing matches your search" /></Card>
@@ -281,9 +281,9 @@ export default function TafiMenuRecipes({ sessionToken }) {
                       <p className="text-sm font-medium text-amber-700">{pesoAmount(item.price)}</p>
                     </div>
                     <div className="flex shrink-0 gap-1">
-                      <Button tone="ghost" className="px-2" icon={Pencil} aria-label={`Edit ${item.name}`} onClick={() => setModal({ item })} />
+                      <Button data-write tone="ghost" className="px-2" icon={Pencil} aria-label={`Edit ${item.name}`} onClick={() => setModal({ item })} />
                       {Number(item.times_sold) === 0 && (
-                        <Button tone="ghost" className="px-2 text-rose-600 hover:bg-rose-50" icon={Trash2} aria-label={`Delete ${item.name}`} onClick={() => remove(item)} />
+                        <Button data-write tone="ghost" className="px-2 text-rose-600 hover:bg-rose-50" icon={Trash2} aria-label={`Delete ${item.name}`} onClick={() => remove(item)} />
                       )}
                     </div>
                   </div>

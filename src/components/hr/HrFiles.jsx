@@ -9,6 +9,7 @@ import PeriodPicker from './PeriodPicker'
 import { countFiles, shortDate } from './hrFileParts'
 import { hrApi as api } from './hrFilesApi'
 import { HR_FOLDERS, folderCode, folderOf } from './hrFolders'
+import { useViewOnly } from '../../lib/viewOnly'
 
 /*
   HR Files: every branch's filing cabinet (BR-001, BR-002, ...) with the same 12 folders.
@@ -187,6 +188,7 @@ function FolderRail({ cabinet, active, onOpen }) {
 }
 
 export default function HrFiles({ role, pages = [], onNavigate }) {
+  const viewOnly = useViewOnly()
   const isBranch = role === 'branch_admin'
   const hiddenPages = useHiddenPages()
   const [cabinets, setCabinets] = useState(null)
@@ -245,7 +247,7 @@ export default function HrFiles({ role, pages = [], onNavigate }) {
   const cabinet = isBranch ? cabinets[0] : cabinets.find((item) => item.branch_id === place.branchId)
   const folder = cabinet && place.folder ? folderOf(place.folder) : null
   const searching = search !== ''
-  const canDelete = !isBranch
+  const canDelete = !isBranch && !viewOnly
   const shared = { api, version, canDelete, onEdit: (record) => setForm({ record }), onChanged: changed, onOpenFolder: (record) => open(record.branch_id, record.folder) }
   const matchingFolders = searching ? HR_FOLDERS.filter((item) => search.toLowerCase().split(/\s+/).every((word) => `${folderCode(item.number)} ${item.name} ${item.types.join(' ')}`.toLowerCase().includes(word))) : []
   const livePages = folder?.live
@@ -270,7 +272,7 @@ export default function HrFiles({ role, pages = [], onNavigate }) {
               </button>
             )}
           </div>
-          <Button tone="primary" icon={FilePlus2} className="h-12 grow rounded-2xl px-5 sm:grow-0" onClick={() => startForm()}>Add files</Button>
+          <Button data-write tone="primary" icon={FilePlus2} className="h-12 grow rounded-2xl px-5 sm:grow-0" onClick={() => startForm()}>Add files</Button>
         </div>
       </Top>
 
@@ -355,16 +357,16 @@ export default function HrFiles({ role, pages = [], onNavigate }) {
             <div className="grid items-start gap-5 lg:grid-cols-[15rem_minmax(0,1fr)]">
               <FolderRail cabinet={cabinet} active={folder.number} onOpen={open} />
               <section aria-labelledby="hr-folder" className={cx('min-w-0 rounded-2xl transition', dragging && 'ring-4 ring-brand-300 ring-offset-4')}
-                onDragOver={(event) => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDragging(true) } }}
+                onDragOver={(event) => { if (!viewOnly && event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDragging(true) } }}
                 onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setDragging(false) }}
-                onDrop={(event) => { event.preventDefault(); setDragging(false); if (event.dataTransfer.files.length) startForm([...event.dataTransfer.files]) }}>
+                onDrop={(event) => { event.preventDefault(); setDragging(false); if (!viewOnly && event.dataTransfer.files.length) startForm([...event.dataTransfer.files]) }}>
                 <span className="flex h-9 w-28 items-center justify-between rounded-t-2xl bg-gold-300 px-4 text-base font-bold tabular-nums text-gold-900" aria-hidden="true">
                   {folderCode(folder.number)}<folder.icon className="size-[18px]" />
                 </span>
                 <Card className="overflow-hidden rounded-tl-none shadow-md shadow-brand-950/5">
                   <header className="border-t-4 border-gold-300 bg-gold-50 px-4 pb-4 pt-4 sm:px-5">
                     <h2 id="hr-folder" className="text-xl font-semibold leading-snug text-slate-900"><span className="sr-only">{folderCode(folder.number)} </span>{folder.name}</h2>
-                    <p className="mt-1 text-sm text-slate-600">{cabinet.code} {cabinet.branch_name}<span className="hidden lg:inline">. Drop files here to add them to this folder.</span></p>
+                    <p className="mt-1 text-sm text-slate-600">{cabinet.code} {cabinet.branch_name}<span data-write className="hidden lg:inline">. Drop files here to add them to this folder.</span></p>
                     {livePages.length > 0 && (
                       <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600">
                         Already recorded in the system:
@@ -391,7 +393,7 @@ export default function HrFiles({ role, pages = [], onNavigate }) {
                     <HrFileList {...shared} byMonth
                       query={{ branchId: cabinet.branch_id, folder: folder.number, type: filter.type || null, month: filter.month || null }}
                       emptyText={filter.type || filter.month ? ['No file matches', 'Choose All or Any month to see the whole folder.'] : ['This folder is empty', `Put here: ${folder.types.join(', ').toLowerCase().replace('dtr', 'DTR')}.`]}
-                      emptyAction={!filter.type && !filter.month && <Button tone="brand" icon={FilePlus2} onClick={() => startForm()}>Add files</Button>} />
+                      emptyAction={!filter.type && !filter.month && <Button data-write tone="brand" icon={FilePlus2} onClick={() => startForm()}>Add files</Button>} />
                   </div>
                 </Card>
               </section>

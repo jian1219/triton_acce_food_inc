@@ -219,7 +219,7 @@ export default function TafiConnectMemo({ sessionToken }) {
 					<h2>Memo</h2>
 					<p>Post official memos to the TAFI Admin, Branch Admin, Store Manager and Employee phone apps. Branch Admins, Store Managers and Employees get a phone notification for each new memo.</p>
 				</div>
-				<button type="button" className="tafi-announcement-new-post" onClick={openComposer}>
+				<button data-write type="button" className="tafi-announcement-new-post" onClick={openComposer}>
 					<Plus size={18} aria-hidden="true" />
 					New memo
 				</button>
@@ -243,7 +243,7 @@ export default function TafiConnectMemo({ sessionToken }) {
 						<span className="tafi-announcement-empty-icon"><FileText size={22} aria-hidden="true" /></span>
 						<h4>No memos yet</h4>
 						<p>Memos you post will appear here and in the phone apps.</p>
-						<button type="button" className="tafi-announcement-empty-action" onClick={openComposer}>
+						<button data-write type="button" className="tafi-announcement-empty-action" onClick={openComposer}>
 							<Plus size={16} aria-hidden="true" />
 							Post your first memo
 						</button>
@@ -275,7 +275,7 @@ export default function TafiConnectMemo({ sessionToken }) {
 									</div>
 								)}
 								<div className="tafi-announcement-card-actions">
-									<button
+									<button data-write
 										type="button"
 										className="tafi-announcement-delete"
 										disabled={deletingId === memo.memo_id}

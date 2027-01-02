@@ -265,7 +265,7 @@ function AccountModal({ open, mode, account, presetRole, presetBranchId, branche
           <p className="mt-3 text-xs text-slate-500">They sign in at this link and open the Accountant dashboard; on a phone it opens the Accountant app. If you linked their employee record, their own profile, payslip, cash advance and leave are under "My Info" ("Me" in the phone app).</p>
         )}
         {created.role === 'owner' && (
-          <p className="mt-3 text-xs text-slate-500">They sign in at this link and open the Owner dashboard: every TAFI Admin page for all branches, plus the final decision on leave requests. What they save is recorded under their own name.</p>
+          <p className="mt-3 text-xs text-slate-500">They sign in at this link and open the Owner dashboard: every TAFI Admin page for all branches, for viewing only. They cannot add, edit or delete anything. The one thing they decide is the last step of leave requests.</p>
         )}
         {created.role === 'super_admin' && (
           <p className="mt-3 text-xs text-slate-500">They sign in at this link and open the Control Center. If you linked their employee record, their own profile, payslip, cash advance and leave are under "My Info".</p>

@@ -25,6 +25,7 @@ import { withoutHeadOffice } from '../../lib/branches'
 import { Receipt } from 'lucide-react'
 import { FinanceBranchHero, SALES_SECTION_TITLES, SalesSnapshot } from '../../components/financeWorkspace'
 import { SalesMonthlySummary } from '../../components/monthlySummary'
+import { useViewOnly } from '../../lib/viewOnly'
 
 const defaultSalesApi = {}
 
@@ -42,6 +43,7 @@ export default function TafiSales({
   canManageDeposits = true,
   salesApi = defaultSalesApi
 }) {
+  const viewOnly = useViewOnly()
   const [branches, setBranches] = useState([])
   const [isLoadingBranches, setIsLoadingBranches] = useState(true)
   const [branchError, setBranchError] = useState('')
@@ -162,8 +164,8 @@ export default function TafiSales({
         branchAdmin={{ session_token: sessionToken }}
         api={api}
         canManageEntries={false}
-        canEditEntries={canEditBranchEntries}
-        canManageTargets={canManageTargets}
+        canEditEntries={canEditBranchEntries && !viewOnly}
+        canManageTargets={canManageTargets && !viewOnly}
       />
     : section === 'sales-discounts'
       ? <BranchAdminDiscounts
@@ -172,7 +174,7 @@ export default function TafiSales({
           branchAdmin={{ session_token: sessionToken }}
           api={api}
           canManageDiscounts={false}
-          canEditOnly={canEditBranchEntries}
+          canEditOnly={canEditBranchEntries && !viewOnly}
         />
       : section === 'sales-summary'
         ? <BranchAdminSummaryCRJ
@@ -187,7 +189,7 @@ export default function TafiSales({
           branchName={selectedBranch?.branch_name}
           branchAdmin={{ session_token: sessionToken }}
           api={api}
-          canManageDeposits={canManageDeposits}
+          canManageDeposits={canManageDeposits && !viewOnly}
         />
       : <BranchTransactions
           key={selectedBranchId}
@@ -195,7 +197,7 @@ export default function TafiSales({
           branchAdmin={{ session_token: sessionToken }}
           api={api}
           canManageTransactions={false}
-          canEditOnly={canEditBranchEntries}
+          canEditOnly={canEditBranchEntries && !viewOnly}
         />
 
   const [title, subtitle] = SALES_SECTION_TITLES[section] ?? SALES_SECTION_TITLES['sales-crj']

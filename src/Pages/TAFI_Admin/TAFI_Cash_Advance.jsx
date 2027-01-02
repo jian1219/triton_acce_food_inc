@@ -24,6 +24,7 @@ import {
 	getPayrollPeriodsForFrequency,
 	normalizePayrollFrequency
 } from '../../lib/payrollPeriods'
+import { useViewOnly } from '../../lib/viewOnly'
 
 const today = new Date()
 const currentMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`
@@ -42,6 +43,7 @@ const formatDate = (dateKey) => new Date(`${dateKey}T12:00:00`).toLocaleDateStri
 const getPaymentKey = (loanId, periodStart) => `${loanId}:${periodStart}`
 
 export default function TafiCashAdvance({ sessionToken, readOnly = false }) {
+	const noWrites = useViewOnly() || readOnly
 	const confirm = useConfirm()
 	const [branches, setBranches] = useState([])
 	const [branchFrequencies, setBranchFrequencies] = useState({})
@@ -393,9 +395,9 @@ export default function TafiCashAdvance({ sessionToken, readOnly = false }) {
 			<header className="branch-cash-advance-header">
 				<div>
 					<p className="employee-info-eyebrow">{selectedBranch?.branch_name ?? 'TAFI Admin'}</p>
-					<h3>{readOnly ? 'Cash Advance' : 'TAFI Cash Advance'}</h3>
+					<h3>{noWrites ? 'Cash Advance' : 'TAFI Cash Advance'}</h3>
 					<p className="employee-info-description">
-						{readOnly
+						{noWrites
 							? `Review employee cash advances, ${getPayrollFrequencyLabel(payrollFrequency).toLowerCase()} repayments, and remaining balances.`
 							: `Track each employee’s cash advance and enter a partial deduction for each payroll ${periodWord} until the balance is paid. Use the edit and delete buttons to correct a wrong cash advance.`}
 					</p>
@@ -424,7 +426,7 @@ export default function TafiCashAdvance({ sessionToken, readOnly = false }) {
 				</label>
 			</header>
 
-			{!readOnly && <form className="cash-advance-form fm-theme fm-card" onSubmit={handleCreateAdvance}>
+			{!noWrites && <form className="cash-advance-form fm-theme fm-card" onSubmit={handleCreateAdvance}>
 				<label>
 					<span>Employee</span>
 					<select
@@ -473,7 +475,7 @@ export default function TafiCashAdvance({ sessionToken, readOnly = false }) {
 			<div className="cash-advance-history-heading cash-advance-monitor-heading">
 				<div>
 					<h4>Cash advance repayment monitoring</h4>
-					<p>{readOnly
+					<p>{noWrites
 						? 'Review each employee’s repayment schedule for the selected month.'
 						: `Enter each ${periodWord}’s amount, then save that employee’s deduction schedule. Repayments stay editable after the balance is paid so mistakes can be corrected.`}</p>
 				</div>
@@ -523,7 +525,7 @@ export default function TafiCashAdvance({ sessionToken, readOnly = false }) {
 							<th>Total deducted</th>
 							<th>Remaining balance</th>
 							<th>Status</th>
-							{!readOnly && <th>Action</th>}
+							{!noWrites && <th>Action</th>}
 						</tr>
 					</thead>
 					<tbody>
@@ -574,13 +576,13 @@ export default function TafiCashAdvance({ sessionToken, readOnly = false }) {
 												min="0"
 												step="0.01"
 												value={weeklyDeductions[key] ?? ''}
-												readOnly={readOnly}
+												readOnly={noWrites}
 												onChange={(event) => setWeeklyDeductions((current) => ({
 													...current,
 													[key]: event.target.value
 												}))}
 												aria-label={`${week.label} cash advance deduction for ${advance.employee_name}`}
-												disabled={(readOnly && Number(advance.balance) <= 0) || Boolean(savingAdvanceId)}
+												disabled={(noWrites && Number(advance.balance) <= 0) || Boolean(savingAdvanceId)}
 											/>
 										</td>
 									)
@@ -602,7 +604,7 @@ export default function TafiCashAdvance({ sessionToken, readOnly = false }) {
 										{downloadingAdvanceId === advance.id ? 'Preparing…' : 'CA Form'}
 									</button>
 								</td>
-								{!readOnly && <td>
+								{!noWrites && <td>
 									<div className="other-deduction-row-actions">
 										{editingAdvance?.id === advance.id ? (
 											<>
@@ -670,7 +672,7 @@ export default function TafiCashAdvance({ sessionToken, readOnly = false }) {
 						))}
 						{status === 'ready' && visibleAdvances.length === 0 && (
 							<tr>
-								<td className="employee-empty-state" colSpan={6 + payrollWeeks.length + (readOnly ? 0 : 1)}>
+								<td className="employee-empty-state" colSpan={6 + payrollWeeks.length + (noWrites ? 0 : 1)}>
 									{advances.length === 0
 										? 'No cash advances have been recorded.'
 										: `No ${advanceStatusFilter} cash advances found.`}
@@ -681,7 +683,7 @@ export default function TafiCashAdvance({ sessionToken, readOnly = false }) {
 				</table>
 			</div>
 			<p className="cash-advance-month-note">
-				Showing {getPayrollFrequencyLabel(payrollFrequency).toLowerCase()} deductions for {monthLabel}. {readOnly
+				Showing {getPayrollFrequencyLabel(payrollFrequency).toLowerCase()} deductions for {monthLabel}. {noWrites
 					? 'Choose a different month to review another month’s repayments.'
 					: 'Choose a different month to review or update another month’s repayments.'}
 			</p>

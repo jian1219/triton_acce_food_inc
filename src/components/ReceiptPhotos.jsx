@@ -179,7 +179,7 @@ function SavedPhoto({ sessionToken, batch, photo, number, onRemove, removing }) 
         <p className="min-w-0 flex-1 text-sm text-slate-600">{when(photo.uploaded_at)}{photo.uploaded_by ? `, by ${photo.uploaded_by}` : ''}</p>
         {url && <button type="button" className={buttonClass} onClick={() => saveUrl(url, `Receipt-${batch.batch_no}-${number}.jpg`)}><Download className="size-4" aria-hidden="true" /> Download</button>}
         {photo.can_remove && (
-          <button type="button" className="inline-flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50" disabled={removing} onClick={() => onRemove(photo)}>
+          <button data-write type="button" className="inline-flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50" disabled={removing} onClick={() => onRemove(photo)}>
             <Trash2 className="size-4" aria-hidden="true" /> Remove
           </button>
         )}

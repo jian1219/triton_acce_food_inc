@@ -396,7 +396,7 @@ export default function TafiInventoryOverview({ sessionToken, stockItems = [], o
           </div>
           <div className="flex flex-wrap gap-2">
             {onOpenTab && (
-              <button type="button" className="accountant-inventory-add-toggle" onClick={() => onOpenTab(isAccountant ? 'prices' : 'batches')}>
+              <button data-write type="button" className="accountant-inventory-add-toggle" onClick={() => onOpenTab(isAccountant ? 'prices' : 'batches')}>
                 <PackagePlus size={16} aria-hidden="true" /> {isAccountant ? 'Set batch prices' : 'Receive stock'}
               </button>
             )}

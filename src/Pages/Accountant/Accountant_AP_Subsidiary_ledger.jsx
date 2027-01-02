@@ -420,7 +420,7 @@ export default function AccountantAPSubsidiaryLedger({
     let isCurrent = true
 
     const loadSuppliers = async () => {
-      if (readOnly) {
+      if (!listSuppliers) {
         setSupplierRecords([])
         setIsLoadingSuppliers(false)
         return
@@ -448,7 +448,7 @@ export default function AccountantAPSubsidiaryLedger({
     return () => {
       isCurrent = false
     }
-  }, [listSuppliers, readOnly, sessionRoleLabel, sessionToken])
+  }, [listSuppliers, sessionRoleLabel, sessionToken])
 
   const resetForm = () => {
     setForm(createEmptyEntry())

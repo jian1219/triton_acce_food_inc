@@ -7,6 +7,7 @@ import { countFinanceRoyaltyFeeReceipts, deleteFinanceRoyaltyFeeBilling, listFin
 import RoyaltyBillingDetails, { PendingRoyaltyReceipts, RoyaltyReceipts } from './RoyaltyBillingDetails'
 import { uploadRoyaltyReceiptFiles } from '../../lib/royaltyReceipts'
 import { PAYMENT_STATUSES, ROYALTY_RATES, rateLabel, royaltyBreakdown, sumBreakdowns } from '../../lib/tunaRoyalty'
+import { useViewOnly } from '../../lib/viewOnly'
 
 const AMOUNT_PATTERN = /^\d{0,12}(\.\d{0,2})?$/
 const ALL = 'all'
@@ -201,6 +202,7 @@ function BillingEditor({ row, defaultRate, isSaving, saveProgress, error, sessio
 }
 
 export default function TafiRoyaltyFeeBilling({ sessionToken, roleLabel = 'TAFI Admin' }) {
+  const viewOnly = useViewOnly()
   const [today] = useState(manilaToday)
   const currentMonth = today.slice(0, 7)
   const [year, setYear] = useState(Number(today.slice(0, 4)))
@@ -282,6 +284,7 @@ export default function TafiRoyaltyFeeBilling({ sessionToken, roleLabel = 'TAFI 
 
   const openRow = (row) => {
     if (!row.billing_id) {
+      if (viewOnly) return
       openEditor(row)
       return
     }
@@ -483,7 +486,7 @@ export default function TafiRoyaltyFeeBilling({ sessionToken, roleLabel = 'TAFI 
                         openRow(row)
                       }
                     }}
-                    title={row.billing_id ? 'View billing details and receipts' : 'Create this billing'}
+                    title={row.billing_id ? 'View billing details and receipts' : viewOnly ? 'Not billed yet' : 'Create this billing'}
                   >
                     <th scope="row">{monthLabel(row.monthKey, 'short')}</th>
                     <td>{row.branch_name}</td>
@@ -503,7 +506,7 @@ export default function TafiRoyaltyFeeBilling({ sessionToken, roleLabel = 'TAFI 
                             : <span className="muted">—</span>}
                         </td>
                         <td className="num">
-                          <button type="button" className="tuna-button small ghost" onClick={(event) => { event.stopPropagation(); openEditor(row) }}><Pencil size={14} aria-hidden="true" /> Edit</button>
+                          <button data-write type="button" className="tuna-button small ghost" onClick={(event) => { event.stopPropagation(); openEditor(row) }}><Pencil size={14} aria-hidden="true" /> Edit</button>
                         </td>
                       </>
                     ) : (
@@ -514,7 +517,7 @@ export default function TafiRoyaltyFeeBilling({ sessionToken, roleLabel = 'TAFI 
                         </td>
                         <td colSpan={3} />
                         <td className="num">
-                          <button type="button" className="tuna-button small primary" onClick={(event) => { event.stopPropagation(); openEditor(row) }}><FilePlus2 size={14} aria-hidden="true" /> Bill</button>
+                          <button data-write type="button" className="tuna-button small primary" onClick={(event) => { event.stopPropagation(); openEditor(row) }}><FilePlus2 size={14} aria-hidden="true" /> Bill</button>
                         </td>
                       </>
                     )}

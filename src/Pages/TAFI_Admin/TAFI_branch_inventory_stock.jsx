@@ -4,11 +4,13 @@ import {
 	setTafiAdminBranchInventoryAvailable,
 	updateTafiAdminBranchInventoryReorderLevel
 } from '../../lib/supabase'
+import { useViewOnly } from '../../lib/viewOnly'
 
 const AVAILABLE_QUANTITY_PATTERN = /^\d+(?:\.\d{1,3})?$/
 const MAX_BRANCH_AVAILABLE = 99999999999.999
 
 export default function TafiBranchInventoryStock({ sessionToken }) {
+	const viewOnly = useViewOnly()
 	const [branchStockItems, setBranchStockItems] = useState([])
 	const [branchStockSearch, setBranchStockSearch] = useState('')
 	const [branchStockBranch, setBranchStockBranch] = useState('')
@@ -279,6 +281,7 @@ export default function TafiBranchInventoryStock({ sessionToken }) {
 													max={MAX_BRANCH_AVAILABLE}
 													step="0.001"
 													value={draft}
+													readOnly={viewOnly}
 													disabled={savingBranchStockId === item.branch_inventory_id}
 													aria-label={`Available quantity for ${item.item_description} at ${item.branch_name}`}
 													onChange={(event) => {
@@ -290,7 +293,7 @@ export default function TafiBranchInventoryStock({ sessionToken }) {
 														setUpdateNotice('')
 													}}
 												/>
-												<button
+												<button data-write
 													type="button"
 													className="accountant-inventory-action"
 													disabled={
@@ -314,6 +317,7 @@ export default function TafiBranchInventoryStock({ sessionToken }) {
 													max={MAX_BRANCH_AVAILABLE}
 													step="0.001"
 													value={reorderLevelDraft}
+													readOnly={viewOnly}
 													disabled={
 														savingBranchReorderLevelId === item.branch_inventory_id
 													}
@@ -327,7 +331,7 @@ export default function TafiBranchInventoryStock({ sessionToken }) {
 														setUpdateNotice('')
 													}}
 												/>
-												<button
+												<button data-write
 													type="button"
 													className="accountant-inventory-action"
 													disabled={

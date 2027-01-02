@@ -11,6 +11,7 @@ import {
 	uploadBranchEmployeeDocument,
 	uploadTafiAdminEmployeeDocument
 } from '../../lib/supabase'
+import { useViewOnly } from '../../lib/viewOnly'
 
 const maxFileSize = 20 * 1024 * 1024
 const acceptedContentTypes = new Set([
@@ -107,6 +108,7 @@ export default function TafiEmployeeDocuments({
 	branchEmployeeCode = '',
 	readOnly = false
 }) {
+	const noWrites = useViewOnly() || readOnly
 	const isBranchAdmin = Boolean(branchEmployeeCode)
 	const [isDragging, setIsDragging] = useState(false)
 	const [documents, setDocuments] = useState([])
@@ -354,7 +356,7 @@ export default function TafiEmployeeDocuments({
 				<div className="edr-head-text">
 					<h4>Employee Records</h4>
 					<p>
-						{readOnly
+						{noWrites
 							? 'View or download incident, investigation, contract, and evaluation records for this employee.'
 							: isBranchAdmin
 								? 'Upload, view, or download incident, investigation, contract, and evaluation records for this employee.'
@@ -366,7 +368,7 @@ export default function TafiEmployeeDocuments({
 				)}
 			</div>
 
-			{!readOnly && (
+			{!noWrites && (
 				<form className="edr-upload fm-theme fm-card" onSubmit={handleUpload}>
 					<label className="edr-type">
 						<span>Record type</span>
@@ -422,9 +424,9 @@ export default function TafiEmployeeDocuments({
 				</form>
 			)}
 
-			{!readOnly && uploadError && <p className="employee-document-message error" role="alert">{uploadError}</p>}
-			{!readOnly && uploadMessage && <p className="employee-document-message success" role="status">{uploadMessage}</p>}
-			{!readOnly && deleteMessage && <p className="employee-document-message success" role="status">{deleteMessage}</p>}
+			{!noWrites && uploadError && <p className="employee-document-message error" role="alert">{uploadError}</p>}
+			{!noWrites && uploadMessage && <p className="employee-document-message success" role="status">{uploadMessage}</p>}
+			{!noWrites && deleteMessage && <p className="employee-document-message success" role="status">{deleteMessage}</p>}
 			{downloadError && <p className="employee-document-message error" role="alert">{downloadError}</p>}
 			{loadError && <p className="employee-document-message error" role="alert">Could not load employee records: {loadError}</p>}
 			{isLoading ? (
@@ -478,7 +480,7 @@ export default function TafiEmployeeDocuments({
 														>
 															{downloadingId === record.document_id ? '…' : <Download size={16} aria-hidden="true" />}
 														</button>
-														{!readOnly && !isBranchAdmin && (
+														{!noWrites && !isBranchAdmin && (
 															<button
 																type="button"
 																className="edr-icon-button is-danger"
@@ -556,7 +558,7 @@ export default function TafiEmployeeDocuments({
 					</section>
 				</div>
 			)}
-			{!readOnly && recordToDelete && (
+			{!noWrites && recordToDelete && (
 				<div
 					className="employee-document-preview-backdrop"
 					role="presentation"

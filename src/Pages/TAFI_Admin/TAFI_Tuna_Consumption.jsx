@@ -7,11 +7,13 @@ import { daysInMonth, formatPesoCents, manilaToday, monthLabel, shiftMonth } fro
 import { withoutHeadOffice } from '../../lib/branches'
 import { listFinanceTunaConsumption, listFinanceTunaProducts, listTafiAdminBranches, saveFinanceTunaProduct } from '../../lib/supabase'
 import { consumptionMatrix, dailyTotals, daysMatrix, formatKg, kgFormatter, lineCents, startedWeeks, weekDates } from '../../lib/tunaRoyalty'
+import { useViewOnly } from '../../lib/viewOnly'
 
 const kg = (value) => (value ? kgFormatter.format(value) : '—')
 const PRICE_PATTERN = /^\d{0,7}(\.\d{0,2})?$/
 
 function PriceList({ sessionToken, products, onSaved }) {
+  const viewOnly = useViewOnly()
   const [drafts, setDrafts] = useState({})
   const [newProduct, setNewProduct] = useState({ name: '', price: '' })
   const [savingId, setSavingId] = useState('')
@@ -70,23 +72,23 @@ function PriceList({ sessionToken, products, onSaved }) {
           <tbody>
             {products.map((product) => (
               <tr key={product.id} className={valueOf(product, 'is_active') ? '' : 'is-zero'}>
-                <td><input type="text" value={valueOf(product, 'name')} onChange={(event) => setField(product, 'name', event.target.value)} aria-label="Product name" /></td>
-                <td className="num"><input type="text" inputMode="decimal" className="num" value={valueOf(product, 'price')} onChange={(event) => setField(product, 'price', event.target.value.trim())} aria-label={`${product.name} price per kg`} /></td>
+                <td><input type="text" value={valueOf(product, 'name')} onChange={(event) => setField(product, 'name', event.target.value)} aria-label="Product name" readOnly={viewOnly} /></td>
+                <td className="num"><input type="text" inputMode="decimal" className="num" value={valueOf(product, 'price')} readOnly={viewOnly} onChange={(event) => setField(product, 'price', event.target.value.trim())} aria-label={`${product.name} price per kg`} /></td>
                 <td>
                   <label className="tuna-toggle">
-                    <input type="checkbox" checked={Boolean(valueOf(product, 'is_active'))} onChange={(event) => setField(product, 'is_active', event.target.checked)} />
+                    <input type="checkbox" checked={Boolean(valueOf(product, 'is_active'))} disabled={viewOnly} onChange={(event) => setField(product, 'is_active', event.target.checked)} />
                     <span>{valueOf(product, 'is_active') ? 'Active' : 'Hidden'}</span>
                   </label>
                 </td>
                 <td className="num">
-                  <button type="button" className="tuna-button small primary" onClick={() => save(product)} disabled={!isChanged(product) || Boolean(savingId)}>
+                  <button data-write type="button" className="tuna-button small primary" onClick={() => save(product)} disabled={!isChanged(product) || Boolean(savingId)}>
                     <Save size={14} aria-hidden="true" /> {savingId === product.id ? 'Saving…' : 'Save'}
                   </button>
                 </td>
               </tr>
             ))}
           </tbody>
-          <tfoot>
+          <tfoot data-write>
             <tr>
               <td><input type="text" placeholder="New product name" value={newProduct.name} onChange={(event) => setNewProduct((current) => ({ ...current, name: event.target.value }))} aria-label="New product name" /></td>
               <td className="num"><input type="text" inputMode="decimal" className="num" placeholder="0.00" value={newProduct.price} onChange={(event) => PRICE_PATTERN.test(event.target.value.trim()) && setNewProduct((current) => ({ ...current, price: event.target.value.trim() }))} aria-label="New product price per kg" /></td>

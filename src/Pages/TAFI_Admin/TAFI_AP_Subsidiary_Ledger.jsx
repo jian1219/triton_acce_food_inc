@@ -8,6 +8,7 @@ import {
   updateTafiAdminAPSupplier,
   deleteTafiAdminAPSupplier
 } from '../../lib/supabase'
+import { useViewOnly } from '../../lib/viewOnly'
 
 export default function TafiAPSubsidiaryLedger({ sessionToken }) {
   return (
@@ -21,6 +22,7 @@ export default function TafiAPSubsidiaryLedger({ sessionToken }) {
       updateSupplier={updateTafiAdminAPSupplier}
       deleteSupplier={deleteTafiAdminAPSupplier}
       sessionRoleLabel="TAFI Admin"
+      readOnly={useViewOnly()}
     />
   )
 }

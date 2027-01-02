@@ -31,6 +31,7 @@ import {
 import { getPayrollPeriods } from '../../lib/payrollPeriods'
 import { recordLegend, statusCodeClassNames, statusCodes } from '../attendanceStatusDisplay'
 import { shiftChoices, useBranchShifts } from '../../lib/attendanceShifts'
+import { useViewOnly } from '../../lib/viewOnly'
 
 const attendanceOptions = [
 	'Not marked',
@@ -125,6 +126,7 @@ function formatSubmittedAt(timestamp) {
 }
 
 export default function TafiEmployeeAttendance({ sessionToken, readOnly = false }) {
+	const viewOnly = useViewOnly()
 	const confirm = useConfirm()
 	const [attendanceDateKey] = useState(() => getLocalDateKey(new Date()))
 	const [activeTab, setActiveTab] = useShownTab('tafi-attendance', useState(readOnly ? 'weekly' : 'daily'))
@@ -966,7 +968,7 @@ export default function TafiEmployeeAttendance({ sessionToken, readOnly = false 
 					<div className="submit-panel">
 						<div className="submit-panel-header">
 							<h4>
-								Mark attendance for {dailyDate.toLocaleDateString(undefined, {
+								{viewOnly ? 'Attendance' : 'Mark attendance'} for {dailyDate.toLocaleDateString(undefined, {
 									year: 'numeric', month: 'long', day: 'numeric'
 								})}
 							</h4>
@@ -989,7 +991,7 @@ export default function TafiEmployeeAttendance({ sessionToken, readOnly = false 
 							Late deduction = daily rate ÷ 8 ÷ 60 × minutes late
 						</p>
 
-						<div className="attendance-submit-list">
+						<div className="attendance-submit-list" inert={viewOnly}>
 							{isLoadingAttendance ? (
 								<p className="payroll-contribution-message" role="status">Loading attendance for the selected date…</p>
 							) : dailyEmployees.map((employee) => (
@@ -1084,7 +1086,7 @@ export default function TafiEmployeeAttendance({ sessionToken, readOnly = false 
 								{saveError && <span className="attendance-save-error" role="alert">{saveError}</span>}
 								{saveMessage && <span className="attendance-save-success" role="status">{saveMessage}</span>}
 							</div>
-							<button
+							<button data-write
 								type="button"
 								className="save-button"
 								onClick={saveAttendance}
@@ -1212,7 +1214,7 @@ export default function TafiEmployeeAttendance({ sessionToken, readOnly = false 
 							<span>Periods lock automatically after their end date.</span>
 						</div>
 					</div>
-					<div className="attendance-access-settings">
+					<div className="attendance-access-settings" inert={viewOnly}>
 						<div className="attendance-period-mode">
 							<strong>Period access</strong>
 							<div className="attendance-period-mode-options" role="radiogroup" aria-label="Attendance period access mode">
@@ -1330,7 +1332,7 @@ export default function TafiEmployeeAttendance({ sessionToken, readOnly = false 
 												</span>
 											)}
 										</div>
-										<button
+										<button data-write
 											type="button"
 											className="save-button"
 											onClick={() => updatePeriodLock(period)}

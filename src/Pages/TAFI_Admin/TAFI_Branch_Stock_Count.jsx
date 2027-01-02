@@ -11,6 +11,7 @@ import {
 	sendTafiAdminStockCount,
 	updateTafiAdminStockCountStatus
 } from '../../lib/supabase'
+import { useViewOnly } from '../../lib/viewOnly'
 
 const statusStyles = {
 	sent: { label: 'Waiting for the branch', className: 'bg-amber-100 text-amber-800' },
@@ -323,7 +324,7 @@ function ReviewForm({ sessionToken, form, onBack, onChanged }) {
 					{` · ${form.counted_count} of ${form.item_count} items counted`}
 				</p>
 				{form.status === 'submitted' && (
-					<p className="mt-2 text-sm text-slate-700">
+					<p data-write className="mt-2 text-sm text-slate-700">
 						Check the counts below. <strong>Apply counts</strong> sets the branch stock to these numbers. {changedCount} item{changedCount === 1 ? '' : 's'} will change.
 					</p>
 				)}
@@ -368,7 +369,7 @@ function ReviewForm({ sessionToken, form, onBack, onChanged }) {
 			</div>
 
 			{(form.status === 'submitted' || form.status === 'sent') && (
-				<div className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+				<div data-write className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4">
 					{form.status === 'submitted' && (
 						<>
 							<label className="min-w-64 flex-1 text-sm">
@@ -400,6 +401,7 @@ function ReviewForm({ sessionToken, form, onBack, onChanged }) {
 }
 
 export default function TafiBranchStockCount({ sessionToken }) {
+	const viewOnly = useViewOnly()
 	const [forms, setForms] = useState([])
 	const [isLoading, setIsLoading] = useState(true)
 	const [error, setError] = useState('')
@@ -446,7 +448,7 @@ export default function TafiBranchStockCount({ sessionToken }) {
 					<h2 className="mt-1 text-xl font-semibold text-slate-900">Branch Stock Count</h2>
 					<p className="mt-1 text-sm text-slate-600">Ask the branches to count the stock they have on hand, then apply the counts as their stock.</p>
 				</div>
-				<button
+				<button data-write
 					type="button"
 					onClick={() => setShowSend((value) => !value)}
 					className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
@@ -517,7 +519,7 @@ export default function TafiBranchStockCount({ sessionToken }) {
 													form.status === 'submitted' ? 'bg-teal-700 text-white hover:bg-teal-800' : 'border border-slate-300 text-slate-700 hover:bg-slate-50'
 												)}
 											>
-												{form.status === 'submitted' ? 'Review & apply' : 'View'}
+												{form.status === 'submitted' && !viewOnly ? 'Review & apply' : 'View'}
 											</button>
 										</td>
 									</tr>

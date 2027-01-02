@@ -11,6 +11,7 @@ import {
 	updateTafiAdminInventoryInformation
 } from '../../lib/supabase'
 import { sameSupplier } from '../../lib/supplierNames'
+import { useViewOnly } from '../../lib/viewOnly'
 
 const emptyForm = {
 	stockNo: '',
@@ -21,6 +22,7 @@ const emptyForm = {
 }
 
 export default function TafiInventory({ sessionToken }) {
+  const viewOnly = useViewOnly()
   const confirm = useConfirm()
 	const [form, setForm] = useState(emptyForm)
 	const [inventoryItems, setInventoryItems] = useState([])
@@ -312,7 +314,7 @@ export default function TafiInventory({ sessionToken }) {
 								: `${filteredInventoryItems.length} of ${inventoryItems.length} items`}
 						</p>
 					</div>
-					<button
+					<button data-write
 						type="button"
 						className={`accountant-inventory-add-toggle${isFormOpen ? ' open' : ''}`}
 						aria-expanded={isFormOpen}
@@ -482,7 +484,7 @@ export default function TafiInventory({ sessionToken }) {
 								Only items switched <strong>On</strong> show in the branches&apos; Request Stock.
 							</p>
 							{filteredInventoryItems.length > 0 && (
-								<div className="tafi-requestable-bar-actions">
+								<div data-write className="tafi-requestable-bar-actions">
 									<button type="button" disabled={isSaving} onClick={() => setRequestableForShown(true)}>
 										Turn on for the {filteredInventoryItems.length} shown
 									</button>
@@ -503,7 +505,7 @@ export default function TafiInventory({ sessionToken }) {
 											<th scope="col">Unit of measure</th>
 											<th scope="col">Supplier</th>
 											<th scope="col">Branches can request</th>
-											<th scope="col">Actions</th>
+											<th data-write scope="col">Actions</th>
 										</tr>
 									</thead>
 									<tbody>
@@ -530,6 +532,7 @@ export default function TafiInventory({ sessionToken }) {
 														className={`tafi-requestable-switch${item.is_requestable !== false ? ' is-on' : ''}`}
 														disabled={isSaving}
 														onClick={() => saveRequestable([item], item.is_requestable === false)}
+														inert={viewOnly}
 													>
 														<span className="tafi-requestable-switch-track" aria-hidden="true"><span /></span>
 														{item.is_requestable !== false ? 'On' : 'Off'}
@@ -540,7 +543,7 @@ export default function TafiInventory({ sessionToken }) {
 														</span>
 													)}
 												</td>
-												<td>
+												<td data-write>
 													<div className="accountant-inventory-actions tafi-inventory-actions">
 														<button
 															type="button"

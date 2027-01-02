@@ -172,7 +172,7 @@ export function SlipLightbox({ sessionToken, branchName, photos, slips, index, o
         <aside className="max-h-[45vh] shrink-0 overflow-y-auto rounded-2xl bg-white/[0.06] p-4 ring-1 ring-white/10 lg:max-h-none lg:w-[380px]">
           <div className="flex items-center justify-between gap-2">
             <p className="flex items-center gap-2 text-sm font-semibold"><Sparkles className="size-4 text-gold-300" /> Read by AI</p>
-            <button type="button" onClick={readAgain} disabled={rereading || busy}
+            <button data-write type="button" onClick={readAgain} disabled={rereading || busy}
               className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1.5 text-xs font-medium hover:bg-white/20 disabled:opacity-40">
               <RefreshCw className={cx('size-3.5', rereading && 'animate-spin')} /> Read again
             </button>

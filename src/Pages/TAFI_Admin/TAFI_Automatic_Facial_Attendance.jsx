@@ -360,7 +360,7 @@ export default function TafiAutomaticFacialAttendance({ sessionToken, role }) {
 												<td>
 													{progress.shift ?? '—'}
 													{canChangeShift && (
-														<button
+														<button data-write
 															type="button"
 															className="mt-1.5 flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-brand-700 ring-1 ring-brand-200 hover:bg-brand-50"
 															aria-label={`Change shift of ${progress.employee_name ?? progress.employee_code}`}
@@ -418,7 +418,7 @@ export default function TafiAutomaticFacialAttendance({ sessionToken, role }) {
 					<p className="branch-face-enrolled-list" role="status">Loading branch enrollment data…</p>
 				) : selectedBranchId ? (
 					<>
-						<div className="branch-face-enroll-controls">
+						<div data-write className="branch-face-enroll-controls">
 							<label className="branch-face-field">
 								<span>Employee</span>
 								<select
@@ -487,7 +487,7 @@ export default function TafiAutomaticFacialAttendance({ sessionToken, role }) {
 										{Number(enrollment.profile_count) || 1} of 2 appearance profiles · Updated{' '}
 										{new Date(enrollment.enrolled_at).toLocaleDateString()}
 									</span>
-									<button
+									<button data-write
 										type="button"
 										className="branch-face-delete-button"
 										aria-label={`Remove face enrollment for ${enrollment.employee_name}`}

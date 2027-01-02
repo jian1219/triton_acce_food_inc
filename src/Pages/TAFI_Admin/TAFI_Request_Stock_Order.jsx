@@ -39,6 +39,7 @@ import { branchAdminFor } from '../../lib/branchFormInfo'
 import { downloadTafiAdminStockRequestPdf } from './tafiAdminStockRequestPdfExport'
 import { withoutHeadOffice } from '../../lib/branches'
 import { olderStockThan, withStockAge } from '../../lib/stockFifo'
+import { useViewOnly } from '../../lib/viewOnly'
 
 const requestDateKeyFormatter = new Intl.DateTimeFormat('en-CA', {
 	timeZone: 'Asia/Manila',
@@ -106,13 +107,13 @@ function ReviewBatchCard({ batch, saving, deleting, disabled, onSave, onDelete, 
 						<Download size={14} aria-hidden="true" />
 						{downloadingFormat === 'pdf' ? 'Preparing PDF...' : 'Download PDF'}
 					</button>
-					<button type="button" className="stock-flow-review-toggle" onClick={() => setAll('approve')} disabled={disabled}>
+					<button data-write type="button" className="stock-flow-review-toggle" onClick={() => setAll('approve')} disabled={disabled}>
 						Approve all
 					</button>
-					<button type="button" className="stock-flow-review-toggle" onClick={() => setAll('reject')} disabled={disabled}>
+					<button data-write type="button" className="stock-flow-review-toggle" onClick={() => setAll('reject')} disabled={disabled}>
 						Reject all
 					</button>
-					<button type="button" className="stock-flow-review-toggle delete" onClick={() => onDelete(batch)} disabled={disabled}>
+					<button data-write type="button" className="stock-flow-review-toggle delete" onClick={() => onDelete(batch)} disabled={disabled}>
 						<Trash2 size={14} aria-hidden="true" />
 						{deleting ? 'Deleting…' : 'Delete'}
 					</button>
@@ -128,9 +129,9 @@ function ReviewBatchCard({ batch, saving, deleting, disabled, onSave, onDelete, 
 							<th scope="col">Branch asked for</th>
 							<th scope="col">Branch current stock</th>
 							<th scope="col">TAFI available</th>
-							<th scope="col">Decision</th>
-							<th scope="col">Approve qty</th>
-							<th scope="col">Note to branch</th>
+							<th data-write scope="col">Decision</th>
+							<th data-write scope="col">Approve qty</th>
+							<th data-write scope="col">Note to branch</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -151,7 +152,7 @@ function ReviewBatchCard({ batch, saving, deleting, disabled, onSave, onDelete, 
 									</td>
 									<td>{formatQuantity(request.branch_current_stock)}</td>
 									<td className={short ? 'stock-flow-missing' : undefined}>{formatQuantity(request.current_available)}</td>
-									<td>
+									<td data-write>
 										<div className="stock-flow-review-actions" role="group" aria-label={`Decision for ${request.item_description}`}>
 											<button
 												type="button"
@@ -173,7 +174,7 @@ function ReviewBatchCard({ batch, saving, deleting, disabled, onSave, onDelete, 
 											</button>
 										</div>
 									</td>
-									<td>
+									<td data-write>
 										<input
 											type="number"
 											min="1"
@@ -187,7 +188,7 @@ function ReviewBatchCard({ batch, saving, deleting, disabled, onSave, onDelete, 
 										/>
 										{short && <small className="stock-flow-sub stock-flow-missing">More than TAFI has</small>}
 									</td>
-									<td>
+									<td data-write>
 										<input
 											type="text"
 											className="stock-flow-note-input"
@@ -205,7 +206,7 @@ function ReviewBatchCard({ batch, saving, deleting, disabled, onSave, onDelete, 
 					</tbody>
 				</table>
 			</div>
-			<div className="stock-flow-actions">
+			<div data-write className="stock-flow-actions">
 				<span>
 					{approvedCount} to approve{changedCount ? ` (${changedCount} with a changed quantity)` : ''}
 					{rejectedCount ? ` · ${rejectedCount} to reject` : ''}
@@ -231,6 +232,7 @@ function ReviewBatchCard({ batch, saving, deleting, disabled, onSave, onDelete, 
 
 // role: 'super_admin' in the Control Center.
 export default function TafiRequestStockOrder({ sessionToken, role }) {
+	const viewOnly = useViewOnly()
 	const confirm = useConfirm()
 	const [requests, setRequests] = useState([])
 	const [branchFilter, setBranchFilter] = useState('')
@@ -1365,7 +1367,7 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 		setViewingHoitfNumber(hoitfNumber)
 	}
 	const directHoitfButton = (
-		<button type="button" className="accountant-inventory-add-toggle" onClick={openDirectHoitf}>
+		<button data-write type="button" className="accountant-inventory-add-toggle" onClick={openDirectHoitf}>
 			<FilePlus2 size={15} aria-hidden="true" />
 			HOITF without request
 		</button>
@@ -1799,7 +1801,7 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 									<th scope="col">Missing</th>
 									<th scope="col">Branch note</th>
 									<th scope="col">Reported</th>
-									<th scope="col">Decision</th>
+									<th data-write scope="col">Decision</th>
 								</tr>
 							</thead>
 							<tbody>
@@ -1819,7 +1821,7 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 											<td><strong className="stock-flow-missing">{formatQuantity(missingQuantity(request))}</strong></td>
 											<td>{request.receipt_note || '—'}</td>
 											<td>{request.received_at ? new Date(request.received_at).toLocaleString() : '—'}</td>
-											<td>
+											<td data-write>
 												{isWritingOff ? (
 													<form
 														className="stock-flow-review-actions"
@@ -1998,7 +2000,7 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 												<Download size={16} aria-hidden="true" />
 												{downloadingRequest?.key === batch.key && downloadingRequest.format === 'pdf' ? 'Preparing PDF...' : 'Download PDF'}
 											</button>
-											<button
+											<button data-write
 												type="button"
 												className="accountant-inventory-submit"
 												disabled={Boolean(preparingBatchKey)}
@@ -2030,7 +2032,7 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 												</p>
 											</div>
 										</div>
-										<button
+										<button data-write
 											type="button"
 											className="accountant-inventory-add-toggle"
 											onClick={() => openPreparation(batch.preparationId)}
@@ -2077,7 +2079,7 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 							</p>
 							<p>New preparations receive this number automatically.</p>
 						</div>
-						<button
+						<button data-write
 							type="button"
 							className={`accountant-inventory-add-toggle${isHoitfNumberFormOpen ? ' open' : ''}`}
 							onClick={() => {
@@ -2139,7 +2141,7 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 							onClose={() => setViewingHoitfNumber('')}
 							onDownloadPdf={() => handleDownloadHoitfRecord(viewingHoitfRecord)}
 							isDownloading={downloadingHoitfRecordId === viewingHoitfRecord.preparationId}
-							onAddItem={(values) => handleAddHoitfDeliveredItem(viewingHoitfRecord, values)}
+							onAddItem={viewOnly ? undefined : (values) => handleAddHoitfDeliveredItem(viewingHoitfRecord, values)}
 							onRemoveItem={(item) => handleRemoveHoitfAddedItem(viewingHoitfRecord, item)}
 							onStartAdd={loadHoitfBarcodeOptions}
 							barcodeOptions={hoitfBarcodeOptions}

@@ -20,6 +20,7 @@ import {
 } from '../../lib/payrollPeriods'
 import { useConfirm } from '../../lib/ConfirmationContext'
 import { getPayrollDataForPeriod } from '../../lib/payrollData'
+import { useViewOnly } from '../../lib/viewOnly'
 
 const formatCurrency = (amount) => amount.toLocaleString('en-PH', {
   style: 'currency',
@@ -34,6 +35,7 @@ const getEmploymentStatusLabel = (classification) => (
 )
 
 export default function TafiBranchPayroll({ sessionToken, readOnly = false }) {
+  const viewOnly = useViewOnly()
   const confirm = useConfirm()
   const [branches, setBranches] = useState([])
   const [branchFrequencies, setBranchFrequencies] = useState({})
@@ -362,8 +364,8 @@ export default function TafiBranchPayroll({ sessionToken, readOnly = false }) {
             <select
               value={payrollFrequency}
               onChange={(event) => changePayrollFrequency(event.target.value)}
-              disabled={readOnly || branchStatus !== 'ready' || !selectedBranchId || isSavingFrequency}
-              title={readOnly ? 'Only TAFI Admin can change the payroll frequency.' : 'Choose how often this branch is paid.'}
+              disabled={readOnly || viewOnly || branchStatus !== 'ready' || !selectedBranchId || isSavingFrequency}
+              title={readOnly || viewOnly ? 'Only TAFI Admin can change the payroll frequency.' : 'Choose how often this branch is paid.'}
             >
               {PAYROLL_FREQUENCIES.map((frequency) => (
                 <option key={frequency.value} value={frequency.value}>{frequency.label}</option>

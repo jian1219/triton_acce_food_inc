@@ -225,7 +225,7 @@ export default function TafiConnectPost({ sessionToken }) {
                       {post.employee_code} · {formatPostDate(post.created_at)}
                     </p>
                   </div>
-                  <button
+                  <button data-write
                     type="button"
                     className="payroll-xlsx-cancel-button"
                     disabled={Boolean(isDeleting)}
