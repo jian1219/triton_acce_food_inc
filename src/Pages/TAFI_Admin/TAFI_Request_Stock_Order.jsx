@@ -16,7 +16,6 @@ import {
 	listTafiAdminStockRequestPreparationItems,
 	listTafiAdminHoitfNumbers,
 	listTafiAdminStockRequests,
-	listTafiAdminStockInventory,
 	lookupTafiAdminStockRequestBarcode,
 	removeTafiAdminStockRequestPreparationItem,
 	resolveTafiAdminStockDeliveryDiscrepancy,
@@ -27,6 +26,7 @@ import {
 	updateTafiAdminStockRequestPreparationQuantity,
 	listTafiAdminBranchAdminNames,
 	listTafiAdminStockInScans,
+	listTafiAdminStockInventory,
 	listTafiAdminStockBatches,
 	addTafiAdminHoitfDeliveredItem,
 	removeTafiAdminHoitfAddedItem
@@ -69,6 +69,7 @@ const formatPreparationTotalPrice = (quantity, unitPrice) => {
 }
 
 // One branch + request date waiting for review. Every line goes to the preparation (quantity editable) unless it is rejected (reason).
+// A line is red when it asks for more than TAFI has.
 function ReviewBatchCard({ batch, saving, deleting, disabled, onSave, onDelete, downloadingFormat, downloadDisabled, onDownload }) {
 	const [drafts, setDrafts] = useState(() => Object.fromEntries(batch.items.map((request) => [
 		request.request_id,
@@ -83,8 +84,11 @@ function ReviewBatchCard({ batch, saving, deleting, disabled, onSave, onDelete, 
 		const quantity = Number(draft.quantity)
 		const quantityValid = draft.action === 'reject' || (Number.isInteger(quantity) && quantity > 0)
 		const noteValid = draft.action === 'approve' || draft.note.trim().length > 0
-		return { request, draft, quantity, valid: quantityValid && noteValid }
+		const available = Number(request.current_available)
+		const short = available <= 0 || quantity > available
+		return { request, draft, quantity, available, short, valid: quantityValid && noteValid }
 	})
+	const shortCount = lines.filter((line) => line.draft.action === 'approve' && line.short).length
 	const allValid = lines.every((line) => line.valid)
 	const approvedCount = lines.filter((line) => line.draft.action === 'approve').length
 	const rejectedCount = lines.length - approvedCount
@@ -110,6 +114,13 @@ function ReviewBatchCard({ batch, saving, deleting, disabled, onSave, onDelete, 
 					</button>
 				</div>
 			</div>
+			{shortCount > 0 && (
+				<p className="tafi-stock-preparation-short-note" role="status">
+					{shortCount === 1
+						? '1 item asks for more than TAFI has. It is red in the list below.'
+						: `${shortCount} items ask for more than TAFI has. They are red in the list below.`}
+				</p>
+			)}
 			<div className="accountant-inventory-table-wrap">
 				<table className="accountant-inventory-table">
 					<thead>
@@ -126,12 +137,11 @@ function ReviewBatchCard({ batch, saving, deleting, disabled, onSave, onDelete, 
 						</tr>
 					</thead>
 					<tbody>
-						{lines.map(({ request, draft, quantity, valid }) => {
-							const short = draft.action === 'approve'
-								&& Number.isFinite(Number(request.current_available))
-								&& quantity > Number(request.current_available)
+						{lines.map(({ request, draft, quantity, available, short, valid }) => {
+							const rowClass = draft.action === 'reject' ? 'stock-flow-row-rejected'
+								: short ? 'tafi-stock-preparation-row-short' : undefined
 							return (
-								<tr key={request.request_id} className={draft.action === 'reject' ? 'stock-flow-row-short' : undefined}>
+								<tr key={request.request_id} className={rowClass}>
 									<td>{request.stock_no}</td>
 									<td>{request.item_description}</td>
 									<td>{request.unit_of_measure}</td>
@@ -142,7 +152,11 @@ function ReviewBatchCard({ batch, saving, deleting, disabled, onSave, onDelete, 
 										)}
 									</td>
 									<td>{formatQuantity(request.branch_current_stock)}</td>
-									<td className={short ? 'stock-flow-missing' : undefined}>{formatQuantity(request.current_available)}</td>
+									<td>
+										{formatQuantity(request.current_available)}
+										{available <= 0 ? <span className="tafi-stock-level-badge short">No stock</span>
+											: draft.action === 'approve' && short ? <span className="tafi-stock-level-badge short">Not enough, short {formatQuantity(quantity - available)}</span> : null}
+									</td>
 									<td data-write>
 										<div className="stock-flow-review-actions">
 											{draft.action === 'reject' && <span className="stock-flow-review-rejected">Rejected</span>}
@@ -170,7 +184,6 @@ function ReviewBatchCard({ batch, saving, deleting, disabled, onSave, onDelete, 
 											disabled={disabled || draft.action === 'reject'}
 											onChange={(event) => update(request.request_id, { quantity: event.target.value })}
 										/>
-										{short && <small className="stock-flow-sub stock-flow-missing">More than TAFI has</small>}
 									</td>
 									<td data-write>
 										<input
@@ -2569,7 +2582,7 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 												<td>
 													{item.atTafi ?? '—'}
 													{item.short > 0 && (
-														<span className="tafi-stock-preparation-short-badge">
+														<span className="tafi-stock-level-badge short">
 															{item.atTafi === 0 ? 'No stock' : `Not enough, short ${item.short}`}
 														</span>
 													)}

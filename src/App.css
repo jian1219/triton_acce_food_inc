@@ -9640,17 +9640,17 @@ fieldset.employee-emergency-contact-box {
   border-bottom-color: #fca5a5;
 }
 
-.tafi-stock-preparation-short-badge {
+.tafi-stock-level-badge {
   display: inline-block;
   margin-left: 8px;
   padding: 3px 8px;
   border-radius: 999px;
   color: #ffffff;
-  background: #b91c1c;
   font-size: 0.7rem;
   font-weight: 700;
   white-space: nowrap;
 }
+.tafi-stock-level-badge.short { background: #b91c1c; }
 
 .tafi-stock-preparation-short-note {
   margin: 0 0 12px;
@@ -19475,6 +19475,8 @@ fieldset.employee-emergency-contact-box {
 .stock-flow-missing { color: #b91c1c; font-weight: 700; }
 .stock-flow-ok { color: #047857; font-weight: 650; }
 .stock-flow-row-short td { background: #fff7ed; }
+tr.tafi-stock-preparation-row-short input { background: #fff; }
+.accountant-inventory-table tbody tr.stock-flow-row-rejected td { color: #64748b; background: #f1f5f9; }
 
 .stock-flow-delivery-card { margin-bottom: 22px; }
 .stock-flow-count-input,
