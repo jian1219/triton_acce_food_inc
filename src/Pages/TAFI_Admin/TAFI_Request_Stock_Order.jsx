@@ -482,8 +482,9 @@ export default function TafiRequestStockOrder({ sessionToken, role }) {
 		})
 		const activeRecord = records.get(preparationId)
 		if (activeRecord) activeRecord.items = preparationItems
+		// Latest HOITF on top.
 		return [...records.values()].sort(
-			(first, second) => new Date(first.assignedAt).getTime() - new Date(second.assignedAt).getTime()
+			(first, second) => new Date(second.assignedAt).getTime() - new Date(first.assignedAt).getTime()
 		)
 	}, [hoitfNumberRows, preparationId, preparationItems])
 	const viewingHoitfRecord = viewingHoitfNumber
