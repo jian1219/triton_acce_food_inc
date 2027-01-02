@@ -16,6 +16,8 @@ import { LIVE, useLiveRefresh } from '../../lib/liveUpdates'
 
 const SCAN_COOLDOWN_MS = 60_000 // the same person is not scanned twice within a minute
 const ERROR_COOLDOWN_MS = 20_000
+const OVERTIME_SCAN_SECONDS = 20 // after tapping Overtime, how long the tablet waits for a face
+const TIME_OUTS = ['half_day', 'present', 'present_late']
 const OVERTIME_CARD_SECONDS = 15 // the Overtime button closes on its own
 
 // The database writes scan windows as '2026-12-28 10:45:00'; show them as '10:45 AM'.
@@ -198,6 +200,24 @@ function OvertimeCard({ overtime, busy, onPress, onClose }) {
   )
 }
 
+// The Overtime button was tapped: the next face is for overtime, not for a normal time in / out.
+function OvertimeScanBar({ busy, hint, onClose }) {
+  const [left, setLeft] = useState(OVERTIME_SCAN_SECONDS)
+  useEffect(() => {
+    if (busy) return undefined
+    const timer = window.setTimeout(() => (left > 1 ? setLeft(left - 1) : onClose()), 1000)
+    return () => window.clearTimeout(timer)
+  }, [left, busy, onClose])
+  return (
+    <div className="absolute inset-x-4 bottom-4 z-10 rounded-3xl bg-brand-900 p-5 text-center text-white shadow-2xl ring-4 ring-gold-400" role="status">
+      <p className="flex items-center justify-center gap-2 text-2xl font-bold text-gold-300"><Timer className="size-7" /> Overtime</p>
+      <p className="mt-1 text-lg font-semibold">Look at the camera</p>
+      <p className="mt-1 min-h-5 text-sm text-slate-300">{hint || 'For employees who have finished their shift'}</p>
+      <button type="button" onClick={onClose} disabled={busy} className="mt-3 rounded-full bg-white/10 px-6 py-3 text-sm font-semibold hover:bg-white/15 disabled:opacity-60">Cancel ({left})</button>
+    </div>
+  )
+}
+
 function EnrollOverlay({ target, phase, step, hint, error, photo, onStart, onCancel, onRetry }) {
   const [agreed, setAgreed] = useState(false)
   return (
@@ -369,12 +389,14 @@ function AttendanceKiosk({ workspace }) {
   const [request, setRequest] = useState(null) // enrollment sent by TAFI Admin
   const enrollAbort = useRef(null)
 
+  const [overtimeMode, setOvertimeMode] = useState(false) // the Overtime button was tapped
+  const overtimeCooldown = useRef(new Map()) // employee code → time; only after an overtime scan
   const cooldown = useRef(new Map()) // employee code → { until, refused: the reason a scan was not recorded }
   const busyRef = useRef(false)
   const lastMatch = useRef({ code: null, count: 0, misses: 0, embeddings: [] })
 
   const idleRef = useRef(true)
-  useEffect(() => { idleRef.current = !busy && !result && !overtime && !enroll && !managerOpen }, [busy, result, overtime, enroll, managerOpen])
+  useEffect(() => { idleRef.current = !busy && !result && !overtime && !overtimeMode && !enroll && !managerOpen }, [busy, result, overtime, overtimeMode, enroll, managerOpen])
 
   useWakeLock(cameraStatus === 'ready')
 
@@ -535,7 +557,7 @@ function AttendanceKiosk({ workspace }) {
       const late = after?.late_minutes > 0 && /late/.test(outcome) ? `Late by ${after.late_minutes} min` : ''
       const time = manilaTime(new Date())
       if (settings.sound) beep(text.tone === 'red' ? 'error' : 'ok')
-      setResult({ tone: text.tone, title: text.title, name, time, note: text.note || late, next: NEXT_TEXT[after?.next_action] ?? '' })
+      setResult({ tone: text.tone, title: text.title, name, time, note: [text.note || late, TIME_OUTS.includes(outcome) && 'Working overtime? Tap the Overtime button.'].filter(Boolean).join(' · '), next: NEXT_TEXT[after?.next_action] ?? '' })
       // Learn today's look from a very sure match (the server keeps at most one sample a day).
       if (embedding && match && !['already_recorded', 'invalid'].includes(outcome)
         && match.similarity >= LEARN_MIN_SIMILARITY && match.margin >= LEARN_MIN_MARGIN) {
@@ -564,22 +586,24 @@ function AttendanceKiosk({ workspace }) {
     })
   }, [])
 
-  const pressOvertime = async () => {
-    if (!overtime || busyRef.current) return
-    const { code, name, action, photo, similarity } = overtime
+  const closeOvertimeMode = useCallback(() => setOvertimeMode(false), [])
+
+  // action: 'in' | 'out' from the button in the center, 'auto' from the Overtime button on the left
+  const saveOvertime = useCallback(async ({ code, name, action, photo, similarity }) => {
+    if (busyRef.current) return
     busyRef.current = true
     setBusy(true)
     try {
       const saved = await tabletApi.overtime(token, code, action, photo, similarity)
       const text = RESULT_TEXT[saved.result]
+      overtimeCooldown.current.set(code, Date.now() + SCAN_COOLDOWN_MS)
       // The next part of the shift is already open: let them scan again right away to time in.
       if (saved.time_in_open) cooldown.current.delete(code)
       else cooldown.current.set(code, { until: Date.now() + SCAN_COOLDOWN_MS, refused: '' })
       if (settings.sound) beep('ok')
-      setOvertime(null)
       setResult({
         tone: text.tone, title: text.title, name, time: manilaTime(saved.recorded_at),
-        note: action === 'in' ? 'Scan again when you finish to time out your overtime.'
+        note: saved.result === 'overtime_in' ? 'When you finish, tap Overtime and scan again to time out.'
           : `${manilaTime(saved.started_at)} – ${manilaTime(saved.ended_at)} · ${overtimeHours(saved.hours)} of overtime`,
         next: saved.time_in_open ? 'Next: scan again for your time in (2nd shift)' : '',
       })
@@ -587,15 +611,27 @@ function AttendanceKiosk({ workspace }) {
       refreshDay().catch(() => {})
     } catch (error) {
       if (SESSION_ERROR.test(error.message) && recoverSession()) return
-      cooldown.current.set(code, { until: Date.now() + ERROR_COOLDOWN_MS, refused: friendlyError(error.message) })
+      if (action !== 'auto') cooldown.current.set(code, { until: Date.now() + ERROR_COOLDOWN_MS, refused: friendlyError(error.message) })
       if (settings.sound) beep('error')
-      setOvertime(null)
       setResult({ tone: 'red', title: 'Not recorded', name, note: friendlyError(error.message) })
     } finally {
+      setOvertime(null)
+      setOvertimeMode(false)
       busyRef.current = false
       setBusy(false)
     }
+  }, [token, settings.sound, refreshDay])
+
+  const startOvertimeScan = () => {
+    setResult(null)
+    setHint('')
+    lastMatch.current = { code: null, count: 0, misses: 0, embeddings: [] }
+    setOvertimeMode(true)
   }
+
+  const scanFace = useCallback((code, match, embedding) => (overtimeMode
+    ? saveOvertime({ code, name: rosterByCode.get(code)?.employee_name ?? code, action: 'auto', photo: snapshotOf(videoRef.current), similarity: match.similarity })
+    : punch(code, match, embedding)), [overtimeMode, saveOvertime, punch, rosterByCode, videoRef])
 
   // Close the result card on its own.
   useEffect(() => {
@@ -653,7 +689,7 @@ function AttendanceKiosk({ workspace }) {
       if (!alive) return
       let delay = 300
       try {
-        const canMatch = settings.autoScan && !busyRef.current && !result && !overtime && !locked && templates.length > 0
+        const canMatch = (settings.autoScan || overtimeMode) && !busyRef.current && !result && !overtime && !locked && templates.length > 0
         const frame = closeFace && canMatch ? await read() : await readPresence()
         if (!alive) return
         placeBox(frame?.box ?? null)
@@ -677,7 +713,9 @@ function AttendanceKiosk({ workspace }) {
           if (!match) {
             lastMatch.current = { code: null, count: 0, misses: lastMatch.current.misses + 1, embeddings: [] }
             setHint(lastMatch.current.misses >= 4 ? 'Face not recognized — ask the manager to enroll you' : 'Hold still…')
-          } else if ((cooldown.current.get(match.employeeCode)?.until ?? 0) > Date.now()) {
+          } else if (overtimeMode && (overtimeCooldown.current.get(match.employeeCode) ?? 0) > Date.now()) {
+            setHint(`${rosterByCode.get(match.employeeCode)?.employee_name ?? ''} — overtime already scanned just now`)
+          } else if (!overtimeMode && (cooldown.current.get(match.employeeCode)?.until ?? 0) > Date.now()) {
             const name = rosterByCode.get(match.employeeCode)?.employee_name ?? ''
             const { refused } = cooldown.current.get(match.employeeCode)
             setHint(refused ? `${name} — not recorded: ${refused}` : `${name} — already scanned just now`)
@@ -694,7 +732,7 @@ function AttendanceKiosk({ workspace }) {
               const confirmed = fused ? matchFrame({ embedding: fused }) : null
               if (confirmed?.employeeCode === match.employeeCode) {
                 setHint('')
-                await punch(confirmed.employeeCode, confirmed, fused)
+                await scanFace(confirmed.employeeCode, confirmed, fused)
               } else {
                 setHint('Hold still…')
               }
@@ -714,7 +752,7 @@ function AttendanceKiosk({ workspace }) {
       alive = false
       window.clearTimeout(timer)
     }
-  }, [scanning, enroll, read, readPresence, placeBox, settings.autoScan, result, overtime, locked, templates.length, matchFrame, frameCandidate, punch, rosterByCode])
+  }, [scanning, enroll, read, readPresence, placeBox, settings.autoScan, result, overtime, locked, templates.length, matchFrame, frameCandidate, scanFace, overtimeMode, rosterByCode])
 
   const scanNow = async () => {
     if (busyRef.current || overtime) return
@@ -729,7 +767,7 @@ function AttendanceKiosk({ workspace }) {
       setResult({ tone: 'red', title: 'Face not recognized', note: 'Try better light, or ask the manager to enroll your face.' })
       return
     }
-    await punch(match.employeeCode, match, frame.embedding)
+    await scanFace(match.employeeCode, match, frame.embedding)
   }
 
   // ---- enrollment -----------------------------------------------------------------------------
@@ -849,6 +887,8 @@ function AttendanceKiosk({ workspace }) {
     return rank(a) - rank(b) || a.employee_name.localeCompare(b.employee_name)
   }), [roster, query, progressByCode, overtimeByCode])
 
+  const canOvertime = cameraStatus === 'ready' && !locked && !enroll && !busy && !overtime && templates.length > 0
+
   const stats = (
     <div className="grid grid-cols-3 gap-2 md:landscape:grid-cols-1">
       <div className="rounded-2xl bg-emerald-500/10 p-3 md:landscape:flex md:landscape:items-center md:landscape:justify-between">
@@ -931,6 +971,12 @@ function AttendanceKiosk({ workspace }) {
           </div>
           <ClockFace compact />
           {banners}
+          <button type="button" onClick={startOvertimeScan} disabled={!canOvertime} aria-pressed={overtimeMode}
+            className={cx('flex w-full shrink-0 items-center gap-3 rounded-2xl px-4 py-4 text-left transition active:scale-[0.98] disabled:opacity-50',
+              overtimeMode ? 'bg-gold-300 text-brand-950 ring-4 ring-gold-400/40' : 'bg-gold-400 text-brand-950 hover:bg-gold-300')}>
+            <Timer className="size-8 shrink-0" aria-hidden="true" />
+            <span><span className="block text-xl font-bold leading-tight">Overtime</span><span className="block text-xs">Tap, then scan your face</span></span>
+          </button>
           {stats}
           {recentList}
           <div className="mt-auto space-y-2 pt-2">
@@ -1006,10 +1052,16 @@ function AttendanceKiosk({ workspace }) {
                   </p>
                   <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-slate-400"><Camera className="size-3" /> A photo is saved with each time in / out</p>
                 </div>
-                <Button className="w-full py-4 text-base" icon={busy ? undefined : ScanFace} loading={busy}
-                  disabled={cameraStatus !== 'ready' || locked || !templates.length} onClick={scanNow}>
-                  Scan
-                </Button>
+                <div className="flex gap-3">
+                  <button type="button" onClick={startOvertimeScan} disabled={!canOvertime}
+                    className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-white/15 px-4 py-4 text-base font-semibold text-white ring-1 ring-white/25 hover:bg-white/20 disabled:opacity-50 md:landscape:hidden">
+                    <Timer className="size-5" aria-hidden="true" /> Overtime
+                  </button>
+                  <Button className="flex-1 py-4 text-base" icon={busy ? undefined : ScanFace} loading={busy}
+                    disabled={cameraStatus !== 'ready' || locked || !templates.length} onClick={scanNow}>
+                    Scan
+                  </Button>
+                </div>
               </div>
             </>
           )}
@@ -1019,7 +1071,9 @@ function AttendanceKiosk({ workspace }) {
               onStart={runEnroll} onRetry={runEnroll} onCancel={closeEnroll} />
           )}
 
-          {overtime && <OvertimeCard key={`${overtime.code}-${overtime.action}`} overtime={overtime} busy={busy} onPress={pressOvertime} onClose={closeOvertime} />}
+          {overtimeMode && !enroll && !result && <OvertimeScanBar busy={busy} hint={hint} onClose={closeOvertimeMode} />}
+
+          {overtime && <OvertimeCard key={`${overtime.code}-${overtime.action}`} overtime={overtime} busy={busy} onPress={() => saveOvertime(overtime)} onClose={closeOvertime} />}
 
           {result && <ResultCard result={result} onClose={() => setResult(null)} />}
 

@@ -38,7 +38,7 @@ export const tabletApi = {
   // out (nothing is recorded yet: the tablet shows the Overtime button).
   scan: (token, date, employeeCode) =>
     call('attendance_tablet_scan', { p_session_token: token, p_attendance_date: date, p_employee_code: employeeCode }),
-  // action 'in' | 'out'
+  // action 'in' | 'out' | 'auto' (starts the overtime, or ends it when it is already running)
   overtime: (token, employeeCode, action, photo, similarity) =>
     call('attendance_tablet_overtime', {
       p_session_token: token, p_employee_code: employeeCode, p_action: action, p_photo_base64: photo ?? null, p_similarity: similarity ?? null,
