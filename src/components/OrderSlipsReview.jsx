@@ -7,6 +7,7 @@ import { supabase } from '../lib/client'
 import { manilaToday } from '../lib/branchFinance'
 import { LIVE } from '../lib/liveUpdates'
 import { useLoad } from '../Pages/Employee_Account/employeeUi'
+import OrderSlipCalendar from './OrderSlipCalendar'
 import { cx } from './ui'
 
 /*
@@ -325,12 +326,23 @@ export default function OrderSlipsReview({ sessionToken }) {
     [sessionToken, branchId, date], live)
   const recent = useLoad(() => (branchId ? rpc('office_list_order_slip_dates', { p_session_token: sessionToken, p_branch_id: branchId, p_limit: 14 }) : Promise.resolve([])),
     [sessionToken, branchId], { live: [LIVE.orderSlips] })
+  // Every day with slips, of every branch, for the calendar.
+  const branchIds = branchList.map((branch) => branch.branch_id).join()
+  const slipDays = useLoad(async () => branchIds && (await Promise.all(branchList.map(async (branch) => (
+    await rpc('office_list_order_slip_dates', { p_session_token: sessionToken, p_branch_id: branch.branch_id, p_limit: 366 })
+  ).map((row) => ({ ...row, branch_id: branch.branch_id, branch_name: branch.branch_name }))))).flat(), [sessionToken, branchIds], { live: [LIVE.orderSlips] })
   const photoList = photos.data ?? []
   const slips = readings.data ?? []
 
   const sent = branchList.filter((branch) => branch.photo_count > 0).length
   const totalPhotos = branchList.reduce((sum, branch) => sum + branch.photo_count, 0)
   const totalIssues = branchList.reduce((sum, branch) => sum + branch.issue_count, 0)
+  // A day on the calendar: when only one branch has slips that day, it opens too.
+  const openDay = (day) => {
+    setDate(day)
+    const withSlips = (slipDays.data || []).filter((row) => row.slip_date === day)
+    if (withSlips.length === 1) setBranchId(withSlips[0].branch_id)
+  }
   const openPhoto = (photoId) => {
     const index = photoList.findIndex((photo) => photo.photo_id === photoId)
     if (index >= 0) setViewer(index)
@@ -351,7 +363,7 @@ export default function OrderSlipsReview({ sessionToken }) {
               <p className="text-sm text-slate-500">Daily order slip photos from each branch, read and checked by AI.</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button type="button" onClick={() => setDate(shiftDay(date, -1))} className="rounded-xl p-2 text-slate-500 ring-1 ring-slate-200 hover:bg-slate-50" aria-label="Previous day"><ChevronLeft className="size-4" /></button>
             <label className="flex items-center gap-2 rounded-xl px-3 py-2 ring-1 ring-slate-200">
               <CalendarDays className="size-4 text-gold-600" />
@@ -374,40 +386,44 @@ export default function OrderSlipsReview({ sessionToken }) {
         )}
       </section>
 
-      {branches.error ? <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{branches.error}</p>
-        : branches.loading && !branches.data ? <p className="text-sm text-slate-500">Loading branches…</p>
-          : (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {branchList.map((branch) => {
-                const active = branch.branch_id === branchId
-                return (
-                  <button key={branch.branch_id} type="button" onClick={() => setBranchId(active ? '' : branch.branch_id)} aria-pressed={active}
-                    className={cx('relative flex items-center gap-3 rounded-2xl p-4 text-left shadow-sm ring-1 transition',
-                      active ? 'bg-brand-800 text-white ring-brand-800' : branch.issue_count ? 'bg-white ring-rose-300 hover:ring-rose-400' : 'bg-white ring-slate-200/70 hover:ring-gold-300')}>
-                    <span className={cx('grid size-10 shrink-0 place-items-center rounded-xl', active ? 'bg-gold-400 text-brand-950' : 'bg-slate-100 text-slate-500')}><Store className="size-5" /></span>
-                    <span className="min-w-0 flex-1">
-                      <span className={cx('block truncate text-sm font-semibold', active ? 'text-white' : 'text-slate-900')}>{branch.branch_name}</span>
-                      <span className={cx('block truncate text-xs', active ? 'text-brand-100' : 'text-slate-500')}>
-                        {!branch.photo_count ? 'No slips for this day'
-                          : branch.slip_count ? `${branch.slip_count} slip${branch.slip_count === 1 ? '' : 's'} · ${peso(branch.slip_total)}`
-                            : branch.waiting_count ? 'Reading slips…' : `Last saved ${timeLabel(branch.last_uploaded_at)}`}
-                      </span>
-                      {branch.issue_count > 0 && (
-                        <span className={cx('mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold', active ? 'bg-rose-500 text-white' : 'bg-rose-100 text-rose-700')}>
-                          <AlertTriangle className="size-3" /> {branch.issue_count} to check
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <OrderSlipCalendar days={slipDays.data || []} loading={!slipDays.data && !slipDays.error && !branches.error} error={slipDays.error}
+          date={date} today={today} onSelectDate={openDay} />
+        {branches.error ? <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{branches.error}</p>
+          : branches.loading && !branches.data ? <p className="text-sm text-slate-500">Loading branches…</p>
+            : (
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
+                {branchList.map((branch) => {
+                  const active = branch.branch_id === branchId
+                  return (
+                    <button key={branch.branch_id} type="button" onClick={() => setBranchId(active ? '' : branch.branch_id)} aria-pressed={active}
+                      className={cx('relative flex items-center gap-3 rounded-2xl p-4 text-left shadow-sm ring-1 transition',
+                        active ? 'bg-brand-800 text-white ring-brand-800' : branch.issue_count ? 'bg-white ring-rose-300 hover:ring-rose-400' : 'bg-white ring-slate-200/70 hover:ring-gold-300')}>
+                      <span className={cx('grid size-10 shrink-0 place-items-center rounded-xl', active ? 'bg-gold-400 text-brand-950' : 'bg-slate-100 text-slate-500')}><Store className="size-5" /></span>
+                      <span className="min-w-0 flex-1">
+                        <span className={cx('block truncate text-sm font-semibold', active ? 'text-white' : 'text-slate-900')}>{branch.branch_name}</span>
+                        <span className={cx('block truncate text-xs', active ? 'text-brand-100' : 'text-slate-500')}>
+                          {!branch.photo_count ? 'No slips for this day'
+                            : branch.slip_count ? `${branch.slip_count} slip${branch.slip_count === 1 ? '' : 's'} · ${peso(branch.slip_total)}`
+                              : branch.waiting_count ? 'Reading slips…' : `Last saved ${timeLabel(branch.last_uploaded_at)}`}
                         </span>
-                      )}
-                    </span>
-                    <span className={cx('shrink-0 rounded-full px-2.5 py-1 text-xs font-bold',
-                      branch.photo_count ? (active ? 'bg-gold-400 text-brand-950' : 'bg-emerald-50 text-emerald-700') : (active ? 'bg-white/15 text-white' : 'bg-amber-50 text-amber-700'))}
-                      title={`${branch.photo_count} photo${branch.photo_count === 1 ? '' : 's'}`}>
-                      {branch.photo_count}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          )}
+                        {branch.issue_count > 0 && (
+                          <span className={cx('mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold', active ? 'bg-rose-500 text-white' : 'bg-rose-100 text-rose-700')}>
+                            <AlertTriangle className="size-3" /> {branch.issue_count} to check
+                          </span>
+                        )}
+                      </span>
+                      <span className={cx('shrink-0 rounded-full px-2.5 py-1 text-xs font-bold',
+                        branch.photo_count ? (active ? 'bg-gold-400 text-brand-950' : 'bg-emerald-50 text-emerald-700') : (active ? 'bg-white/15 text-white' : 'bg-amber-50 text-amber-700'))}
+                        title={`${branch.photo_count} photo${branch.photo_count === 1 ? '' : 's'}`}>
+                        {branch.photo_count}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+      </div>
 
       {selected ? (
         <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
